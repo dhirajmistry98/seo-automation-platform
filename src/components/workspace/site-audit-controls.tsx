@@ -1,15 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, Download, FileSearch, Gauge, ListTodo, LoaderCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileSearch, Gauge, ListTodo, LoaderCircle } from "lucide-react";
 import { CrawlProgressPanel } from "@/components/workspace/crawl-progress-panel";
 import { readJson } from "@/lib/read-json";
-import { supportsDnsVerification } from "@/lib/seo/verification-file";
+import { VerificationBox, type Verification, type VerificationMethod } from "@/components/workspace/verification-box";
 
-type Verification = { token: string; verified: boolean; method?: string | null; recordName: string; recordValue: string; htmlMetaName: string; htmlMetaContent: string; htmlMetaTag: string; fileName: string; fileContent: string; filePath: string };
-type VerificationMethod = "dns_txt" | "html_meta" | "html_file";
-const VERIFY_LABEL: Record<VerificationMethod, string> = { dns_txt: "DNS record", html_meta: "HTML meta tag", html_file: "uploaded file" };
-const VERIFIED_MESSAGE: Record<VerificationMethod, string> = { dns_txt: "Domain ownership verified with DNS TXT.", html_meta: "Domain ownership verified with the homepage meta tag.", html_file: "Domain ownership verified with the uploaded file." };
 export type AuditSummary = { auditId: string; score: number; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string };
 type SeoTask = { _id: string; title: string; description: string; severity: string; status: "todo" | "in_progress" | "done"; pageUrl: string; assigneeId: string; dueDate: string; comments: Array<{ userId: string; text: string; createdAt: string }> };
 type TaskMember = { id: string; label: string };
@@ -17,11 +13,11 @@ type PageSpeedResult = { categories: Record<string, number | null>; strategy: st
 export type CrawlJob = { jobId: string; auditId: string; status: string; createdAt?: string | Date; lastAttemptAt?: string | Date; nextAttemptAt?: string | Date; attemptCount?: number; error?: string; progress?: { pagesScanned: number; pagesAttempted: number; pagesQueued: number; failedPages: number; maxPages: number }; summary?: AuditSummary | null };
 
 export type ToolSection = "all" | "audit" | "pagespeed" | "plan";
+const VERIFIED_MESSAGE: Record<VerificationMethod, string> = { dns_txt: "Domain ownership verified with DNS TXT.", html_meta: "Domain ownership verified with the homepage meta tag.", html_file: "Domain ownership verified with the uploaded file." };
 
 export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canManageSite, canManageTasks, canRunAudit, section = "all" }: { section?: ToolSection; domain: string; siteUrl: string; verifiedAt?: string | Date | null; lastAudit?: AuditSummary | null; canManageSite: boolean; canManageTasks: boolean; canRunAudit: boolean }) {
   const [verification, setVerification] = useState<Verification | null>(null);
   const [verified, setVerified] = useState(Boolean(verifiedAt));
-  const [verificationMethod, setVerificationMethod] = useState<VerificationMethod>(() => supportsDnsVerification(domain) ? "dns_txt" : "html_file");
   const [summary, setSummary] = useState<AuditSummary | null>(lastAudit ?? null);
   const [crawlJob, setCrawlJob] = useState<CrawlJob | null>(null);
   const [recentCrawls, setRecentCrawls] = useState<CrawlJob[]>([]);
@@ -90,7 +86,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     return () => { stopped = true; window.clearInterval(timer); };
   }, [crawlJob?.jobId, domain]);
 
-  async function verify() {
+  async function verify(verificationMethod: VerificationMethod) {
     setBusy("verify"); setMessage("");
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method: verificationMethod }) });
@@ -99,14 +95,6 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
       setVerified(true); setMessage(VERIFIED_MESSAGE[verificationMethod]);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Verification failed."); }
     finally { setBusy(null); }
-  }
-
-  function downloadVerificationFile() {
-    if (!verification) return;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([verification.fileContent], { type: "text/html" }));
-    link.download = verification.fileName; link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   async function audit() {
@@ -183,13 +171,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
   const showAudit = section !== "pagespeed";
   const showSpeed = section === "all" || section === "pagespeed";
   return <div className="site-audit-controls">
-    {!verified ? canManageSite ? <div className="site-verification-box">
-      <div className="site-control-heading"><ShieldCheck size={15} /><strong>Verify ownership to enable a site crawl</strong></div>
-      <div className="site-verification-methods" role="group" aria-label="Verification method">{supportsDnsVerification(domain) && <button type="button" className={verificationMethod === "dns_txt" ? "is-current" : ""} onClick={() => setVerificationMethod("dns_txt")}>DNS TXT</button>}<button type="button" className={verificationMethod === "html_meta" ? "is-current" : ""} onClick={() => setVerificationMethod("html_meta")}>HTML meta tag</button><button type="button" className={verificationMethod === "html_file" ? "is-current" : ""} onClick={() => setVerificationMethod("html_file")}>HTML file</button></div>
-      {!supportsDnsVerification(domain) && <p>DNS verification is not available for addresses like {domain}, because the hosting company controls their DNS. Use an HTML file or meta tag.</p>}
-      {verificationMethod === "dns_txt" ? <><p>Add this TXT record to your domain’s DNS. Verification can take a few minutes to propagate.</p><dl><div><dt>Record name</dt><dd>{verification?.recordName ?? `_seo-studio.${domain}`}</dd></div><div><dt>TXT value</dt><dd>{verification?.recordValue ?? "Loading verification token…"}</dd></div></dl></> : verificationMethod === "html_meta" ? <><p>Place this exact tag inside the <code>&lt;head&gt;</code> of your website homepage, then verify it here.</p><dl><div><dt>Homepage tag</dt><dd>{verification?.htmlMetaTag ?? "Loading verification token…"}</dd></div></dl></> : <><p>Download the file and upload it, unchanged, to the top folder of your website (often called <code>public_html</code>). Then verify it here. Keep the file there.</p><dl><div><dt>File must open at</dt><dd>{verification ? new URL(verification.filePath, siteUrl).href : "Loading verification token…"}</dd></div></dl><button type="button" onClick={downloadVerificationFile} disabled={!verification}><Download size={14} />Download verification file</button></>}
-      <button type="button" onClick={verify} disabled={busy !== null || !verification}><CheckCircle2 size={14} />{busy === "verify" ? "Checking website…" : `Verify ${VERIFY_LABEL[verificationMethod]}`}</button>
-    </div> : <div className="site-verification-box"><p>Ask a workspace administrator to verify this website before crawling.</p></div> : <div className="site-audit-box">
+    {!verified ? canManageSite ? <VerificationBox domain={domain} siteUrl={siteUrl} verification={verification} checking={busy === "verify"} disabled={busy !== null} error={message} onVerify={verify} onMethodChange={() => setMessage("")} /> : <div className="site-verification-box"><p>Ask a workspace administrator to verify this website before crawling.</p></div> : <div className="site-audit-box">
       <span><CheckCircle2 size={15} /> Ownership verified</span>
       <div>{canRunAudit && showAudit && <button type="button" onClick={audit} disabled={busy !== null || Boolean(crawlJob)}>{busy === "audit" ? <><LoaderCircle className="site-spin" size={14} aria-hidden="true" /> Queueing…</> : <><FileSearch size={14} aria-hidden="true" /> {crawlJob ? "Crawl in progress" : "Run site audit"}</>}</button>}{canRunAudit && showSpeed && section === "pagespeed" && <label className="site-pagespeed-url"><span>Page to test</span><input type="url" value={pageSpeedUrl} onChange={(event) => setPageSpeedUrl(event.target.value)} placeholder={siteUrl} maxLength={2048} /></label>}{canRunAudit && showSpeed && <label className="site-pagespeed-select"><span>PageSpeed device</span><select value={pageSpeedStrategy} onChange={(event) => setPageSpeedStrategy(event.target.value as "mobile" | "desktop")}><option value="mobile">Mobile</option><option value="desktop">Desktop</option></select></label>}{canRunAudit && showSpeed && <button type="button" onClick={runPageSpeed} disabled={busy !== null || Boolean(crawlJob)}>{busy === "pagespeed" ? <><LoaderCircle className="site-spin" size={14} aria-hidden="true" /> Running PageSpeed…</> : <><Gauge size={14} aria-hidden="true" /> Run PageSpeed</>}</button>}</div>
     </div>}
@@ -199,6 +181,6 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     {showAudit && tasksOpen && <div className="site-task-list" aria-label="SEO action plan">{tasks.length ? tasks.map((task) => <article key={task._id}><div className="site-task-main"><strong>{task.title}</strong><p>{task.description}</p><a href={task.pageUrl} target="_blank" rel="noreferrer">{task.pageUrl}</a><div className="site-task-meta"><label>Assignee<select aria-label={`Assignee for ${task.title}`} disabled={!canManageTasks} value={task.assigneeId || ""} onChange={(event) => updateTask(task._id, { assigneeId: event.target.value })}><option value="">Unassigned</option>{taskMembers.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}</select></label><label>Due date<input aria-label={`Due date for ${task.title}`} type="date" disabled={!canManageTasks} value={task.dueDate || ""} onChange={(event) => updateTask(task._id, { dueDate: event.target.value })} /></label><select aria-label={`Status for ${task.title}`} disabled={!canManageTasks} value={task.status} onChange={(event) => updateTask(task._id, { status: event.target.value as SeoTask["status"] })}><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option></select></div><details className="site-task-discussion"><summary>Discussion · {task.comments?.length || 0}</summary><div>{(task.comments || []).map((comment, index) => <p key={`${comment.createdAt}-${index}`}><span>{taskMembers.find((member) => member.id === comment.userId)?.label || "Workspace member"} · {new Date(comment.createdAt).toLocaleString()}</span>{comment.text}</p>)}{canManageTasks ? <form onSubmit={(event) => addTaskComment(task._id, event)}><textarea name="comment" aria-label={`Comment on ${task.title}`} maxLength={2000} required placeholder="Add a task comment…" /><button type="submit">Add comment</button></form> : <small>Comments are available to members who can manage tasks.</small>}</div></details></div></article>) : <p>No tasks yet. Generate an action plan from audit findings.</p>}</div>}
     {showAudit && !tasksOpen && <button type="button" className="site-task-toggle" onClick={() => { setTasksOpen(true); loadTasks().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load tasks.")); }}><ListTodo size={13} /> View SEO tasks</button>}
     {showSpeed && pageSpeed && <div className="site-pagespeed-result"><strong>Google PageSpeed · {pageSpeed.strategy}</strong><div>{Object.entries(pageSpeed.categories).map(([key, value]) => <span key={key}>{key.replaceAll("-", " ")} <b>{value === null ? "—" : value}</b></span>)}</div><p>Lab data</p><ul>{Object.entries(pageSpeed.labMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("-", " ")}: {value.displayValue ?? "No display value"}</li>)}</ul><p>Field data: {pageSpeed.fieldDataStatus === "available" ? "Available from the provider" : "Not returned by the provider for this page"}</p>{pageSpeed.fieldMetrics && <ul>{Object.entries(pageSpeed.fieldMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("_", " ")}: {value.percentile ?? "—"} {value.category ? `(${value.category})` : ""}</li>)}</ul>}<strong>Optimization opportunities</strong><ul>{pageSpeed.opportunities.slice(0, 4).map((item) => <li key={item.id}>{item.title}{item.displayValue ? ` · ${item.displayValue}` : ""}</li>)}</ul></div>}
-    {message && <p className="site-control-message" role="status">{message}</p>}
+    {message && (verified || !canManageSite) && <p className="site-control-message" role="status">{message}</p>}
   </div>;
 }

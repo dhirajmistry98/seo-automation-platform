@@ -645,6 +645,18 @@ a.workspace-tool-card.is-planned:hover > small { background:#805c16; border-colo
 .site-verification-methods button { min-height:29px; border:0; border-radius:6px; background:transparent; padding:0 10px; color:#625a53; font-size:10px; cursor:pointer; }
 .site-verification-methods button.is-current { background:#080706; color:#f3efea; }
 .site-verification-box > p code { border:1px solid #ded8d1; border-radius:4px; background:#fffdfa; padding:2px 4px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+.verify-steps { display:grid; gap:14px; margin:14px 0; padding:0; list-style:none; }
+.verify-steps li { display:grid; grid-template-columns:22px minmax(0,1fr); gap:10px; }
+.verify-steps li > span { display:grid; width:22px; height:22px; place-items:center; border:1px solid #ded8d1; border-radius:50%; background:#fffdfa; color:#423b34; font-size:10px; font-weight:700; }
+.verify-steps li > div { display:grid; justify-items:start; gap:6px; min-width:0; padding-top:3px; font-size:11px; line-height:1.55; }
+.verify-steps p, .verify-note { margin:0; color:#625a53; font-size:11px; }
+.verify-steps a { display:inline-flex; align-items:center; gap:5px; max-width:100%; color:inherit; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; text-decoration:underline; text-underline-offset:3px; }
+.verify-steps code { border:1px solid #ded8d1; border-radius:4px; background:#fffdfa; padding:1px 4px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+.verify-value { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; }
+.verify-value > code { padding:7px 8px; overflow-wrap:anywhere; }
+.site-verification-box button.is-secondary { border:1px solid #cfc8c0; background:#fffdfa; color:#2c2722; }
+.site-verification-box .verify-error { margin:0 0 10px; border-left:3px solid #b95c25; background:#fff6ec; padding:8px 10px; color:#6b3a17; }
+.site-verification-box .verify-note { margin-top:10px; }
 .website-settings-export { display:inline-flex; min-height:35px; align-items:center; gap:7px; margin:0 0 18px 12px; border:1px solid #ded8d1; border-radius:999px; background:#fffdfa; padding:0 12px; color:#423b34; font-size:10px; text-decoration:none; }
 .website-settings-export:hover { border-color:#bdb4aa; background:white; }
 .website-cms-detection { display:grid; grid-template-columns:minmax(120px,1fr) minmax(0,1.6fr); gap:6px 16px; margin-top:18px; border:1px solid #ded8d1; border-radius:9px; background:#fffdfa; padding:12px 14px; }

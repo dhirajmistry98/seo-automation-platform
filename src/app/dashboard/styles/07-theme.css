@@ -1120,3 +1120,9 @@
 .gsc-sync p { margin: 0; } .gsc-sync a { color: #3a5bd9; text-decoration: underline; }
 .gsc-sync button { border: 1px solid #ded8d1; border-radius: 8px; background: #fff; padding: 5px 12px; color: #423b34; font-size: 12px; }
 [data-ws-theme="dark"] .gsc-sync { color: #aca59e; } [data-ws-theme="dark"] .gsc-sync a { color: #8fa4ff; } [data-ws-theme="dark"] .gsc-sync button { border-color: #38332e; background: #23211f; color: #cdc8c4; }
+[data-ws-theme="dark"] .verify-steps li > span,
+[data-ws-theme="dark"] .verify-steps code{border-color:#38332e;background:#211e1c;color:#dddad7}
+[data-ws-theme="dark"] .verify-steps p,
+[data-ws-theme="dark"] .verify-note{color:#b5afa9}
+[data-ws-theme="dark"] .site-verification-box button.is-secondary{border:1px solid #453f38;background:#23211f;color:#f3f2f1}
+[data-ws-theme="dark"] .site-verification-box .verify-error{background:#2b2018;color:#f0c7a4}

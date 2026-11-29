@@ -2,6 +2,10 @@
 export const verificationFileName = (token: string) => `seo-studio-${token.slice(0, 16)}.html`;
 export const verificationFileContent = (token: string) => `seo-studio-verification=${token}`;
 
+/** Addresses on a hosting company's shared domain: their owners cannot add DNS records. */
+const SHARED_HOSTS = /\.(vercel\.app|netlify\.app|github\.io|pages\.dev|web\.app|firebaseapp\.com|onrender\.com|herokuapp\.com|wordpress\.com|blogspot\.com)$/i;
+export const supportsDnsVerification = (domain: string) => !SHARED_HOSTS.test(domain);
+
 type Get = (url: string) => Promise<{ response: Response; finalUrl: string; body: string }>;
 const host = (url: string) => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
 

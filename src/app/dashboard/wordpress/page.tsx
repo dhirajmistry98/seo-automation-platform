@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { Boxes, Download, PlugZap } from "lucide-react";
 import { WordPressConnectionCard } from "@/components/workspace/wordpress-connection-card";
+import { VerifyOwnershipLink } from "@/components/workspace/verify-ownership-link";
 import { WordPressContentEditor } from "@/components/workspace/wordpress-content-editor";
 import { WordPressSitemapControl } from "@/components/workspace/wordpress-sitemap-control";
 import { getWorkspaceData, websiteRole } from "@/lib/workspace-data";
@@ -46,7 +47,7 @@ export default async function WordPressPage() {
             {canConnect ? <WordPressConnectionCard domain={site.domain} appUrl={process.env.NEXT_PUBLIC_APP_URL || ""} defaultOpen /> : <p className="workspace-integration-locked">Ask an integration manager to connect WordPress for this site.</p>}
             {canConnect && <WordPressSitemapControl domain={site.domain} />}
             {canEditContent && <WordPressContentEditor domain={site.domain} />}
-          </> : <p className="workspace-integration-locked">Confirm you own this website first (Websites → Configure), then you can connect WordPress.</p>}
+          </> : <p className="workspace-integration-locked">Confirm you own this website first, then you can connect WordPress. <VerifyOwnershipLink domain={site.domain} /></p>}
         </article>;
       })}</div>}
   </>;

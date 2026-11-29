@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, req, ctx, json } from "../support/harness.mjs";
-import { checkVerificationFile, verificationFileContent, verificationFileName } from "../../src/lib/seo/verification-file.ts";
+import { checkVerificationFile, supportsDnsVerification, verificationFileContent, verificationFileName } from "../../src/lib/seo/verification-file.ts";
 const { GET, POST } = await import("../../src/app/api/sites/[domain]/verify/route.ts");
 const TOKEN = "a".repeat(48), D = "example.com";
 const answer = (body, status = 200, finalUrl) => async (url) => ({ response: new Response(null, { status }), finalUrl: finalUrl ?? url, body });
@@ -26,4 +26,8 @@ test("route offers the download and rejects unknown methods", async () => {
   const info = await json(await GET(req("/api/sites/example.com/verify", { method: "GET" }), ctx()));
   assert.deepEqual([info.fileName, info.fileContent], [verificationFileName(TOKEN), verificationFileContent(TOKEN)]);
   assert.equal((await POST(req("/api/sites/example.com/verify", { body: { method: "email" } }), ctx())).status, 400);
+});
+test("shared hosting addresses are not offered DNS verification", () => {
+  for (const domain of ["seostudio.vercel.app", "me.github.io", "x.netlify.app"]) assert.equal(supportsDnsVerification(domain), false, domain);
+  for (const domain of ["example.com", "shop.example.com", "myvercel.app"]) assert.equal(supportsDnsVerification(domain), true, domain);
 });

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Check, Download, Globe2, Settings2 } from "lucide-react";
 import { addWebsiteAction } from "@/app/dashboard/actions";
 import { SiteAuditControls } from "@/components/workspace/site-audit-controls";
+import { websiteAnchor } from "@/components/workspace/verify-ownership-link";
 import { SiteIssueManager } from "@/components/workspace/site-issue-manager";
 import { getWorkspaceData, websiteRole } from "@/lib/workspace-data";
 import { hasOrganizationPermission } from "@/lib/organizations";
@@ -70,7 +71,7 @@ export default async function WebsitesPage({ searchParams }: { searchParams: Pro
         const canAudit = hasOrganizationPermission(role, "audit.run");
         const canManageTasks = hasOrganizationPermission(role, "tasks.manage");
         const canManageIssues = hasOrganizationPermission(role, "issues.manage");
-        return <article className="workspace-site-card workspace-site-card-page" key={site.domain}>
+        return <article className="workspace-site-card workspace-site-card-page" key={site.domain} id={websiteAnchor(site.domain)} style={{ scrollMarginTop: 96 }}>
           <span className="workspace-site-mark"><Globe2 size={17} /></span>
           <div className="workspace-site-identity"><a href={site.url} target="_blank" rel="noreferrer">{site.name || site.domain}</a><small>{site.domain} · {site.verifiedAt ? "Ownership verified" : "Verify ownership to begin"}{site.detectedCms ? ` · ${site.detectedCms.name} detected` : ""}</small></div>
           <span className={`workspace-site-state${site.status === "connected" ? " is-connected" : ""}`}><i className={`status-dot ${site.status === "connected" ? "is-good" : "is-waiting"}`} />{site.status === "connected" ? "Connected" : "Setup needed"}</span>

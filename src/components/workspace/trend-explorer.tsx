@@ -40,7 +40,10 @@ export function TrendExplorer({ tabs }: { tabs: ExplorerTab[] }) {
   const tMin = Math.min(...times), tMax = Math.max(...times);
   const single = times.length > 0 && tMin === tMax;
   const x = (t: number) => (single ? (L + W - R) / 2 : L + ((t - tMin) / (tMax - tMin || 1)) * (W - L - R));
-  const maxOf = (axis: "left" | "right") => niceMax(Math.max(0, ...visible.filter((series) => series.axis === axis).flatMap((series) => series.points.map((point) => point.value))));
+  const maxOf = (axis: "left" | "right") => {
+    const top = Math.max(0, ...visible.filter((series) => series.axis === axis).flatMap((series) => series.points.map((point) => point.value)));
+    return top <= 4 ? 4 : niceMax(top); // Small counts get whole-number ticks.
+  };
   const maxes = { left: maxOf("left"), right: maxOf("right") };
   const y = (value: number, axis: "left" | "right") => T + (1 - value / maxes[axis]) * (H - T - B);
   const hasRight = visible.some((series) => series.axis === "right");
@@ -57,6 +60,7 @@ export function TrendExplorer({ tabs }: { tabs: ExplorerTab[] }) {
           {pts.length > 1 && <polyline points={pts.map((point) => `${x(point.t)},${y(point.value, series.axis)}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
           {pts.map((point) => <circle key={point.t} cx={x(point.t)} cy={y(point.value, series.axis)} r="3.2" fill="currentColor"><title>{`${series.label}, ${point.label}: ${nf(point.value)}`}</title></circle>)}</g>; })}
       </svg>}
+      {single && <p className="trend-empty">Only one day of data so far, so there is no line yet. It appears once a second day is saved.</p>}
     </>}
   </div>;
 }

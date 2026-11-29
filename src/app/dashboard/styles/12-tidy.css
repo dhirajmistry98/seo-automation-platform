@@ -1,0 +1,34 @@
+/* ── Layout tidy-up: AI answers card, site controls, trend chart, report filters, file upload ── */
+.workspace-shell .workspace-ai-mentions > div { flex: 1; min-width: 0; }
+.workspace-shell .workspace-ai-mentions p { font-size: 12.5px; overflow-wrap: anywhere; }
+.workspace-shell .workspace-ai-mentions small { font-size: 11.5px; }
+.workspace-shell .workspace-ai-mentions a { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: #b94c00; font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.workspace-shell .workspace-ai-mentions a:hover { text-decoration: underline; }
+.workspace-shell .workspace-ai-mentions a svg { flex: none; }
+
+/* Site controls sit inside their card, on one aligned row, with no nested box. */
+.workspace-shell .site-audit-controls { margin: 4px 0 0; }
+.workspace-shell .site-audit-box { flex-wrap: wrap; gap: 14px; border: 0; border-top: 1px solid #f0ebe5; border-radius: 0; background: none; box-shadow: none; padding: 14px 0 2px; }
+.workspace-shell .site-audit-box > span { flex: 1 0 100%; font-size: 12.5px; font-weight: 600; }
+.workspace-shell .site-audit-box > div { flex: 1 1 100%; align-items: flex-end; gap: 12px; }
+.workspace-shell .site-audit-box .site-pagespeed-url { order: 1; flex: 1 1 280px; max-width: 520px; gap: 5px; font-size: 12px; font-weight: 600; }
+.workspace-shell .site-audit-box .site-pagespeed-select { order: 2; display: grid; gap: 5px; margin: 0; border: 0; padding: 0; font-size: 12px; font-weight: 600; }
+.workspace-shell .site-audit-box > div button { order: 3; }
+.workspace-shell .site-audit-box :is(input, select, button) { box-sizing: border-box; height: 40px; min-height: 40px; font-size: 13px; }
+
+/* Trend chart tabs: a straight underline, evenly spaced. */
+.workspace-shell .trend-tabs button { border-radius: 0; }
+.workspace-shell .trend-legend { padding: 2px 0; }
+
+/* Report filters and tabs: one card, nothing clipped at its corners. */
+.workspace-shell .gin-toolbar { overflow: hidden; padding: 16px 18px 0; }
+.workspace-shell .gin-toolbar .gin-tabs { margin: 16px -18px 0; padding: 0 6px; }
+
+/* File upload with a real button. */
+.workspace-shell .gin-filters input[type="file"] { width: 100%; padding: 0 8px 0 5px; line-height: 38px; cursor: pointer; }
+.workspace-shell .gin-filters input[type="file"]::file-selector-button { height: 30px; margin: 0 12px 0 0; vertical-align: middle; border: 1px solid #ded8d0; border-radius: 7px; background: #faf6f2; padding: 0 14px; color: #1d1a17; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; cursor: pointer; }
+.workspace-shell .gin-filters input[type="file"]:hover::file-selector-button { border-color: #ff6a00; background: #fff1e6; color: #b94c00; }
+
+.workspace-shell[data-ws-theme="dark"] .workspace-ai-mentions a { color: #ffb37a; }
+.workspace-shell[data-ws-theme="dark"] .site-audit-box { border-top: 1px solid #38332e; background: none; }
+.workspace-shell[data-ws-theme="dark"] .gin-filters input[type="file"]::file-selector-button { border-color: #453f38; background: #2b2420; color: #f1ede8; }

@@ -22,6 +22,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/rank-a-page", label: "Rank a page" },
       { href: "/dashboard/seo-checker", label: "SEO checker" },
       { href: "/dashboard/local-seo", label: "Local SEO" },
+      { href: "/dashboard/backlinks", label: "Backlink checker" },
     ] },
     { key: "technical", label: "Technical SEO", icon: "technical", children: [
       { href: "/dashboard/tools/audit", label: "Site audit" },

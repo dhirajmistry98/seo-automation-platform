@@ -45,7 +45,7 @@ All environment variables read by the app are listed in `.env.example`. `AUTH_SE
 
 ## Website audit flow
 
-Add a public domain from the signed-in dashboard. The dashboard provides a DNS TXT ownership proof. Add the record at `_seo-studio.<domain>`, then select **Verify DNS record**. Crawling stays disabled until the record resolves and verifies.
+Add a public domain from the signed-in dashboard. Verify ownership one of three ways: a DNS TXT record at `_seo-studio.<domain>`, a meta tag on the homepage, or a downloaded HTML file uploaded to the top folder of the website. Crawling stays disabled until one of them verifies.
 
 Select **Run site audit** to queue a background crawl. The default limit is 100 HTML pages; `SEO_CRAWL_MAX_PAGES` sets a server ceiling from 10 to 250 and each website can choose a lower cap. The worker reports progress, retries transient failures up to three times, records events/history, deduplicates URLs, supports safe cancellation and applies a workspace-wide crawl rate limit. It checks robots rules, sitemap declarations and `/sitemap.xml`, follows same-site links, limits page size, request time and redirects, blocks private address ranges, and applies a crawl delay. It saves page snapshots, findings, audit history, score history and an idempotent task for each finding. Scheduled audits are enqueued by `/api/cron/scheduled-audits`; `/api/cron/crawl-jobs` processes one queued or retryable job per call. Configure both with `CRON_SECRET` in a trusted scheduler. This crawler analyzes server-returned HTML; JavaScript rendering is not implemented.
 
@@ -64,7 +64,7 @@ SEO action plan tasks can be assigned to active organization members, given a du
 ## API routes
 
 - `GET /api/sites/:domain/verify` returns the signed-in owner's DNS verification instructions.
-- `POST /api/sites/:domain/verify` checks the DNS TXT proof and records the verification event.
+- `POST /api/sites/:domain/verify` checks the DNS TXT, meta tag or file proof and records the verification event.
 - `POST /api/sites/:domain/crawl-jobs` queues a crawl; `GET` reports recent and active crawl jobs; `DELETE` safely cancels an eligible job. The site must be active and verified.
 - `POST /api/sites/:domain/audit` remains as a synchronous, rate-limited compatibility endpoint.
 - `GET /api/sites/:domain/tasks` lists that owner's SEO tasks for the site.

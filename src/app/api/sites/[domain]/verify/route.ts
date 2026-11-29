@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
-import { fetchPublicHtml } from "@/lib/seo/crawler";
+import { fetchPublicHtml, safeGet } from "@/lib/seo/crawler";
+import { checkVerificationFile, verificationFileContent, verificationFileName } from "@/lib/seo/verification-file";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 
@@ -26,7 +27,9 @@ export async function GET(_request: Request, context: Context) {
     const updated = await sites.findOne({ _id: site._id }, { projection: { verificationToken: 1, verifiedAt: 1 } });
     token = updated?.verificationToken;
   }
-  return NextResponse.json({ token, verified: Boolean(site.verifiedAt), method: site.verificationMethod ?? null, recordName: `_seo-studio.${domain}`, recordValue: `seo-studio-verification=${token}`, htmlMetaName: "seo-studio-verification", htmlMetaContent: token, htmlMetaTag: `<meta name="seo-studio-verification" content="${token}">` }, { headers: { "Cache-Control": "no-store" } });
+  if (typeof token !== "string") return NextResponse.json({ error: "Verification instructions could not be created." }, { status: 500 });
+  const fileName = verificationFileName(token);
+  return NextResponse.json({ fileName, fileContent: verificationFileContent(token), filePath: `/${fileName}`, token, verified: Boolean(site.verifiedAt), method: site.verificationMethod ?? null, recordName: `_seo-studio.${domain}`, recordValue: `seo-studio-verification=${token}`, htmlMetaName: "seo-studio-verification", htmlMetaContent: token, htmlMetaTag: `<meta name="seo-studio-verification" content="${token}">` }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request, context: Context) {
@@ -39,7 +42,7 @@ export async function POST(request: Request, context: Context) {
     const parsed = await readJsonLimited<{ method?: unknown }>(request, 256);
     if (!parsed.ok) return NextResponse.json({ error: "Invalid verification request." }, { status: parsed.status });
     if (parsed.value.method !== undefined) {
-      if (!["dns_txt", "html_meta"].includes(String(parsed.value.method))) return NextResponse.json({ error: "Choose DNS TXT or HTML meta verification." }, { status: 400 });
+      if (!["dns_txt", "html_meta", "html_file"].includes(String(parsed.value.method))) return NextResponse.json({ error: "Choose DNS TXT, HTML meta tag or HTML file verification." }, { status: 400 });
       method = String(parsed.value.method);
     }
   }
@@ -58,6 +61,9 @@ export async function POST(request: Request, context: Context) {
     } catch {
       return NextResponse.json({ error: "The verification TXT record was not found yet." }, { status: 422 });
     }
+  } else if (method === "html_file") {
+    const problem = await checkVerificationFile(typeof site.url === "string" ? site.url : `https://${domain}`, domain, site.verificationToken, safeGet);
+    if (problem) return NextResponse.json({ error: problem }, { status: 422 });
   } else {
     try {
       const { html } = await fetchPublicHtml(site.url, domain);

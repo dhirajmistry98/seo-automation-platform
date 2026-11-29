@@ -39,6 +39,7 @@ export const gettingStarted: BlogPost = {
     { type: "ol", items: [
       "**DNS TXT record** — add the TXT record SEO Studio shows you at `_seo-studio.yourdomain.com` in your domain's DNS settings.",
       "**HTML meta tag** — add the `seo-studio-verification` meta tag to your home page's `<head>`.",
+      "**HTML file** — download the verification file and upload it to the top folder of your website.",
     ] },
     { type: "p", text: "Then select **Verify**. DNS changes can take a little while to appear; if the record isn't found yet, wait a few minutes and try again." },
 

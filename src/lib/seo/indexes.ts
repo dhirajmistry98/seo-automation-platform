@@ -27,6 +27,7 @@ export function ensureSeoIndexes(db: Db) {
       db.collection("seo_authority_scores").createIndex({ organizationId: 1, websiteDomain: 1, calculatedAt: -1 }, { name: "site_authority_history" }),
       db.collection("seo_visibility_reports").createIndex({ organizationId: 1, websiteDomain: 1, calculatedAt: -1 }, { name: "site_visibility_history" }),
       db.collection("seo_research_reports").createIndex({ organizationId: 1, websiteDomain: 1, fetchedAt: -1 }, { name: "site_research_history" }),
+      db.collection("seo_backlinks").createIndex({ organizationId: 1, websiteDomain: 1, sourceUrl: 1 }, { unique: true, name: "site_backlink_unique" }),
       db.collection("pagespeed_results").createIndex({ ownerId: 1, websiteDomain: 1, retrievedAt: -1 }, { name: "pagespeed_history" }),
       db.collection("integration_status").createIndex({ ownerId: 1, websiteDomain: 1, provider: 1 }, { unique: true, name: "site_provider_unique" }),
       db.collection("wordpress_content").createIndex({ ownerId: 1, websiteDomain: 1, wordpressPostId: 1 }, { unique: true, name: "wordpress_post_unique" }),

@@ -9,7 +9,7 @@ import { emailKey, EMAIL_OTP_COLLECTION, EMAIL_OTP_RATE_COLLECTION } from "@/lib
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 
 type ServiceRequestAttachmentRecord = { _id: ObjectId; attachments?: Array<{ id?: string }> };
-const scopedCollections = ["websites", "seo_audits", "seo_pages", "seo_issues", "seo_issue_history", "seo_scores", "seo_authority_scores", "seo_visibility_reports", "seo_tasks", "seo_task_history", "seo_research_reports", "pagespeed_results", "integration_status", "google_connections", "google_oauth_states", "google_search_console_reports", "google_analytics_reports", "google_merchant_reports", "google_business_profile_reports", "wordpress_content", "wordpress_sync_history", "notifications", "audit_logs", "organization_activity", "organization_invitations"];
+const scopedCollections = ["websites", "seo_audits", "seo_pages", "seo_issues", "seo_issue_history", "seo_scores", "seo_authority_scores", "seo_visibility_reports", "seo_tasks", "seo_task_history", "seo_research_reports", "seo_backlinks", "pagespeed_results", "integration_status", "google_connections", "google_oauth_states", "google_search_console_reports", "google_analytics_reports", "google_merchant_reports", "google_business_profile_reports", "wordpress_content", "wordpress_sync_history", "notifications", "audit_logs", "organization_activity", "organization_invitations"];
 
 export async function DELETE(request: Request) {
   if (!isSameOriginRequest(request)) return sameOriginError();

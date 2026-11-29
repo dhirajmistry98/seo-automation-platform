@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, FileSearch, Gauge, ListTodo, LoaderCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Download, FileSearch, Gauge, ListTodo, LoaderCircle, ShieldCheck } from "lucide-react";
 import { CrawlProgressPanel } from "@/components/workspace/crawl-progress-panel";
 import { readJson } from "@/lib/read-json";
 
-type Verification = { token: string; verified: boolean; method?: string | null; recordName: string; recordValue: string; htmlMetaName: string; htmlMetaContent: string; htmlMetaTag: string };
+type Verification = { token: string; verified: boolean; method?: string | null; recordName: string; recordValue: string; htmlMetaName: string; htmlMetaContent: string; htmlMetaTag: string; fileName: string; fileContent: string; filePath: string };
+type VerificationMethod = "dns_txt" | "html_meta" | "html_file";
+const VERIFY_LABEL: Record<VerificationMethod, string> = { dns_txt: "DNS record", html_meta: "HTML meta tag", html_file: "uploaded file" };
+const VERIFIED_MESSAGE: Record<VerificationMethod, string> = { dns_txt: "Domain ownership verified with DNS TXT.", html_meta: "Domain ownership verified with the homepage meta tag.", html_file: "Domain ownership verified with the uploaded file." };
 export type AuditSummary = { auditId: string; score: number; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string };
 type SeoTask = { _id: string; title: string; description: string; severity: string; status: "todo" | "in_progress" | "done"; pageUrl: string; assigneeId: string; dueDate: string; comments: Array<{ userId: string; text: string; createdAt: string }> };
 type TaskMember = { id: string; label: string };
@@ -17,7 +20,7 @@ export type ToolSection = "all" | "audit" | "pagespeed" | "plan";
 export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canManageSite, canManageTasks, canRunAudit, section = "all" }: { section?: ToolSection; domain: string; siteUrl: string; verifiedAt?: string | Date | null; lastAudit?: AuditSummary | null; canManageSite: boolean; canManageTasks: boolean; canRunAudit: boolean }) {
   const [verification, setVerification] = useState<Verification | null>(null);
   const [verified, setVerified] = useState(Boolean(verifiedAt));
-  const [verificationMethod, setVerificationMethod] = useState<"dns_txt" | "html_meta">("dns_txt");
+  const [verificationMethod, setVerificationMethod] = useState<VerificationMethod>("dns_txt");
   const [summary, setSummary] = useState<AuditSummary | null>(lastAudit ?? null);
   const [crawlJob, setCrawlJob] = useState<CrawlJob | null>(null);
   const [recentCrawls, setRecentCrawls] = useState<CrawlJob[]>([]);
@@ -92,9 +95,17 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method: verificationMethod }) });
       const data = await readJson(response);
       if (!response.ok) throw new Error(data.error ?? "Could not verify this domain.");
-      setVerified(true); setMessage(verificationMethod === "dns_txt" ? "Domain ownership verified with DNS TXT." : "Domain ownership verified with the homepage meta tag.");
+      setVerified(true); setMessage(VERIFIED_MESSAGE[verificationMethod]);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Verification failed."); }
     finally { setBusy(null); }
+  }
+
+  function downloadVerificationFile() {
+    if (!verification) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([verification.fileContent], { type: "text/html" }));
+    link.download = verification.fileName; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   async function audit() {
@@ -173,9 +184,9 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
   return <div className="site-audit-controls">
     {!verified ? canManageSite ? <div className="site-verification-box">
       <div className="site-control-heading"><ShieldCheck size={15} /><strong>Verify ownership to enable a site crawl</strong></div>
-      <div className="site-verification-methods" role="group" aria-label="Verification method"><button type="button" className={verificationMethod === "dns_txt" ? "is-current" : ""} onClick={() => setVerificationMethod("dns_txt")}>DNS TXT</button><button type="button" className={verificationMethod === "html_meta" ? "is-current" : ""} onClick={() => setVerificationMethod("html_meta")}>HTML meta tag</button></div>
-      {verificationMethod === "dns_txt" ? <><p>Add this TXT record to your domain’s DNS. Verification can take a few minutes to propagate.</p><dl><div><dt>Record name</dt><dd>{verification?.recordName ?? `_seo-studio.${domain}`}</dd></div><div><dt>TXT value</dt><dd>{verification?.recordValue ?? "Loading verification token…"}</dd></div></dl></> : <><p>Place this exact tag inside the <code>&lt;head&gt;</code> of your website homepage, then verify it here.</p><dl><div><dt>Homepage tag</dt><dd>{verification?.htmlMetaTag ?? "Loading verification token…"}</dd></div></dl></>}
-      <button type="button" onClick={verify} disabled={busy !== null || !verification}><CheckCircle2 size={14} />{busy === "verify" ? "Checking website…" : `Verify ${verificationMethod === "dns_txt" ? "DNS record" : "HTML meta tag"}`}</button>
+      <div className="site-verification-methods" role="group" aria-label="Verification method"><button type="button" className={verificationMethod === "dns_txt" ? "is-current" : ""} onClick={() => setVerificationMethod("dns_txt")}>DNS TXT</button><button type="button" className={verificationMethod === "html_meta" ? "is-current" : ""} onClick={() => setVerificationMethod("html_meta")}>HTML meta tag</button><button type="button" className={verificationMethod === "html_file" ? "is-current" : ""} onClick={() => setVerificationMethod("html_file")}>HTML file</button></div>
+      {verificationMethod === "dns_txt" ? <><p>Add this TXT record to your domain’s DNS. Verification can take a few minutes to propagate.</p><dl><div><dt>Record name</dt><dd>{verification?.recordName ?? `_seo-studio.${domain}`}</dd></div><div><dt>TXT value</dt><dd>{verification?.recordValue ?? "Loading verification token…"}</dd></div></dl></> : verificationMethod === "html_meta" ? <><p>Place this exact tag inside the <code>&lt;head&gt;</code> of your website homepage, then verify it here.</p><dl><div><dt>Homepage tag</dt><dd>{verification?.htmlMetaTag ?? "Loading verification token…"}</dd></div></dl></> : <><p>Download the file and upload it, unchanged, to the top folder of your website (often called <code>public_html</code>). Then verify it here. Keep the file there.</p><dl><div><dt>File must open at</dt><dd>{verification ? new URL(verification.filePath, siteUrl).href : "Loading verification token…"}</dd></div></dl><button type="button" onClick={downloadVerificationFile} disabled={!verification}><Download size={14} />Download verification file</button></>}
+      <button type="button" onClick={verify} disabled={busy !== null || !verification}><CheckCircle2 size={14} />{busy === "verify" ? "Checking website…" : `Verify ${VERIFY_LABEL[verificationMethod]}`}</button>
     </div> : <div className="site-verification-box"><p>Ask a workspace administrator to verify this website before crawling.</p></div> : <div className="site-audit-box">
       <span><CheckCircle2 size={15} /> Ownership verified</span>
       <div>{canRunAudit && showAudit && <button type="button" onClick={audit} disabled={busy !== null || Boolean(crawlJob)}>{busy === "audit" ? <><LoaderCircle className="site-spin" size={14} aria-hidden="true" /> Queueing…</> : <><FileSearch size={14} aria-hidden="true" /> {crawlJob ? "Crawl in progress" : "Run site audit"}</>}</button>}{canRunAudit && showSpeed && section === "pagespeed" && <label className="site-pagespeed-url"><span>Page to test</span><input type="url" value={pageSpeedUrl} onChange={(event) => setPageSpeedUrl(event.target.value)} placeholder={siteUrl} maxLength={2048} /></label>}{canRunAudit && showSpeed && <label className="site-pagespeed-select"><span>PageSpeed device</span><select value={pageSpeedStrategy} onChange={(event) => setPageSpeedStrategy(event.target.value as "mobile" | "desktop")}><option value="mobile">Mobile</option><option value="desktop">Desktop</option></select></label>}{canRunAudit && showSpeed && <button type="button" onClick={runPageSpeed} disabled={busy !== null || Boolean(crawlJob)}>{busy === "pagespeed" ? <><LoaderCircle className="site-spin" size={14} aria-hidden="true" /> Running PageSpeed…</> : <><Gauge size={14} aria-hidden="true" /> Run PageSpeed</>}</button>}</div>

@@ -19,6 +19,7 @@ const siteCollections = [
   "seo_task_history",
   "pagespeed_results",
   "seo_research_reports",
+  "seo_backlinks",
   "integration_status",
   "google_oauth_states",
   "google_connections",

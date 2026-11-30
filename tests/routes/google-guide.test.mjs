@@ -22,7 +22,7 @@ test("google: settings are unique, with steps and official guide links", () => {
 });
 test("tips: each has steps and cautions, and every tool link has a page", () => {
   unique(TIPS.map((t) => t.id)); unique(TIPS.map((t) => t.title));
-  assert.equal(TIPS.length, 11);
+  assert.equal(TIPS.length, 15);
   for (const topic of TIP_TOPICS) assert.ok(TIPS.some((tip) => tip.topic === topic), topic);
   for (const tip of TIPS) { assert.ok(tip.steps.length && tip.check.length, tip.id); for (const tool of tip.tools) assert.ok(existsSync(`src/app${tool.href}/page.tsx`), tool.href); }
 });

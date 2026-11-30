@@ -17,12 +17,13 @@ export default function Page() {
       {tips.map((tip) => <details key={tip.id} className="ggl-tip">
         <summary><span><strong>{tip.title}</strong><small>{tip.idea}</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
         <div className="gin ggl-tipbody">
+          {tip.why && <p className="ggl-why"><strong>Why it matters:</strong> {tip.why}</p>}
           <div className="ggl-columns">
             <div><h3>Steps</h3><ol className="ggl-steps">{tip.steps.map((step) => <li key={step}>{step}</li>)}</ol></div>
             <div className="ggl-check"><h3>Check before you rely on it</h3><ul>{tip.check.map((item) => <li key={item}>{item}</li>)}</ul></div>
           </div>
           {tip.prompt && <CopyPrompt text={tip.prompt} />}
-          <p className="ggl-actions">{tip.tools.map((tool) => <Link key={tool.href} href={tool.href}>{tool.label} →</Link>)}</p>
+          <p className="ggl-actions">{tip.tools.map((tool) => <Link key={tool.href} href={tool.href}>{tool.label} →</Link>)}{tip.source && <a href={tip.source.href} target="_blank" rel="noopener noreferrer">{tip.source.label} ↗</a>}</p>
         </div>
       </details>)}
     </section>; })}

@@ -1,8 +1,36 @@
 /** Practical SEO tips shared by marketers, rewritten with what to check before relying on them. None are official Google guidance. */
 export const TIP_TOPICS = ["Quick wins", "Content", "Technical", "AI search"] as const;
-export type Tip = { id: string; topic: (typeof TIP_TOPICS)[number]; title: string; idea: string; steps: string[]; check: string[]; prompt?: string; tools: Array<{ label: string; href: string }> };
+export type Tip = { id: string; topic: (typeof TIP_TOPICS)[number]; title: string; idea: string; why?: string; source?: { label: string; href: string }; steps: string[]; check: string[]; prompt?: string; tools: Array<{ label: string; href: string }> };
 
 export const TIPS: Tip[] = [
+  { id: "ai-click-data", topic: "AI search", title: "Get ready for AI click data in Search Console",
+    idea: "A news report says Google may add clicks to its generative AI report, which has shown impressions only. Google has not officially confirmed it.",
+    why: "Impressions show that you appeared in an AI answer, not that anyone visited. Click data would show which pages AI features really send people to.",
+    steps: ["Open your generative AI features report in Search Console, if your property has it.", "Export today’s pages and impressions so you have a starting point.", "Note your total clicks and conversions for the same dates.", "If click data appears, compare it with your saved figures before changing any page."],
+    check: ["The “coming weeks” timing comes from an anonymous source, so it may change or not happen.", "Pictures of the new report shared online are mock-ups, not the real screen.", "Clicks from AI Mode have been reported as already counted in the main Performance report."],
+    source: { label: "Search Engine Roundtable report", href: "https://www.seroundtable.com/google-search-console-to-add-click-data-for-generative-al-features-report-42639.html" },
+    tools: [{ label: "Search Console settings", href: "/dashboard/google/settings" }] },
+  { id: "search-for-agents", topic: "AI search", title: "Let AI agents search your site with Cloudflare",
+    idea: "If your site runs through Cloudflare, one switch called Search for Agents creates a search address that AI agents can query. It returns excerpts of your pages as Markdown.",
+    why: "An agent can find the right passage on your site directly instead of guessing which page to read. It takes little effort, but nobody has shown that it raises rankings or mentions.",
+    steps: ["Review your bot, AI crawl control and firewall rules first, because they decide which agents get through.", "In the Cloudflare dashboard open your domain and find Search for Agents under Quick Actions.", "Read the current limits and prices, and set a spending alert.", "Turn it on, then check that your pages are being indexed and see which agents use it."],
+    check: ["It only works for sites on Cloudflare.", "A free plan has limits, and use beyond them can be billed.", "Only switch it on for content you are happy for AI agents to retrieve.", "This is not a Google feature and does not change Google results."],
+    source: { label: "Techzine news report", href: "https://www.techzine.eu/news/applications/146069/cloudflare-makes-websites-searchable-for-ai-agents/" },
+    tools: [{ label: "AI visibility", href: "/dashboard/visibility" }] },
+  { id: "review-ai-content", topic: "Content", title: "Review AI writing before you publish it",
+    idea: "AI can help write good pages, but publishing its first draft at scale can cause large, lasting traffic losses.",
+    why: "AI can state wrong facts with confidence, and its unedited text often adds nothing new. Google says making many pages without adding value may break its scaled content abuse policy, however they were made.",
+    steps: ["Draft one section at a time instead of generating a whole post in one go.", "Check every fact, figure, quote and link against a source you trust.", "Rewrite in your own voice and remove generic filler.", "Add your own experience, examples or results.", "Publish only as many pages as you can review properly."],
+    check: ["Using AI is not banned; the problem is low-value content.", "One site’s traffic chart does not prove what caused its drop.", "No posting speed is guaranteed to be safe, and a recovery may be slow or partial."],
+    source: { label: "Google’s guidance on AI content", href: "https://developers.google.com/search/docs/fundamentals/using-gen-ai-content" },
+    tools: [{ label: "AI Studio", href: "/dashboard/ai" }] },
+  { id: "competitor-backlinks", topic: "Quick wins", title: "Find easy links your competitors already have",
+    idea: "Compare the sites linking to a competitor with the sites linking to you, then keep only the realistic opportunities.",
+    why: "A site that already links to a business like yours has shown interest in your subject, so it can be easier to approach than a stranger.",
+    steps: ["Export the inbound links for your site as CSV from a backlink tool such as Moz or Ahrefs.", "Export the same report for one close competitor.", "Give both files and your homepage text to an AI assistant that can open links, with the prompt below.", "Open each suggested page yourself and confirm that you can really get listed.", "Contact the site with something useful, then record the links you win."],
+    check: ["Backlink tools may limit or charge for exports.", "AI can invent pages or contact routes, so verify every suggestion.", "Skip paid links, link schemes and spam directories; they can break Google’s spam policies.", "Check a tool’s terms before uploading its export to another service."],
+    prompt: "Here are inbound link exports for my site and for a competitor. Find links they have that I do not. Filter out spam and junk first, then open only the best candidates. Stop at ten confirmed easy wins, listed easiest first, with exactly how to get each one. Say which pages you could not open.",
+    tools: [{ label: "Backlink checker", href: "/dashboard/backlinks" }] },
   { id: "content-gaps", topic: "Content", title: "Find searches you appear for but have no content about",
     idea: "Your own Search Console data shows what people already find you for. Topics without a proper page are good ones to write next.",
     steps: ["In Search Console open Performance → Search results.", "Set the date range to the last 12 months and turn on Average position.", "Export as CSV and unzip the download.", "Add Queries.csv to the Content gap finder, or give it to an AI assistant with a list of your pages.", "Research each real gap, then write the page."],

@@ -2020,3 +2020,20 @@ h1, h2, h3, h4, .font-heading, [class*="font-heading"], .hero-title, .section-ti
 .landing-svc-foot a { color: var(--hot); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) { .landing-sp-head { flex-direction: column; align-items: flex-start; gap: 20px; } .landing-sp-grid { grid-template-columns: 1fr; } .landing-svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .landing-svc-grid { grid-template-columns: 1fr; } .landing-svc-card { min-height: 220px; } .landing-sp-row { grid-template-columns: 82px minmax(0, 1fr) 56px; gap: 10px; } }
+
+/* One dropdown style everywhere: an evenly spaced arrow that never touches the border or the text.
+   !important is needed because many older rules reset padding and background on select. */
+select:not([multiple]):not([size]):not(.ai-select-wrap select):not(.mp-home-search-field select) {
+  appearance: none;
+  padding-right: 38px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357504a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 13px center !important;
+  background-size: 15px 15px !important;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:disabled { cursor: default; }
+[data-ws-theme="dark"] select:not([multiple]):not([size]):not(.ai-select-wrap select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cdc8c2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }
+@media (forced-colors: active) { select:not([multiple]):not([size]) { appearance: auto; background-image: none !important; } }
+

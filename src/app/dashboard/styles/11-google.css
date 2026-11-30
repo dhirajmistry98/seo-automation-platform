@@ -66,3 +66,5 @@
 .workspace-shell[data-ws-theme="dark"] :is(.ggl-check, .ggl-jump a:hover, .ggl-jump b, .ggl-tip summary svg, .ggl-actions a:hover) { background: #2b2420; color: #ffb37a; }
 .workspace-shell[data-ws-theme="dark"] .ggl-check :is(h3, li) { color: #f1ede8; }
 .workspace-shell[data-ws-theme="dark"] .ggl-actions a { border-color: #5a3a24; color: #ffb37a; }
+.ggl-why { margin: 0 0 16px; border-left: 3px solid #ff6a00; border-radius: 8px; background: #faf7f3; padding: 10px 14px; color: #1d1a17; font-size: 13.5px; line-height: 1.6; }
+.workspace-shell[data-ws-theme="dark"] .ggl-why { background: #2b2420; color: #f1ede8; }

@@ -90,8 +90,10 @@
 [data-ws-theme="dark"] .site-audit-result > span,
 [data-ws-theme="dark"] .site-audit-result > small,
 [data-ws-theme="dark"] .site-control-message{color:#b5afa9}
-[data-ws-theme="dark"] .site-audit-result > button,
-[data-ws-theme="dark"] .site-task-toggle{border:1px solid #453f38;color:#cdc8c4}
+[data-ws-theme="dark"] .site-audit-result > button{border-color:#e4e1de;background:#e4e1de;color:#201d1a}
+[data-ws-theme="dark"] .site-audit-result > button:hover:not(:disabled){border-color:#fff;background:#fff;color:#201d1a}
+[data-ws-theme="dark"] .site-task-toggle{border:1px solid #453f38;background:#23211f;color:#cdc8c4}
+[data-ws-theme="dark"] .site-task-toggle:hover:not(:disabled){border-color:#ff9545;background:#32261e;color:#ffbe87}
 [data-ws-theme="dark"] .site-crawl-history{border-top:1px solid #39342e}
 [data-ws-theme="dark"] .site-crawl-history > div{color:#b5afa9}
 [data-ws-theme="dark"] .site-crawl-status{color:#f0a47f}
@@ -113,6 +115,7 @@
 [data-ws-theme="dark"] .site-pagespeed-result ul{color:#b5afa9}
 [data-ws-theme="dark"] .site-issue-manager{border:1px solid #38332e;background:#1c1a18}
 [data-ws-theme="dark"] .site-issue-manager summary{color:#cdc8c4}
+[data-ws-theme="dark"] .site-issue-manager summary:hover{background:#2b2420}
 [data-ws-theme="dark"] .site-issue-manager summary span{color:#aca59e}
 [data-ws-theme="dark"] .site-issue-content{border-top:1px solid #38332e}
 [data-ws-theme="dark"] .site-issue-list article{border:1px solid #38332e}

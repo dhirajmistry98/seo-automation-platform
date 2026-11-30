@@ -110,7 +110,13 @@
 .site-audit-result > strong { font-size: 13px; }
 .site-audit-result > strong small { margin-left: 3px; color: #70675e; font-size: 10px; font-weight: 500; }
 .site-audit-result > span,.site-audit-result > small,.site-control-message { color: #625a53; font-size: 10px; line-height: 1.5; }
-.site-audit-result > button,.site-task-toggle { display: inline-flex; width: max-content; align-items: center; gap: 6px; margin-top: 3px; border: 1px solid #cfc7be; background: transparent; padding: 6px 9px; color: #423b34; font-size: 10px; cursor: pointer; }
+.site-audit-result > button,.site-task-toggle { display: inline-flex; width: max-content; min-height: 40px; align-items: center; justify-content: center; gap: 7px; margin-top: 5px; border: 1px solid #cfc7be; border-radius: 8px; padding: 0 13px; font: inherit; font-size: 12px; font-weight: 650; line-height: 1; cursor: pointer; transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.site-audit-result > button { border-color: #171310; background: #171310; color: #fff; box-shadow: 0 1px 1px rgb(23 19 16 / 14%); }
+.site-task-toggle { background: #fffdfa; color: #423b34; }
+.site-audit-result > button:hover:not(:disabled) { background: #34251c; border-color: #34251c; transform: translateY(-1px); }
+.site-task-toggle:hover:not(:disabled) { border-color: #d85800; background: #fff1e7; color: #9b3d00; }
+.site-audit-result > button:focus-visible,.site-task-toggle:focus-visible { outline: 3px solid rgb(255 106 0 / 34%); outline-offset: 2px; }
+.site-audit-result > button:disabled,.site-task-toggle:disabled { cursor: not-allowed; opacity: .56; }
 .site-crawl-history { display: grid; gap: 7px; margin-top: 12px; border-top: 1px solid #ded7ce; padding-top: 10px; }
 .site-crawl-history > strong { font-size: 11px; }
 .site-crawl-history > div { display: grid; grid-template-columns: minmax(120px, auto) 80px minmax(0, 1fr); align-items: center; gap: 8px; color: #625a53; font-size: 10px; }
@@ -141,9 +147,14 @@
 .site-pagespeed-result > div span { display: flex; gap: 6px; border: 1px solid #ded8d1; padding: 5px 7px; color: #625a53; font-size: 9px; text-transform: capitalize; }
 .site-pagespeed-result > div b { color: #246449; }
 .site-pagespeed-result ul { display: grid; gap: 5px; padding-left: 15px; color: #625a53; font-size: 10px; line-height: 1.5; }
-.site-issue-manager { flex: 1 0 100%; min-width: 0; margin: 4px 0 2px 29px; border: 1px solid #ded8d1; background: #faf8f5; }
-.site-issue-manager summary { display: flex; min-height: 35px; align-items: center; gap: 7px; padding: 0 10px; color: #423b34; font-size: 10px; font-weight: 600; cursor: pointer; list-style-position: inside; }
-.site-issue-manager summary span { margin-left: auto; color: #70675e; font-size: 9px; font-weight: 400; }
+.site-issue-manager { flex: 1 0 100%; min-width: 0; margin: 8px 0 4px 29px; border: 1px solid #ded8d1; border-radius: 10px; background: #faf8f5; overflow: clip; }
+.site-issue-manager summary { display: flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 14px; color: #423b34; font-size: 12px; font-weight: 650; cursor: pointer; list-style: none; transition: background .16s ease; }
+.site-issue-manager summary::-webkit-details-marker { display: none; }
+.site-issue-manager summary::after { width: 8px; height: 8px; margin-left: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; content: ""; transform: rotate(45deg) translateY(-2px); transition: transform .16s ease; }
+.site-issue-manager[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.site-issue-manager summary:hover { background: #fff1e7; }
+.site-issue-manager summary:focus-visible { outline: 3px solid rgb(255 106 0 / 34%); outline-offset: -3px; }
+.site-issue-manager summary span { margin-left: auto; color: #70675e; font-size: 11px; font-weight: 500; }
 .site-issue-content { border-top: 1px solid #ded8d1; padding: 9px; }
 .site-issue-list { display: grid; gap: 6px; max-height: 420px; overflow: auto; }
 .site-issue-list article { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border: 1px solid #ded8d1; background: white; padding: 9px; }

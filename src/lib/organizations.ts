@@ -48,7 +48,7 @@ export async function ensurePersonalOrganization(db: Db, userId: string) {
   );
   if (organization.schemaVersion !== 1) {
     const now = new Date();
-    for (const name of ["websites", "seo_audits", "seo_pages", "seo_issues", "seo_issue_history", "seo_scores", "seo_authority_scores", "seo_visibility_reports", "seo_tasks", "seo_task_history", "seo_research_reports", "seo_backlinks", "pagespeed_results", "integration_status", "google_connections", "google_search_console_reports", "google_analytics_reports", "google_merchant_reports", "google_business_profile_reports", "wordpress_content", "wordpress_sync_history", "notifications", "audit_logs"]) {
+    for (const name of ["websites", "seo_audits", "seo_pages", "seo_issues", "seo_issue_history", "seo_scores", "seo_authority_scores", "seo_visibility_reports", "seo_tasks", "seo_task_history", "seo_research_reports", "seo_client_reports", "seo_backlinks", "pagespeed_results", "integration_status", "google_connections", "google_search_console_reports", "google_analytics_reports", "google_merchant_reports", "google_business_profile_reports", "wordpress_content", "wordpress_sync_history", "notifications", "audit_logs"]) {
       await db.collection(name).updateMany({ ownerId: userId, organizationId: { $exists: false } }, { $set: { organizationId: organization._id } });
     }
     await db.collection("organizations").updateOne({ _id: organization._id }, { $set: { schemaVersion: 1, updatedAt: now } });

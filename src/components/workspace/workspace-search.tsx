@@ -16,7 +16,9 @@ const FEATURES: Entry[] = [
   { label: "Redirect checker", hint: "Find redirect chains and loops", href: "/dashboard/tools/redirects", icon: Boxes, terms: "redirect 301 302 chain loop" },
   { label: "Rank a page", hint: "Rank a page for a keyword", href: "/dashboard/rank-a-page", icon: Target, terms: "rank keyword position optimize on-page google" },
   { label: "SEO checker", hint: "Check any page's SEO instantly", href: "/dashboard/seo-checker", icon: ScanSearch, terms: "check page url analyze meta title description health score" },
-  { label: "Research", hint: "Keywords, competitors, backlinks", href: "/dashboard/research", icon: Search, terms: "keyword research competitors backlinks volume serp" },
+  { label: "Research", hint: "Keyword ideas and search questions", href: "/dashboard/research", icon: Search, terms: "keyword research autocomplete cannibalization quick wins" },
+  { label: "Position tracking", hint: "Compare Search Console positions and query changes", href: "/dashboard/search-insights", icon: TrendingUp, terms: "rank tracking winners losers positions clicks impressions" },
+  { label: "Backlink checker", hint: "Check imported links and referring domains", href: "/dashboard/backlinks", icon: ScanSearch, terms: "backlinks anchors referring domains links" },
   { label: "Visibility", hint: "GEO, AEO & LLMO readiness", href: "/dashboard/visibility", icon: Radar, terms: "ai visibility geo aeo llmo chatgpt gemini perplexity claude answers citations" },
   { label: "Reports", hint: "Download a PDF report", href: "/dashboard/report", icon: FileBarChart, terms: "report pdf client export share download" },
   { label: "AI Studio", hint: "Write and improve content with AI", href: "/dashboard/ai", icon: BotMessageSquare, terms: "ai content write blog meta generate copy" },
@@ -61,7 +63,7 @@ export function WorkspaceSearch() {
     { label: `Add ${raw} as a website`, hint: "Track rankings, health and AI visibility", href: `/dashboard/websites?domain=${encodeURIComponent(raw)}#website-domain`, icon: Plus, terms: "" },
   ] : [
     { label: `Rank a page for “${raw}”`, hint: "See your Google position and a plan to move up", href: `/dashboard/rank-a-page?keyword=${encodeURIComponent(raw)}`, icon: Target, terms: "" },
-    { label: `Research “${raw}”`, hint: "Keyword volume, competitors and SERP", href: "/dashboard/research", icon: BarChart3, terms: "" },
+    { label: "Open keyword research", hint: "Explore suggestions and Search Console queries", href: "/dashboard/research", icon: BarChart3, terms: "" },
   ];
   const items = [...yours, ...matches, ...actions];
 

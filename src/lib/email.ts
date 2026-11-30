@@ -1,4 +1,4 @@
-type TransactionalEmail = { to: string; subject: string; text: string; html: string };
+type TransactionalEmail = { to: string; subject: string; text: string; html: string; singleAttempt?: boolean };
 
 export function escapeEmailHtml(value: string) {
   return value.replace(/[&<>\"']/g, (character) => {
@@ -119,7 +119,7 @@ async function sendWithResend(config: { apiKey: string; sender: string }, email:
  */
 export async function sendTransactionalEmail(email: TransactionalEmail) {
   const resend = resendConfig();
-  if (resend && await sendWithResend(resend, email)) return true;
+  if (resend) { const sent = await sendWithResend(resend, email); if (sent || email.singleAttempt) return sent; }
   const gmail = gmailConfig();
   if (gmail) return sendWithGmail(gmail, email);
   return false;

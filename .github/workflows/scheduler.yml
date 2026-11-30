@@ -1,7 +1,7 @@
 # Runs the app's scheduled jobs (Vercel Cron is not used: it sends GET and the Hobby plan only allows daily runs).
 # Each /api/cron/* call handles one item, so every job is called repeatedly until nothing is left (with a cap).
 # Requires repository secret CRON_SECRET (same value as the production CRON_SECRET in Vercel)
-# and repository variable APP_URL (e.g. https://seo-automation-platform-ten.vercel.app).
+# and repository variable APP_URL (the canonical HTTPS deployment origin).
 name: Scheduler
 
 on:
@@ -27,7 +27,10 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
         run: |
           set -u
-          if [ -z "${CRON_SECRET}" ] || [ -z "${APP_URL}" ]; then echo "::notice::Scheduler not configured yet: add the CRON_SECRET secret and APP_URL variable in the repository settings."; exit 0; fi
+          if [ -z "${CRON_SECRET}" ] || [ -z "${APP_URL}" ]; then
+            echo "::error::Set the CRON_SECRET secret and APP_URL variable in the repository settings."
+            exit 1
+          fi
           failures=0
           # run_job <path> <max calls>: repeat while the job reports it processed something.
           run_job() {
@@ -36,17 +39,34 @@ jobs:
               body=$(curl -sS -X POST -H "Authorization: Bearer ${CRON_SECRET}" -H "Content-Type: application/json" \
                 --max-time 310 -w '\n%{http_code}' "${APP_URL%/}${path}") || { echo "::warning::${path} request failed"; failures=$((failures+1)); return; }
               code=$(printf '%s' "$body" | tail -n1); body=$(printf '%s' "$body" | sed '$d')
-              echo "${path} #${i} -> HTTP ${code} ${body:0:200}"
-              # 503 = feature not configured on the server (e.g. no provider key): not a scheduler failure.
-              if [ "$code" = "503" ]; then return; fi
-              if [ "$code" -ge 400 ] && [ "$code" != "409" ] && [ "$code" != "502" ]; then failures=$((failures+1)); return; fi
-              printf '%s' "$body" | grep -Eq '"processed":(true|[1-9])' || return
+              echo "${path} #${i} -> HTTP ${code}"
+              # Only these optional workers use 503 to signal an unconfigured provider.
+              if [ "$code" = "503" ]; then
+                case "$path:$(jq -r '.error // empty' <<<"$body" 2>/dev/null)" in
+                  "/api/cron/scheduled-pagespeed:Scheduled PageSpeed checks require GOOGLE_PAGESPEED_API_KEY."|"/api/cron/marketplace-realtime:ABLY_API_KEY is not configured.")
+                    echo "::warning::${path} skipped because its provider is not configured."
+                    return 0 ;;
+                esac
+              fi
+              case "$code" in
+                2??) ;;
+                409|502) echo "::error::${path} could not complete a job"; failures=$((failures+1)) ;;
+                *) echo "::error::Unexpected HTTP ${code} from ${path}"; failures=$((failures+1)); return 0 ;;
+              esac
+              if ! jq -e '(.processed | type) == "boolean" or (.processed | type) == "number"' >/dev/null <<<"$body"; then
+                echo "::error::Invalid worker response from ${path}"; failures=$((failures+1)); return 0
+              fi
+              if jq -e '.status == "failed"' >/dev/null <<<"$body"; then
+                echo "::error::${path} reported a failed job"; failures=$((failures+1))
+              fi
+              jq -e '.processed == true or ((.processed | type) == "number" and .processed > 0)' >/dev/null <<<"$body" || return 0
             done
           }
           run_job /api/cron/scheduled-audits 10        # queues due weekly/monthly audits
           run_job /api/cron/crawl-jobs 6               # runs queued crawls (user crawls also start instantly)
           run_job /api/cron/scheduled-pagespeed 10
           run_job /api/cron/scheduled-rank-tracking 10
+          run_job /api/cron/client-reports 10          # saved report delivery and opted-in alerts
           run_job /api/cron/marketplace-instagram 25   # refreshes creators' Meta verification before it expires
           run_job /api/cron/marketplace-realtime 50    # delivers queued realtime chat events
           run_job /api/cron/marketplace-expiry 1       # declines requests not answered within 72 hours

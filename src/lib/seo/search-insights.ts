@@ -36,11 +36,19 @@ export function movements(current: Metric[], previous: Metric[], minImpressions 
     const change = round1(prior.position - row.position);
     return change ? [{ query: row.key, from: round1(prior.position), to: round1(row.position), change, impressions: row.impressions, clicks: row.clicks }] : [];
   });
+  const firstSeen = current.filter((row) => !before.has(row.key));
+  const lastSeen = previous.filter((row) => !now.has(row.key));
+  const topByImpressions = (rows: Metric[]) => rows
+    .sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks || a.key.localeCompare(b.key))
+    .slice(0, 20)
+    .map((row) => ({ query: row.key, position: round1(row.position), clicks: row.clicks, impressions: row.impressions }));
   return {
     winners: changes.filter((item) => item.change > 0).sort((a, b) => b.change - a.change || b.impressions - a.impressions).slice(0, 20),
     losers: changes.filter((item) => item.change < 0).sort((a, b) => a.change - b.change || b.impressions - a.impressions).slice(0, 20),
-    newQueries: current.filter((row) => !before.has(row.key)).length,
-    lostQueries: previous.filter((row) => !now.has(row.key)).length,
+    newQueries: firstSeen.length,
+    lostQueries: lastSeen.length,
+    topNewQueries: topByImpressions(firstSeen),
+    topLostQueries: topByImpressions(lastSeen),
   };
 }
 

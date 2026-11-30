@@ -10,10 +10,11 @@ export async function loadSiteOverview(db: Db, site: Site) {
   const domain = String(site.domain ?? "").toLowerCase();
   const scope = { organizationId: site.organizationId, websiteDomain: domain } as never;
   const safe = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-  const [audits, scores, reports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
+  const [audits, scores, reports, dateReports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
     safe(db.collection("seo_audits").find({ ...(scope as object), status: "completed" } as never).sort({ createdAt: -1 }).limit(1).toArray(), []),
     safe(db.collection("seo_scores").find(scope).sort({ scoredAt: -1 }).limit(20).toArray(), []),
-    safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query" } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
+    safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
+    safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "date", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(1).toArray(), []),
     safe(db.collection("google_analytics_reports").find(scope).sort({ generatedAt: -1 }).limit(1).toArray(), []),
     safe(db.collection("pagespeed_results").find(scope).sort({ retrievedAt: -1 }).limit(30).project({ strategy: 1, categories: 1, retrievedAt: 1, labMetrics: 1 }).toArray(), []),
     safe(db.collection("seo_visibility_reports").find(scope).sort({ calculatedAt: -1 }).limit(1).project({ scores: 1 }).toArray(), []),
@@ -22,11 +23,11 @@ export async function loadSiteOverview(db: Db, site: Site) {
     safe(loadKeywordStrategy(db, site), null),
   ]);
 
-  const total = (rows: Rows | undefined, key: "clicks" | "impressions") => (rows ?? []).reduce((sum, row) => sum + (Number(row[key]) || 0), 0);
+
   const latest = reports[0] as { rows?: Rows; startDate?: string; endDate?: string } | undefined;
   const search: OverviewInput["search"] = latest?.rows?.length ? {
     queries: latest.rows.flatMap((row) => row.keys?.[0] ? [{ query: String(row.keys[0]), clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 }] : []),
-    history: reports.map((report) => { const item = report as unknown as { generatedAt: Date; rows?: Rows }; return { date: item.generatedAt, clicks: total(item.rows, "clicks"), impressions: total(item.rows, "impressions"), keywords: item.rows?.length ?? 0 }; }),
+    history: ((dateReports[0]?.rows ?? []) as Rows).flatMap((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.keys?.[0] || "") ? [{ date: row.keys![0], clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0 }] : []),
     startDate: latest.startDate ?? null, endDate: latest.endDate ?? null,
   } : null;
 

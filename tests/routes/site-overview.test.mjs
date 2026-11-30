@@ -8,7 +8,7 @@ const empty = { audit: null, healthHistory: [], search: null, ga4: null, speed: 
 const full = {
   audit: { score: 82, pageCount: 40, issueCounts: { critical: 2, warning: 5, notice: 9 }, completedAt: "2026-11-01" },
   healthHistory: [{ date: "2026-10-01", score: 70 }, { date: "2026-11-01", score: 82 }],
-  search: { queries: [q("a", 1000, 1, 280), q("b", 500, 8, 20), q("c", 100, 30, 1)], history: [{ date: "2026-10-01", clicks: 400, impressions: 1500 }, { date: "2026-11-01", clicks: 300, impressions: 1600 }], startDate: "2026-10-01", endDate: "2026-10-28" },
+  search: { queries: [q("a", 1000, 1, 280), q("b", 500, 8, 20), q("c", 100, 30, 1)], history: [{ date: "2026-10-31", clicks: 400, impressions: 1500 }, { date: "2026-11-01", clicks: 300, impressions: 1600 }], startDate: "2026-10-01", endDate: "2026-10-28" },
   ga4: { sessions: { current: 900, previous: 1200, changePercent: -25 }, activeUsers: { current: 700, previous: 800, changePercent: -12 } },
   speed: { mobile: 40, desktop: 80, history: [{ date: "2026-10-01", performance: 55 }, { date: "2026-11-01", performance: 60 }] },
   readiness: { geo: 60, aeo: 60, llmo: 60, eeat: 50 }, answers: { answered: 5, mentioned: 0, cited: 0 },
@@ -49,6 +49,9 @@ test("overview with data: scores, search totals and technical counts are correct
   assert.equal(o.scores.aiVisibility, 30);
   assert.equal(o.search.clicks, 301); assert.equal(o.search.impressions, 1600); assert.equal(o.search.keywords, 3);
   assert.equal(o.search.ctr, 18.8); assert.equal(o.search.clicksChange, -25);
+  const gapped = buildOverview({ ...full, search: { ...full.search, history: [{ date: "2026-10-01", clicks: 400, impressions: 1500 }, full.search.history[1]] } });
+  assert.equal(gapped.search.clicksChange, null);
+  assert.ok(!gapped.recommendations.some((r) => /Clicks fell/.test(r.title)));
   assert.equal(o.technical.counts.critical, 2);
   assert.deepEqual(o.technical.topIssues[0], { title: "Missing H1", severity: "critical", count: 2 });
   assert.equal(o.technical.topIssues.at(-1).severity, "notice");
@@ -56,7 +59,7 @@ test("overview with data: scores, search totals and technical counts are correct
 test("recommendations: drops, speed, quick wins, gaps and AI mentions are flagged, high first", () => {
   const titles = buildOverview(full).recommendations.map((r) => r.title);
   assert.ok(titles.some((t) => /Fix 2 critical/.test(t)));
-  assert.ok(titles.some((t) => /Clicks fell 25%/.test(t)));
+  assert.ok(titles.some((t) => /Clicks fell 25% between the latest two days/.test(t)));
   assert.ok(titles.some((t) => /sessions fell 25%/.test(t)));
   assert.ok(titles.some((t) => /Speed is average \(score 60\)/.test(t)));
   assert.ok(buildOverview({ ...full, speed: { mobile: 30, desktop: 40, history: [] } }).recommendations.some((r) => /Improve page speed \(score 35\)/.test(r.title) && r.severity === "high"));
@@ -122,7 +125,7 @@ test("overview: search history keeps the keyword count per report for the trend 
   const o = buildOverview({ ...full, search: { ...full.search, history: [{ date: "2026-10-01", clicks: 1, impressions: 2, keywords: 40 }, { date: "2026-10-08", clicks: 3, impressions: 4, keywords: 55 }] } });
   assert.deepEqual(o.trends.search.map((row) => row.keywords), [40, 55]);
 });
-test("overview route: returns competitors, speed metrics and keyword history from stored data", async () => {
+test("overview route: returns competitors and speed metrics without relabeling report totals as daily history", async () => {
   const t = setup({ site: { competitorDomains: ["woodenstreet.com"] } });
   t.collections.google_search_console_reports = [{ generatedAt: new Date("2026-11-01"), rows: [{ keys: ["a b"], clicks: 5, impressions: 50, position: 4 }, { keys: ["c d"], clicks: 1, impressions: 10, position: 9 }] }];
   t.collections.pagespeed_results = [{ strategy: "mobile", categories: { performance: 80 }, retrievedAt: new Date(), labMetrics: { "largest-contentful-paint": { displayValue: "4.6 s" }, "cumulative-layout-shift": { displayValue: "0" } } }];
@@ -130,5 +133,5 @@ test("overview route: returns competitors, speed metrics and keyword history fro
   assert.deepEqual(overview.competitors, ["woodenstreet.com"]);
   assert.equal(overview.speed.metrics.mobile.LCP, "4.6 s");
   assert.equal(overview.speed.metrics.mobile.CLS, "0");
-  assert.equal(overview.trends.search[0].keywords, 2);
+  assert.deepEqual(overview.trends.search, [], "query totals saved on one day are not daily observations");
 });

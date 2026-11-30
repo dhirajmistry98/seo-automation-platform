@@ -482,7 +482,7 @@ a.workspace-tool-card.is-planned:hover > small { background:#805c16; border-colo
 .website-market-settings h2 { margin-top:5px; font-size:16px; letter-spacing:-.025em; }
 .website-market-settings > p:not(.workspace-eyebrow) { max-width:760px; margin:6px 0 12px; color:#70675e; font-size:10px; line-height:1.6; }
 .seo-location-selector { position:relative; display:grid; gap:8px; min-width:0; }
-.seo-location-controls { display:grid; grid-template-columns:minmax(140px,.85fr) minmax(180px,1.4fr) minmax(120px,.7fr); gap:9px; }
+.seo-location-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:9px; }
 .seo-location-selector label { display:grid; min-width:0; gap:5px; color:#49423b; font-size:10px; font-weight:600; }
 .seo-location-selector select,.seo-location-selector input { width:100%; min-width:0; min-height:35px; border:1px solid #cfc7be; border-radius:8px; background:#fffdfa; padding:7px 9px; color:#211e1a; font:inherit; font-size:11px; }
 .seo-location-selector input:focus-visible,.seo-location-selector select:focus-visible { outline:2px solid #ff6a00; outline-offset:1px; }

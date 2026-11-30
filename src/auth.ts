@@ -15,6 +15,7 @@ import { requestClientIp } from "@/lib/security/request";
 import { persistUserProfile } from "@/lib/user-profile";
 import { formatAuthUser } from "@/lib/auth-user-format";
 import { isVerifiedGoogleSignIn } from "@/lib/google-signin";
+import { hasGoogleAuthProvider } from "@/lib/auth-provider-config";
 
 export const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
 
@@ -82,11 +83,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter,
   secret: process.env.AUTH_SECRET,
   providers: [
-    Google({
+    ...(hasGoogleAuthProvider() ? [Google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
       allowDangerousEmailAccountLinking: true,
-    }),
+    })] : []),
     Credentials({
       id: "email-otp",
       name: "Email one-time code",

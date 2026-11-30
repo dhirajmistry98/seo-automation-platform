@@ -24,6 +24,19 @@ test("insights: winners moved up, losers moved down, thin queries are ignored", 
   assert.deepEqual([out.winners.map((x) => [x.query, x.change]), out.losers.map((x) => [x.query, x.change])], [[["up", 5]], [["down", -5]]]);
   assert.deepEqual([out.newQueries, out.lostQueries], [1, 1]);
 });
+test("insights: one-period queries retain full counts and show the top 20 from the observed period", () => {
+  const added = Array.from({ length: 25 }, (_, index) => m(`new-${index}`, index, index + 2, 3.26));
+  const shared = m("seen twice", 0, 1, 9);
+  const gone = m("previous only", 2, 50, 4.74);
+  const out = movements([...added, shared], [shared, gone]);
+  assert.equal(out.newQueries, 25);
+  assert.equal(out.topNewQueries.length, 20);
+  assert.deepEqual(out.topNewQueries[0], { query: "new-24", clicks: 24, impressions: 26, position: 3.3 });
+  assert.equal(out.topNewQueries.at(-1).query, "new-5");
+  assert.equal(out.lostQueries, 1);
+  assert.deepEqual(out.topLostQueries, [{ query: "previous only", clicks: 2, impressions: 50, position: 4.7 }]);
+  assert.deepEqual(movements([], []).topNewQueries, []);
+});
 test("insights: tracked keywords match case-insensitively and show missing as null", () => {
   const rows = trackedKeywords(["SEO Audit", "nothing"], [m("seo audit", 2, 10, 4.26)], []);
   assert.deepEqual(rows.map((r) => [r.position, r.previous]), [[4.3, null], [null, null]]);

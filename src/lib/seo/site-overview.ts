@@ -79,7 +79,7 @@ export function buildOverview(input: OverviewInput) {
 
   const history = [...(search?.history ?? [])].sort((a, b) => +new Date(a.date) - +new Date(b.date));
   const last = history.at(-1), prev = history.at(-2);
-  const clicksChange = last && prev && prev.clicks > 0 ? Math.round(((last.clicks - prev.clicks) / prev.clicks) * 100) : null;
+  const clicksChange = last && prev && +new Date(last.date) - +new Date(prev.date) === 86400000 && prev.clicks > 0 ? Math.round(((last.clicks - prev.clicks) / prev.clicks) * 100) : null;
   const sessions = ga4?.sessions ?? null;
 
   const recommendations: Recommendation[] = [];
@@ -87,7 +87,7 @@ export function buildOverview(input: OverviewInput) {
   if (!audit) add({ severity: "high", title: "Run your first site audit", detail: "No crawl has been run yet, so health, technical issues and page-level data are unavailable.", href: "/dashboard/tools/audit" });
   else if (audit.issueCounts.critical > 0) add({ severity: "high", title: `Fix ${audit.issueCounts.critical} critical issue${audit.issueCounts.critical === 1 ? "" : "s"}`, detail: "Critical issues such as missing titles, noindex or broken pages can stop pages from ranking.", href: "/dashboard/tools/action-plan" });
   if (!search) add({ severity: "high", title: "Connect Search Console", detail: "Rankings, clicks, impressions and keyword opportunities all come from your Search Console data.", href: "/dashboard/integrations" });
-  if (clicksChange !== null && clicksChange <= -20) add({ severity: "high", title: `Clicks fell ${Math.abs(clicksChange)}% since the previous report`, detail: "Check which queries and pages lost traffic, and whether a recent change or an indexing issue is the cause.", href: "/dashboard/strategy" });
+  if (clicksChange !== null && clicksChange <= -20) add({ severity: "high", title: `Clicks fell ${Math.abs(clicksChange)}% between the latest two days`, detail: "Daily traffic fluctuates. Compare longer periods in Search Insights before deciding whether traffic is declining.", href: "/dashboard/strategy" });
   if (sessions && sessions.changePercent !== null && sessions.changePercent <= -20) add({ severity: "high", title: `Organic sessions fell ${Math.abs(Math.round(sessions.changePercent))}%`, detail: "Organic Search sessions in GA4 dropped against the previous period.", href: "/dashboard/integrations" });
   if (speedScore === null) add({ severity: "medium", title: "Run a PageSpeed test", detail: "No Lighthouse result is saved for this site yet.", href: "/dashboard/tools/pagespeed" });
   else if (speedScore < 50) add({ severity: "high", title: `Improve page speed (score ${speedScore})`, detail: "Slow pages lose visitors and can hold back rankings. Open the PageSpeed report for the biggest fixes.", href: "/dashboard/tools/pagespeed" });

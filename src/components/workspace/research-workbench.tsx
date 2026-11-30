@@ -57,9 +57,9 @@ export function ResearchWorkbench({ domain, verified, initialHistory, initialTar
       <form className="research-form" onSubmit={run}>
         <label>Report type<select value={kind} onChange={(event) => setKind(event.target.value as Kind)}>{REPORT_GROUPS.map((group) => <optgroup key={group.label} label={group.label}>{group.kinds.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</optgroup>)}</select></label>
         {usesKeywords(kind) && <label>{kind === "questions" ? "Topic phrase" : keywordLimit(kind) === 1 ? "Keyword" : "Keywords"}<textarea value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder={kind === "rank" ? "One keyword per line (up to 10)" : kind === "questions" ? "For example: home solar installation" : "One keyword per line (up to 25)"} rows={keywordLimit(kind) === 1 ? 2 : 5} required /></label>}
-        {(kind === "keywords" || kind === "questions") && <SeoLocationSelector value={target} onChange={setTarget} label="Country and language" />}
+        {(kind === "keywords" || kind === "questions") && <SeoLocationSelector value={target} onChange={setTarget} />}
         <div className="research-info">
-          <p><Info size={14} aria-hidden="true" /> All reports here are free. Search volume, difficulty, backlinks and competitor data need a paid data source and are not included.</p>
+          <p><Info size={14} aria-hidden="true" /> These live tools use free sources. To analyze search volume, difficulty, competitor keywords or discovered backlinks, use the uploaded exports section below.</p>
         </div>
         {error && <p className="research-error" role="alert">{error}</p>}{notice && <p className="research-success" role="status">{notice}</p>}
         <div className="research-submit-row">
@@ -67,7 +67,7 @@ export function ResearchWorkbench({ domain, verified, initialHistory, initialTar
         </div>
       </form>
     </section>
-    <section className="research-results"><div className="research-results-heading"><div><p className="workspace-eyebrow">RESULTS</p><h2>{active ? REPORT_LABEL[active.kind] || "Report" : "Your research results"}</h2><p suppressHydrationWarning>{active ? `${active.query} · ${reportLocation(active)} · ${new Date(active.fetchedAt).toLocaleString()}` : "Run a report to see live data."}</p></div>{active && <ExportButton rows={active.result} name={`${domain}-${active.kind}-${active.fetchedAt.slice(0, 10)}`} />}</div>
+    <section className="research-results"><div className="research-results-heading"><div><p className="workspace-eyebrow">RESULTS</p><h2>{active ? REPORT_LABEL[active.kind] || "Report" : "Your research results"}</h2><p suppressHydrationWarning>{active ? `${active.query} · ${reportLocation(active)} · ${new Date(active.fetchedAt).toLocaleString()}` : "Run a report to see results."}</p></div>{active && <ExportButton rows={active.result} name={`${domain}-${active.kind}-${active.fetchedAt.slice(0, 10)}`} />}</div>
       {active ? <ResultTable report={active} /> : <div className="research-empty"><span><Search size={22} /></span><strong>No report selected</strong><p>Results are saved for this website and available to your workspace members.</p></div>}
       <div className="research-history"><h3>Recent reports</h3>{history.length ? history.map((report, index) => <button type="button" key={report._id || `${report.kind}-${report.fetchedAt}-${index}`} onClick={() => setActive(report)} className={active === report ? "is-selected" : ""}><span>{REPORT_LABEL[report.kind] || report.kind}</span><small>{report.source === "scheduled" ? "Scheduled tracking · " : "Manual report · "}{reportLocation(report)} · {report.query || domain}</small><time suppressHydrationWarning>{new Date(report.fetchedAt).toLocaleDateString()}</time></button>) : <p>New reports will appear here.</p>}</div>
     </section>

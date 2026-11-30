@@ -1,5 +1,6 @@
 import { MongoClient } from "mongodb";
 import { assertProductionEnvironment } from "@/lib/production-env";
+import { createMongoConnection } from "@/lib/mongo-connection";
 
 assertProductionEnvironment();
 
@@ -16,12 +17,12 @@ if (uri.includes("YOUR_CLUSTER_HOST")) {
 }
 
 const globalForMongo = globalThis as typeof globalThis & {
-  mongoClientPromise?: Promise<MongoClient>;
+  mongoClientConnection?: Promise<MongoClient>;
 };
 
 const clientPromise =
-  globalForMongo.mongoClientPromise ??
-  new MongoClient(uri, {
+  globalForMongo.mongoClientConnection ??
+  createMongoConnection(() => new MongoClient(uri, {
     // Serverless: many small instances under load. Keep each pool small and close idle
     // connections so a traffic burst stays well under the Atlas connection limit.
     maxPoolSize: Number(process.env.MONGODB_MAX_POOL_SIZE) || 5,
@@ -32,9 +33,10 @@ const clientPromise =
     socketTimeoutMS: 60_000,
     retryWrites: true,
     retryReads: true,
-  }).connect();
+  }));
 
-// Reuse one client per instance (dev hot reload and warm serverless invocations alike).
-globalForMongo.mongoClientPromise = clientPromise;
+// Reuse the lazy connection across hot reloads and warm invocations. Use a new
+// cache key so an old, permanently rejected eager promise is not reused on reload.
+globalForMongo.mongoClientConnection = clientPromise;
 
 export default clientPromise;

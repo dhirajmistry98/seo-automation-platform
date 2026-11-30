@@ -20,10 +20,6 @@
 .workspace-shell .trend-tabs button { border-radius: 0; }
 .workspace-shell .trend-legend { padding: 2px 0; }
 
-/* Report filters and tabs: one card, nothing clipped at its corners. */
-.workspace-shell .gin-toolbar { overflow: hidden; padding: 16px 18px 0; }
-.workspace-shell .gin-toolbar .gin-tabs { margin: 16px -18px 0; padding: 0 6px; }
-
 /* File upload with a real button. */
 .workspace-shell .gin-filters input[type="file"] { width: 100%; padding: 0 8px 0 5px; line-height: 38px; cursor: pointer; }
 .workspace-shell .gin-filters input[type="file"]::file-selector-button { height: 30px; margin: 0 12px 0 0; vertical-align: middle; border: 1px solid #ded8d0; border-radius: 7px; background: #faf6f2; padding: 0 14px; color: #1d1a17; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; cursor: pointer; }

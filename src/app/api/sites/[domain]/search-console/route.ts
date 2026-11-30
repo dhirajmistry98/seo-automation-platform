@@ -48,9 +48,12 @@ export async function POST(request: Request, context: Context) {
   const db = (await clientPromise).db();
   const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
   if (!website) return responseError("Website not found.", 404);
-  const parsed = await readJsonLimited<{ property?: unknown; startDate?: unknown; endDate?: unknown; dimension?: unknown; compare?: unknown }>(request, 6_144);
+  const parsed = await readJsonLimited<{ property?: unknown; startDate?: unknown; endDate?: unknown; dimension?: unknown; compare?: unknown; country?: unknown }>(request, 6_144);
   if (!parsed.ok) return responseError(parsed.status === 413 ? "Request body is too large." : "Invalid JSON request body.", parsed.status);
   const body = parsed.value;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return responseError("Invalid request body.");
+  const country = typeof body.country === "string" ? body.country.toLowerCase() : "";
+  if (country && !/^[a-z]{3}$/.test(country)) return responseError("Choose a valid three-letter country code.");
   const property = typeof body.property === "string" ? body.property.slice(0, 2048) : "";
   let parsedPropertyHost = "";
   if (property.startsWith("sc-domain:")) parsedPropertyHost = property.slice(10).toLowerCase().replace(/^www\./, "");
@@ -67,7 +70,7 @@ export async function POST(request: Request, context: Context) {
     const accessToken = await getGoogleAccessToken(db, website.organizationId, domain, "search_console");
     const endpoint = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
     const query = async (from: string, to: string) => {
-      const response = await fetch(endpoint, { method: "POST", redirect: "manual", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ startDate: from, endDate: to, dimensions: [dimension], rowLimit: 250, dataState: "final" }), cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      const response = await fetch(endpoint, { method: "POST", redirect: "manual", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ startDate: from, endDate: to, dimensions: [dimension], rowLimit: dimension === "date" ? 400 : 250, dataState: "final", ...(country ? { dimensionFilterGroups: [{ filters: [{ dimension: "country", operator: "equals", expression: country }] }] } : {}) }), cache: "no-store", signal: AbortSignal.timeout(20_000) });
       const payload = await response.json().catch(() => ({})) as { rows?: Array<{ keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number }>; error?: { message?: string } };
       if (!response.ok) throw new Error(googleErrorMessage("Search Console report request failed.", payload.error?.message));
       return payload.rows || [];
@@ -80,7 +83,7 @@ export async function POST(request: Request, context: Context) {
     });
     const queryOpportunities = dimension === "query" ? rows.filter((row) => (row.impressions || 0) >= 100 && (row.position || 0) >= 4 && (row.position || 0) <= 20).slice(0, 50).map((row) => ({ query: row.keys?.[0] || "", impressions: row.impressions || 0, clicks: row.clicks || 0, ctr: row.ctr || 0, averagePosition: row.position || 0, priorClicks: keyed.get(row.keys?.join("\u0000") || "")?.clicks || 0 })) : [];
     const generatedAt = new Date();
-    const report = { ownerId: session.user.id, userId: session.user.id, createdBy: session.user.id, organizationId: website.organizationId, websiteDomain: domain, property, dimension, startDate, endDate, previousDateRange: comparisonEnabled ? previous : null, rowCount: rows.length, rows, comparisonRows, queryOpportunities, generatedAt, source: "Google Search Console API" };
+    const report = { ownerId: session.user.id, userId: session.user.id, createdBy: session.user.id, organizationId: website.organizationId, websiteDomain: domain, property, dimension, country, startDate, endDate, previousDateRange: comparisonEnabled ? previous : null, rowCount: rows.length, rows, comparisonRows, queryOpportunities, generatedAt, source: "Google Search Console API" };
     await db.collection("google_search_console_reports").insertOne(report);
     return NextResponse.json({ report: { ...report, organizationId: undefined } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { const message = error instanceof Error ? error.message : "Search Console is unavailable."; return responseError(message, message.startsWith("Search Console report request failed") ? 502 : 503); }

@@ -4,6 +4,8 @@ import path from "node:path";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Sentry's Node loader resolves its instrumentation hook relative to the installed package.
+  serverExternalPackages: ["@sentry/server-runtime-injection"],
   outputFileTracingRoot: path.join(__dirname),
   // The plugin zip route reads these files at request time, so they must ship with the deployment.
   outputFileTracingIncludes: { "/api/plugin/download": ["./wordpress-plugin/seo-studio/**/*"] },
@@ -16,7 +18,7 @@ const nextConfig: NextConfig = {
       { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
       ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
     ];
-    return [{ source: "/:path*", headers }];
+    return [{ source: "/:path*", headers }, { source: "/reports/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }, { key: "Cache-Control", value: "private, no-store, max-age=0" }] }];
   },
   async redirects() {
     // seostudio.vercel.app is the main address. Pages on the old Vercel address move there; /api/ stays

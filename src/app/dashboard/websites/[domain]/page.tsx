@@ -15,6 +15,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { KeywordTransfer } from "@/components/workspace/keyword-transfer";
 
 export const instant = false;
+export const metadata = { title: "Website settings | SEO STUDIO" };
 
 type Website = {
   organizationId: unknown;

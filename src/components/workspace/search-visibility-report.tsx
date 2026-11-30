@@ -76,7 +76,7 @@ export function SearchVisibilityReportCard({ domain, initialReports, hasCrawl, c
             <h3 id={`visibility-${key}`}><span>{label}</span>{title}</h3>
             <ul>{latest.dimensions[key].signals.map((signal) => <li key={signal.id}>
               <div className="visibility-signal-head"><strong>{signal.label}</strong><span className={`visibility-status is-${signal.status}`}>{signal.score}%</span></div>
-              <p>{signal.evidence}</p>
+              {/* Reports saved earlier contain wording that contradicts the crawler panel above. */}<p>{signal.evidence.replace("robots.txt and AI crawler policies are not inspected here.", "this check does not read robots.txt or AI crawler policies (see AI crawler access).")}</p>
               {signal.status !== "supported" && <small>{signal.recommendation}</small>}
             </li>)}</ul>
           </section>)}

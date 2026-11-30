@@ -1,3 +1,4 @@
+import { completedAudits } from "@/lib/seo/audit-history";
 import type { Db } from "mongodb";
 import { buildOverview, type OverviewInput } from "@/lib/seo/site-overview";
 import { loadKeywordStrategy } from "@/lib/seo/keyword-strategy-data";
@@ -10,8 +11,9 @@ export async function loadSiteOverview(db: Db, site: Site) {
   const domain = String(site.domain ?? "").toLowerCase();
   const scope = { organizationId: site.organizationId, websiteDomain: domain } as never;
   const safe = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-  const [audits, scores, reports, dateReports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
+  const [audits, crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
     safe(db.collection("seo_audits").find({ ...(scope as object), status: "completed" } as never).sort({ createdAt: -1 }).limit(1).toArray(), []),
+    safe(completedAudits(db, scope as object, 20), []),
     safe(db.collection("seo_scores").find(scope).sort({ scoredAt: -1 }).limit(20).toArray(), []),
     safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
     safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "date", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(1).toArray(), []),
@@ -48,7 +50,9 @@ export async function loadSiteOverview(db: Db, site: Site) {
 
   const input: OverviewInput = {
     audit: audit && typeof audit.score === "number" && audit.issueCounts ? { score: audit.score, pageCount: Number(audit.pageCount) || 0, issueCounts: audit.issueCounts, completedAt: audit.completedAt ?? null } : null,
-    healthHistory: scores.flatMap((row) => typeof row.score === "number" && row.scoredAt ? [{ date: row.scoredAt as Date, score: row.score as number }] : []),
+    // Saved scores, plus crawls that have a score but no separate score record.
+    healthHistory: [...scores, ...crawls.filter((crawl) => !scores.some((row) => row.auditId === crawl.auditId)).map((crawl) => ({ score: crawl.score, scoredAt: crawl.completedAt }))]
+      .flatMap((row) => typeof row.score === "number" && row.scoredAt ? [{ date: row.scoredAt as Date, score: row.score as number }] : []),
     search, ga4: comparison,
     speed: { mobile: speedBy("mobile"), desktop: speedBy("desktop"), metrics: { mobile: metricsFor("mobile"), desktop: metricsFor("desktop") }, history: speeds.flatMap((row) => typeof row.categories?.performance === "number" ? [{ date: row.retrievedAt as Date, performance: row.categories.performance as number }] : []) },
     readiness, answers: summary,

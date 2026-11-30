@@ -8,6 +8,7 @@ import { findAccessibleWebsite } from "@/lib/organizations";
 import { searchConsoleContext } from "@/lib/integrations/free-research";
 
 export const instant = false;
+export const metadata = { title: "Root-cause detective | SEO STUDIO" };
 export const maxDuration = 30;
 
 function diagnoseDates() {

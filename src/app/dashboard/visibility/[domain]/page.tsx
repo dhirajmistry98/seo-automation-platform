@@ -8,6 +8,7 @@ import { AiVisibilityPanel } from "@/components/workspace/ai-visibility-panel";
 import type { SearchVisibilityReport } from "@/lib/seo/search-visibility";
 
 export const instant = false;
+export const metadata = { title: "Website AI visibility | SEO STUDIO" };
 
 type Snapshot = SearchVisibilityReport & { sourceAuditId: string; sourceAuditCompletedAt: string; calculatedAt: string };
 

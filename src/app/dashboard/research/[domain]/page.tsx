@@ -13,6 +13,7 @@ import { AuthorityIndexCard, type AuthoritySnapshot } from "@/components/workspa
 import { getWebsiteSeoTarget } from "@/lib/seo/target";
 
 export const instant = false;
+export const metadata = { title: "Website research | SEO STUDIO" };
 
 export default async function WebsiteResearchPage({ params }: { params: Promise<{ domain: string }> }) {
   await connection();

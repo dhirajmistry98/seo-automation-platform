@@ -73,3 +73,12 @@ test("charts: whole-number axis ticks, and date labels never repeat or overlap",
   assert.deepEqual(trend.spacedTicks([0, 1, 2, 100, 200], (t) => t, (t) => (t < 3 ? "a" : `d${t}`)), [2, 100, 200]);
   assert.deepEqual(trend.spacedTicks([0, 80], (t) => t, () => "same"), [80]);
 });
+const history = await import("../../src/lib/seo/audit-history.ts");
+test("audit history: crawl job summaries fill in missing audit records without duplicates", async () => {
+  const rows = {
+    seo_audits: [{ auditId: "c", score: 100, completedAt: new Date("2026-11-29") }],
+    seo_crawl_jobs: [{ summary: { auditId: "c", score: 1, completedAt: new Date("2026-11-29") } }, { summary: { auditId: "a", score: 97, completedAt: new Date("2026-11-18") } }, { summary: { auditId: "b", score: 98, completedAt: new Date("2026-11-24") } }, {}],
+  };
+  const db = { collection: (name) => ({ find: () => { const cursor = { sort: () => cursor, limit: () => cursor, toArray: async () => rows[name] }; return cursor; } }) };
+  assert.deepEqual((await history.completedAudits(db, {})).map((row) => row.score), [100, 98, 97]);
+});

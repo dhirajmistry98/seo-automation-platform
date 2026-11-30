@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import { buildAuditOverview, type Counts, type PageLite } from "@/lib/seo/audit-overview";
+import { completedAudits } from "@/lib/seo/audit-history";
 
 type Site = { organizationId: unknown; domain: string };
 type AuditDoc = { auditId: string; score?: number; issueCounts?: Counts; pageCount?: number; completedAt?: Date; skippedByRobots?: number };
@@ -9,8 +10,7 @@ const validCounts = (value: unknown): value is Counts => !!value && typeof value
 /** Latest completed crawl, the one before it, and the stored pages, shaped for the audit overview. Null until a crawl has finished. */
 export async function loadAuditOverview(db: Db, site: Site) {
   const scope = { organizationId: site.organizationId, websiteDomain: site.domain } as never;
-  const audits = await db.collection<AuditDoc>("seo_audits").find({ ...(scope as object), status: "completed" } as never)
-    .sort({ completedAt: -1 }).limit(10).project<AuditDoc>({ auditId: 1, score: 1, issueCounts: 1, pageCount: 1, completedAt: 1, skippedByRobots: 1 }).toArray();
+  const audits = await completedAudits(db, scope as object) as AuditDoc[];
   const latest = audits[0];
   if (!latest || typeof latest.score !== "number" || !validCounts(latest.issueCounts)) return null;
   const [pages, speeds] = await Promise.all([

@@ -9,6 +9,7 @@ import { ClientReportView } from "@/components/workspace/client-report-view";
 import { ReportManager } from "@/components/workspace/report-manager";
 import { loadClientSnapshot } from "@/lib/seo/client-report";
 export const instant = false;
+export const metadata = { title: "Site report | SEO STUDIO" };
 export default async function SiteReportPage({ params, searchParams }: { params: Promise<{ domain: string }>; searchParams: Promise<{ snapshot?: string }> }) {
   await connection();
   const session = await auth();

@@ -17,7 +17,7 @@ export function LineChart({ points, label, unit = "", empty }: { points: Point[]
   const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");
   const area = `${L},${H - B} ${line} ${x(points.length - 1)},${H - B}`;
   return <figure className="chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.map((point) => `${point.label} ${nf(point.value)}${unit}`).join(", ")}`}>
-    {[0, 0.5, 1].map((fraction) => <g key={fraction}><line className="chart-grid" x1={L} x2={W - R} y1={T + fraction * (H - T - B)} y2={T + fraction * (H - T - B)} /><text className="chart-axis" x={L - 4} y={T + fraction * (H - T - B) + 3} textAnchor="end">{nf(max - fraction * span)}{unit}</text></g>)}
+    {[0, 0.5, 1].filter((fraction) => !values.every(Number.isInteger) || Number.isInteger(max - fraction * span)).map((fraction) => <g key={fraction}><line className="chart-grid" x1={L} x2={W - R} y1={T + fraction * (H - T - B)} y2={T + fraction * (H - T - B)} /><text className="chart-axis" x={L - 4} y={T + fraction * (H - T - B) + 3} textAnchor="end">{nf(max - fraction * span)}{unit}</text></g>)}
     <polygon className="chart-area" points={area} /><polyline className="chart-line" points={line} fill="none" />
     {points.map((point, index) => <circle key={index} className="chart-dot" cx={x(index)} cy={y(point.value)} r="2.6"><title>{`${point.label}: ${nf(point.value)}${unit}`}</title></circle>)}
     <text className="chart-axis" x={L} y={H - 6} textAnchor="start">{points[0].label}</text><text className="chart-axis" x={W - R} y={H - 6} textAnchor="end">{points.at(-1)?.label}</text>

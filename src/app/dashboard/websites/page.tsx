@@ -13,6 +13,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 
 export const instant = false;
 
+export const metadata = { title: "Websites | SEO STUDIO" };
+
 export default async function WebsitesPage({ searchParams }: { searchParams: Promise<{ site?: string; domain?: string }> }) {
   await connection();
   const session = await auth();

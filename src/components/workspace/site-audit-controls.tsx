@@ -25,8 +25,9 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
   const [taskMembers, setTaskMembers] = useState<TaskMember[]>([]);
   const [tasksOpen, setTasksOpen] = useState(section === "plan");
   const [pageSpeedUrl, setPageSpeedUrl] = useState(siteUrl);
-  const [pageSpeed, setPageSpeed] = useState<PageSpeedResult | null>(null);
+  const [speedResults, setSpeedResults] = useState<Partial<Record<"mobile" | "desktop", PageSpeedResult>>>({});
   const [pageSpeedStrategy, setPageSpeedStrategy] = useState<"mobile" | "desktop">("mobile");
+  const pageSpeed = speedResults[pageSpeedStrategy] ?? null;
   const [busy, setBusy] = useState<"verify" | "audit" | "pagespeed" | "tasks" | null>(null);
   const [message, setMessage] = useState("");
 
@@ -38,7 +39,12 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
       .catch(() => { if (!cancelled) setMessage("Verification instructions could not be loaded."); });
     fetch(`/api/sites/${encodeURIComponent(domain)}/pagespeed`, { cache: "no-store" })
       .then(async (response) => response.ok ? readJson(response) : null)
-      .then((data) => { if (!cancelled && data?.reports?.[0]) setPageSpeed(data.reports[0]); })
+      .then((data) => {
+        // Newest first: keep the latest saved result for each device.
+        const saved: PageSpeedResult[] = Array.isArray(data?.reports) ? data.reports : [];
+        const latest = (strategy: string) => saved.find((item) => item.strategy === strategy);
+        if (!cancelled) setSpeedResults((current) => ({ mobile: latest("mobile"), desktop: latest("desktop"), ...current }));
+      })
       .catch(() => undefined);
     fetch(`/api/sites/${encodeURIComponent(domain)}/crawl-jobs`, { cache: "no-store" })
       .then(async (response) => response.ok ? readJson(response) as Promise<{ activeJob: CrawlJob | null; jobs: CrawlJob[] }> : null)
@@ -163,7 +169,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/pagespeed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: pageSpeedUrl.trim() || siteUrl, strategy: pageSpeedStrategy }) });
       const data = await readJson(response);
       if (!response.ok) throw new Error(data.error ?? "PageSpeed request failed.");
-      setPageSpeed(data); setMessage("PageSpeed data retrieved from Google.");
+      setSpeedResults((current) => ({ ...current, [pageSpeedStrategy]: data })); setMessage("PageSpeed data retrieved from Google.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "PageSpeed request failed."); }
     finally { setBusy(null); }
   }
@@ -180,6 +186,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     {showAudit && summary && <div className="site-audit-result"><strong>SEO Health {summary.score}<small>/100</small></strong><span>{summary.pageCount} pages · {summary.issueCounts.critical} critical · {summary.issueCounts.warning} warnings · {summary.issueCounts.notice} notices</span><small>{summary.confidence}% data confidence · {summary.confidenceNote}</small>{canManageTasks && <button type="button" onClick={generateTasks} disabled={busy !== null || tasks.length > 0}>{busy === "tasks" ? <><LoaderCircle className="site-spin" size={13} aria-hidden="true" /> Creating plan…</> : <><ListTodo size={13} aria-hidden="true" /> {tasks.length ? "SEO action plan generated" : "Create SEO action plan"}</>}</button>}</div>}
     {showAudit && tasksOpen && <div className="site-task-list" aria-label="SEO action plan">{tasks.length ? tasks.map((task) => <article key={task._id}><div className="site-task-main"><strong>{task.title}</strong><p>{task.description}</p><a href={task.pageUrl} target="_blank" rel="noreferrer">{task.pageUrl}</a><div className="site-task-meta"><label>Assignee<select aria-label={`Assignee for ${task.title}`} disabled={!canManageTasks} value={task.assigneeId || ""} onChange={(event) => updateTask(task._id, { assigneeId: event.target.value })}><option value="">Unassigned</option>{taskMembers.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}</select></label><label>Due date<input aria-label={`Due date for ${task.title}`} type="date" disabled={!canManageTasks} value={task.dueDate || ""} onChange={(event) => updateTask(task._id, { dueDate: event.target.value })} /></label><select aria-label={`Status for ${task.title}`} disabled={!canManageTasks} value={task.status} onChange={(event) => updateTask(task._id, { status: event.target.value as SeoTask["status"] })}><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option></select></div><details className="site-task-discussion"><summary>Discussion · {task.comments?.length || 0}</summary><div>{(task.comments || []).map((comment, index) => <p key={`${comment.createdAt}-${index}`}><span>{taskMembers.find((member) => member.id === comment.userId)?.label || "Workspace member"} · {new Date(comment.createdAt).toLocaleString()}</span>{comment.text}</p>)}{canManageTasks ? <form onSubmit={(event) => addTaskComment(task._id, event)}><textarea name="comment" aria-label={`Comment on ${task.title}`} maxLength={2000} required placeholder="Add a task comment…" /><button type="submit">Add comment</button></form> : <small>Comments are available to members who can manage tasks.</small>}</div></details></div></article>) : <p>No tasks yet. Generate an action plan from audit findings.</p>}</div>}
     {showAudit && !tasksOpen && <button type="button" className="site-task-toggle" onClick={() => { setTasksOpen(true); loadTasks().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load tasks.")); }}><ListTodo size={13} /> View SEO tasks</button>}
+    {showSpeed && !pageSpeed && <p className="site-control-message">No saved {pageSpeedStrategy} result yet. Run PageSpeed to get one.</p>}
     {showSpeed && pageSpeed && <div className="site-pagespeed-result"><strong>Google PageSpeed · {pageSpeed.strategy}</strong><div>{Object.entries(pageSpeed.categories).map(([key, value]) => <span key={key}>{key.replaceAll("-", " ")} <b>{value === null ? "—" : value}</b></span>)}</div><p>Lab data</p><ul>{Object.entries(pageSpeed.labMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("-", " ")}: {value.displayValue ?? "No display value"}</li>)}</ul><p>Field data: {pageSpeed.fieldDataStatus === "available" ? "Available from the provider" : "Not returned by the provider for this page"}</p>{pageSpeed.fieldMetrics && <ul>{Object.entries(pageSpeed.fieldMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("_", " ")}: {value.percentile ?? "—"} {value.category ? `(${value.category})` : ""}</li>)}</ul>}<strong>Optimization opportunities</strong><ul>{pageSpeed.opportunities.slice(0, 4).map((item) => <li key={item.id}>{item.title}{item.displayValue ? ` · ${item.displayValue}` : ""}</li>)}</ul></div>}
     {message && (verified || !canManageSite) && <p className="site-control-message" role="status">{message}</p>}
   </div>;

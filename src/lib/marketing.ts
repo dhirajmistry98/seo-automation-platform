@@ -13,6 +13,7 @@ export const ROUTES = {
 
 export const NAV_ITEMS = [
   { label: "Home", href: "/#home" },
+  { label: "Free SEO check", href: "/free-seo-check" },
   { label: "Features", href: "/#features" },
   { label: "SEO Application", href: "/#application" },
   { label: "WordPress Plugin", href: "/#wordpress" },

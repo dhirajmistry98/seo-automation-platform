@@ -29,7 +29,7 @@ export default async function WebsiteVisibilityPage({ params }: { params: Promis
   const role = membership?.role ?? (website.ownerId === session.user.id ? "owner" : null);
   const canRun = hasOrganizationPermission(role, "research.run");
   return <>
-    {canRun && <AiVisibilityPanel domain={domain} />}
     <SearchVisibilityReportCard domain={domain} initialReports={history} hasCrawl={Boolean(audit)} canRun={canRun} />
+    {canRun && <AiVisibilityPanel domain={domain} />}
   </>;
 }

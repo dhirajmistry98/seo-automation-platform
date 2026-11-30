@@ -7,6 +7,8 @@ import { getWorkspaceData } from "@/lib/workspace-data";
 
 export const instant = false;
 
+export const metadata = { title: "Reports | SEO STUDIO" };
+
 export default async function ReportsIndexPage() {
   await connection();
   const session = await auth();

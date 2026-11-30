@@ -7,7 +7,7 @@ type Data = NonNullable<Awaited<ReturnType<typeof loadAuditOverview>>>;
 const tone = (value: number | null) => (value === null ? "none" : value >= 80 ? "good" : value >= 50 ? "ok" : "bad");
 const when = (value: Date | null) => (value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(value) : "—");
 function Delta({ value }: { value: number | null }) {
-  if (value === null || value === 0) return <small className="aud-delta">{value === 0 ? "no change" : "first crawl"}</small>;
+  if (value === null || value === 0) return <small className="aud-delta">{value === 0 ? "no change" : "no earlier result to compare"}</small>;
   return <small className={`aud-delta ${value < 0 ? "is-better" : "is-worse"}`}>{value > 0 ? "+" : ""}{value} since last crawl</small>;
 }
 
@@ -16,7 +16,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
   const { breakdown, themes, topIssues, deltas, total } = overview;
   const rows = [
     { label: "Healthy", value: breakdown.healthy, tone: "good" }, { label: "Have issues", value: breakdown.issues, tone: "warn" },
-    { label: "Broken", value: breakdown.broken, tone: "bad" }, { label: "Redirects", value: breakdown.redirect, tone: "info" }, { label: "Blocked by robots.txt", value: breakdown.blocked, tone: "muted" },
+    { label: "Broken", value: breakdown.broken, tone: "bad" }, { label: "Redirects", value: breakdown.redirect, tone: "info" }, { label: "Blocked by robots.txt (not crawled)", value: breakdown.blocked, tone: "muted" },
   ];
   const sum = rows.reduce((acc, row) => acc + row.value, 0) || 1;
   return <section className="aud" aria-label={`Site audit overview for ${domain}`}>
@@ -27,7 +27,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
       <article className="aud-card aud-health">
         <h3>Site health</h3>
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
-        <small>{data.previousScore === null ? "First completed crawl" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
+        <small>{data.previousScore === null ? "No earlier result to compare" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
       </article>
       <div className="aud-tiles">
         <article className="aud-card aud-tile is-error"><h3>Errors</h3><strong>{counts.critical}</strong><Delta value={deltas?.critical ?? null} /></article>

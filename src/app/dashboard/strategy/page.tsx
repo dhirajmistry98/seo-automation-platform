@@ -14,6 +14,8 @@ export const instant = false;
 const fmt = (value: number) => value.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const INTENT_LABEL: Record<Intent, string> = { informational: "Informational", commercial: "Commercial", transactional: "Transactional", navigational: "Navigational / brand" };
 
+export const metadata = { title: "Keyword strategy | SEO STUDIO" };
+
 export default async function StrategyPage({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const session = await auth();

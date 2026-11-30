@@ -7,6 +7,8 @@ import { loadCrawledPages } from "@/lib/seo/keyword-strategy-data";
 
 export const instant = false;
 
+export const metadata = { title: "Content gap finder | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

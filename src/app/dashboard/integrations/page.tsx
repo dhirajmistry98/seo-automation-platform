@@ -10,6 +10,8 @@ import { hasOrganizationPermission } from "@/lib/organizations";
 
 export const instant = false;
 
+export const metadata = { title: "Integrations | SEO STUDIO" };
+
 export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ integration?: string; service?: string }> }) {
   await connection();
   const session = await auth();

@@ -4,6 +4,8 @@ import { LocalSeoPanel } from "@/components/workspace/local-seo-panel";
 
 export const instant = false;
 
+export const metadata = { title: "Local SEO | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

@@ -5,6 +5,8 @@ import { VerifyOwnershipLink } from "@/components/workspace/verify-ownership-lin
 
 export const instant = false;
 
+export const metadata = { title: "Backlink checker | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

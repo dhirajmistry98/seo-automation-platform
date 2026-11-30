@@ -10,7 +10,8 @@ export function LineChart({ points, label, unit = "", empty }: { points: Point[]
   if (points.length === 1) return <p className="chart-empty"><b className="chart-single">{nf(points[0].value)}{unit}</b> on {points[0].label}. A trend line appears after the next report.</p>;
   const W = 260, H = 140, L = 30, R = 8, T = 10, B = 22;
   const values = points.map((point) => point.value);
-  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  // A flat line gets room above it, so the scale never runs below the data.
+  const min = Math.min(...values), highest = Math.max(...values), max = highest === min ? min + 1 : highest, span = max - min;
   const x = (index: number) => L + (index / (points.length - 1)) * (W - L - R);
   const y = (value: number) => T + (1 - (value - min) / span) * (H - T - B);
   const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");

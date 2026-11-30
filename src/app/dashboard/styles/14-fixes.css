@@ -1,0 +1,52 @@
+/* Dark mode: panels that stayed white while their text turned light. Loaded last so it wins. */
+.workspace-shell[data-ws-theme="dark"] :is(.ggl-setting, .ggl-card, .ggl-stats article, .aud-card, .aud-gauge > div, .aiv-card, .aiv-voice, .gin-card, .gin-stat, .gin-serp, .gin-pre, .site-issue-list article, .google-service-list article, .workspace-overview-sites, .workspace-overview-site) { border-color: #38332e; background: #1d1b19; color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-themes li, .aiv-engine, .gv-tags em, .ggl-prompt blockquote, .gin-table th, .aud-table th, .aiv-history th, .ggl-card:hover, .ggl-card:focus-visible) { border-color: #38332e; background: #26221f; color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] .aiv-engine.is-on { border-color: #7a4b2a; background: #33241a; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-card h3, .aud-gauge strong, .aud-legend li, .aiv-engine strong, .ggl-setting summary strong, .site-issue-list article strong, .site-issue-list article a, .workspace-overview-sites :is(h2, h3, strong, a)) { color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-head p, .aud-sub, .aud-health small, .aud-delta, .aud-themes small, .aiv > p, .aiv-note, .aiv-hint, .aiv-save, .aiv-card dt, .aiv-card small, .aiv-answers small, .aiv-engine small, .ggl-setting summary small, .ggl-source, .site-issue-list article :is(p, small), .gin-serp :is(small, p)) { color: #b9b1a9; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-sev.is-critical) { background: #3d1c1c; color: #ffb4ab; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-sev.is-warning) { background: #3a2a16; color: #ffc58a; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-sev.is-notice) { background: #182a42; color: #a9c8ff; }
+.workspace-shell[data-ws-theme="dark"] .aud-gauge { background: conic-gradient(var(--c) calc(var(--p) * 1%), #38332e 0); }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-stack, .aiv-voice li div, .aiv-card dl > div::after) { background: #38332e; }
+.workspace-shell[data-ws-theme="dark"] .aiv-engine.is-on small { color: #86df9e; }
+.workspace-shell[data-ws-theme="dark"] .gin-serp strong { color: #9db4ff; }
+/* Every text box and dropdown, whatever form it sits in. */
+.workspace-shell[data-ws-theme="dark"] .ws2-main :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])) { border-color: #4a433c; background-color: #211e1c; color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] .ws2-main :is(textarea, input)::placeholder { color: #8f877f; opacity: 1; }
+.workspace-shell[data-ws-theme="dark"] .ws2-main input[type="file"]::file-selector-button { border-color: #4a433c; background: #2b2420; color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] .workspace-notification-popover article.is-unread { background: #2b2420; }
+.workspace-shell[data-ws-theme="dark"] .workspace-notification-popover :is(article a, article strong) { color: #f1ede8; }
+
+/* Panels stay inside their cards. */
+.workspace-shell .site-issue-manager { box-sizing: border-box; margin-inline: 0; }
+.workspace-shell .report-manager .report-check input { width: auto; min-height: 0; flex: none; }
+.workspace-shell .report-manager .report-check { flex-wrap: nowrap; gap: 8px; }
+.overview-country :is(button, select):disabled { opacity: .45; cursor: not-allowed; }
+
+/* Room so the chat button never sits on page content. */
+.workspace-shell .ws2-main.workspace-main { padding-bottom: 96px; }
+
+/* Report tables scroll sideways on small screens instead of breaking words. */
+@media (max-width: 700px) {
+  .workspace-shell .site-report-section { overflow-x: auto; }
+  .workspace-shell .site-report-section :is(th, td) { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+}
+
+/* Phone: one menu button instead of a long sideways strip. */
+.ws2-menu-button { display: none; }
+@media (max-width: 1000px) {
+  .workspace-shell.ws2 .ws2-side { flex-wrap: wrap; justify-content: space-between; overflow: visible; }
+  .workspace-shell.ws2 .ws2-menu-button { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; border: 1px solid #e7ded5; border-radius: 10px; background: transparent; padding: 0 12px; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .workspace-shell.ws2 .ws2-nav { display: none; }
+  .workspace-shell.ws2 .ws2-nav.is-open { display: flex; order: 10; width: 100%; max-height: 70dvh; flex-direction: column; align-items: stretch; overflow-y: auto; }
+  .workspace-shell.ws2 .ws2-nav.is-open .ws2-nav-group { flex-direction: column; align-items: stretch; margin: 0; }
+  .workspace-shell.ws2 .ws2-nav.is-open .ws2-nav-label { display: block; margin-top: 8px; }
+  .workspace-shell.ws2 .ws2-nav.is-open .ws2-nav-toggle { display: flex; }
+  .workspace-shell.ws2 .ws2-nav.is-open .ws2-nav-children { display: flex; }
+  .workspace-shell.ws2 .ws2-nav.is-open .ws2-nav-children[hidden] { display: none; }
+  .workspace-shell.ws2 .ws2-nav.is-open :is(.ws2-nav-link, .ws2-nav-child) { width: 100%; }
+  .workspace-shell[data-ws-theme="dark"].ws2 .ws2-menu-button { border-color: #3a342e; }
+}
+.workspace-shell[data-ws-theme="dark"] .ggl-caution { background: #3a2a16; color: #ffd9a8; }
+.workspace-shell[data-ws-theme="dark"] :is(.gin-table td, .aud-table td, .aiv-history td, .aiv-answers li, .aiv-results, .gin-findings li) { border-color: #38332e; }

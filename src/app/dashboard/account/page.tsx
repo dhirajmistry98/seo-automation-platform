@@ -7,6 +7,8 @@ import { OrganizationManager } from "@/components/workspace/organization-manager
 
 export const instant = false;
 
+export const metadata = { title: "Account | SEO STUDIO" };
+
 export default async function AccountPage() {
   await connection();
   const session = await auth();

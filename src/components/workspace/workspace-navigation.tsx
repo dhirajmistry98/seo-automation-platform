@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChevronDown, FileText, Globe, House, Layers, LayoutGrid, ListChecks, Plug, Search, Settings, Sparkle, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronDown, FileText, Globe, House, Layers, LayoutGrid, ListChecks, Menu, Plug, Search, Settings, Sparkle, type LucideIcon } from "lucide-react";
 import { NAV_ACCOUNT, NAV_GROUPS, activeNavHref, isSection, type NavIcon, type NavItem } from "@/lib/dashboard/nav";
 
 /** The WordPress mark: a W in a circle (lucide has no brand icons). */
@@ -23,7 +23,12 @@ function NavIconMark({ name }: { name: NavIcon }) {
 }
 
 export function WorkspaceNavigation({ siteCount }: { siteCount: number | null }) {
-  const active = activeNavHref(usePathname());
+  const pathname = usePathname();
+  const active = activeNavHref(pathname);
+  // The phone menu is remembered per page, so it closes by itself after you pick one.
+  const [menuOn, setMenuOn] = useState<string | null>(null);
+  const menuOpen = menuOn === pathname;
+  const currentLabel = [...NAV_GROUPS.flatMap((group) => group.entries.flatMap((entry) => (isSection(entry) ? entry.children : [entry]))), NAV_ACCOUNT].find((item) => item.href === active)?.label ?? "Menu";
   const [closed, setClosed] = useState<Record<string, boolean>>({});
 
   const link = (item: NavItem, className: string) => {
@@ -34,7 +39,9 @@ export function WorkspaceNavigation({ siteCount }: { siteCount: number | null })
     </Link>;
   };
 
-  return <nav className="ws2-nav" aria-label="Workspace">
+  return <>
+    <button type="button" className="ws2-menu-button" aria-expanded={menuOpen} aria-controls="workspace-menu" onClick={() => setMenuOn(menuOpen ? null : pathname)} onKeyDown={(event) => { if (event.key === "Escape") setMenuOn(null); }}><Menu size={17} aria-hidden="true" />{currentLabel}</button>
+    <nav id="workspace-menu" className={`ws2-nav${menuOpen ? " is-open" : ""}`} aria-label="Workspace" onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setMenuOn(null); }} onKeyDown={(event) => { if (event.key === "Escape") setMenuOn(null); }}>
     {NAV_GROUPS.map((group) => <div className="ws2-nav-group" key={group.key}>
       {group.label && <p className="ws2-nav-label">{group.label}</p>}
       {group.entries.map((entry) => {
@@ -50,5 +57,6 @@ export function WorkspaceNavigation({ siteCount }: { siteCount: number | null })
       })}
     </div>)}
     {link(NAV_ACCOUNT, "ws2-nav-link ws2-nav-account")}
-  </nav>;
+    </nav>
+  </>;
 }

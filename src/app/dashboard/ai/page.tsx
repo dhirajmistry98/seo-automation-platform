@@ -9,6 +9,8 @@ import { AiStudio } from "@/components/workspace/ai-studio";
 
 export const instant = false;
 
+export const metadata = { title: "AI Studio | SEO STUDIO" };
+
 export default async function AiStudioPage({ searchParams }: { searchParams: Promise<{ tool?: string }> }) {
   const { tool } = await searchParams;
   await connection();

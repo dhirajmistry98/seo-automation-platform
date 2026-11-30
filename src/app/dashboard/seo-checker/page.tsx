@@ -6,6 +6,8 @@ import { getWorkspaceData } from "@/lib/workspace-data";
 
 export const instant = false;
 
+export const metadata = { title: "SEO checker | SEO STUDIO" };
+
 export default async function SeoCheckerPage({ searchParams }: { searchParams: Promise<{ url?: string }> }) {
   const { url } = await searchParams;
   await connection();

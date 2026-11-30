@@ -4,6 +4,8 @@ import { SearchInsightsPanel } from "@/components/workspace/search-insights-pane
 
 export const instant = false;
 
+export const metadata = { title: "Position tracking | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

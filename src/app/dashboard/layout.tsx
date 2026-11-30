@@ -29,6 +29,7 @@ import "./styles/10-insights.css";
 import "./styles/11-google.css";
 import "./styles/12-tidy.css";
 import "./styles/13-research-reports.css";
+import "./styles/14-fixes.css";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SiteAssistant } from "@/components/workspace/site-assistant";
 
@@ -59,7 +60,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <div className="ws2-body">
       <header className="ws2-header">
         <WorkspaceSearch />
-        <div className="ws2-actions"><Link href="/influencer-marketing" className="ws2-pill"><UsersRound size={15} aria-hidden="true" /><span>Influencer Marketing</span></Link><Link href="/marketplace/services" className="ws2-pill"><BriefcaseBusiness size={15} aria-hidden="true" /><span>Expert Services</span></Link><WorkspaceNotifications /><ThemeToggle initialTheme={theme} /><form action={signOutAction}><SubmitButton className="ws2-signout" aria-label="Sign out"><LogOut size={15} aria-hidden="true" /><span>Sign out</span></SubmitButton></form></div>
+        <div className="ws2-actions"><Link href="/influencer-marketing" className="ws2-pill" aria-label="Influencer Marketing"><UsersRound size={15} aria-hidden="true" /><span>Influencer Marketing</span></Link><Link href="/marketplace/services" className="ws2-pill" aria-label="Expert Services"><BriefcaseBusiness size={15} aria-hidden="true" /><span>Expert Services</span></Link><WorkspaceNotifications /><ThemeToggle initialTheme={theme} /><form action={signOutAction}><SubmitButton className="ws2-signout" aria-label="Sign out"><LogOut size={15} aria-hidden="true" /><span>Sign out</span></SubmitButton></form></div>
       </header>
       <main className="workspace-main workspace-main-redesign workspace-route-main ws2-main">{siteCount === null && <div className="workspace-alert" role="status">We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support.</div>}{children}<footer className="workspace-footer"><span>{BRAND.name} · SEO workspace</span><Link href="/">Back to the website</Link></footer></main>
     </div>

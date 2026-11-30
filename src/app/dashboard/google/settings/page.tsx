@@ -4,6 +4,8 @@ import { GoogleSettings } from "@/components/workspace/google-settings";
 
 export const instant = false;
 
+export const metadata = { title: "Console settings | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

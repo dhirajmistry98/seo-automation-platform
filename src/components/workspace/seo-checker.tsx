@@ -20,7 +20,7 @@ const botLabel: Record<string, string> = { allowed_on_root: "Allowed", blocked_o
 const tone = (score: number) => (score >= 80 ? "is-good" : score >= 50 ? "is-fair" : "is-poor");
 const lengthNote = (value: number, min: number, max: number) => (value === 0 ? "missing" : value < min ? "short" : value > max ? "long" : "good");
 
-export function SeoChecker({ websites, initialUrl }: { websites: Array<{ domain: string; url: string }>; initialUrl?: string }) {
+export function SeoChecker({ websites, initialUrl, endpoint = "/api/seo-check" }: { websites: Array<{ domain: string; url: string }>; initialUrl?: string; endpoint?: string }) {
   const [url, setUrl] = useState(initialUrl || websites[0]?.url || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -30,7 +30,7 @@ export function SeoChecker({ websites, initialUrl }: { websites: Array<{ domain:
     if (!target.trim()) return;
     setLoading(true); setError(""); setResult(null);
     try {
-      const response = await fetch("/api/seo-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: target }) });
+      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: target }) });
       const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || "The check failed. Please try again.");
       setResult(data as Result);

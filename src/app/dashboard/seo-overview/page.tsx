@@ -10,6 +10,8 @@ import { loadSiteOverview } from "@/lib/seo/site-overview-data";
 import { SeoOverviewView } from "@/components/workspace/overview/seo-overview-view";
 
 export const instant = false;
+export const metadata = { title: "SEO overview | SEO STUDIO" };
+
 export default async function SeoOverviewPage({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const session = await auth();

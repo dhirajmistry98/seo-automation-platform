@@ -1,0 +1,10 @@
+.free-check { background: #f9f7f4; padding: 120px max(16px, calc((100% - 888px) / 2)) 64px; color: #1d1a17; }
+.free-check > header h1 { color: #1d1a17; }
+.free-check > header h1 { margin: 0; font-size: clamp(28px, 5vw, 40px); letter-spacing: -.03em; }
+.free-check > header p { max-width: 620px; margin: 10px 0 24px; color: #5f564e; font-size: 15px; line-height: 1.6; }
+.free-check .free-check-tool { display: block; min-height: 0; background: none; padding: 0; }
+.free-check > aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; border: 1px solid #efe5db; border-radius: 16px; background: #fff; padding: 18px 20px; }
+.free-check > aside p { margin: 4px 0 0; color: #6f665e; font-size: 13.5px; }
+.free-check > aside a { display: inline-flex; align-items: center; gap: 7px; border-radius: 10px; background: #c2410c; padding: 11px 18px; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+/* The site header is designed for dark backgrounds. */
+body:has(.free-check) .site-header { background: #0a0806; }

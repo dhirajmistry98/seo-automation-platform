@@ -12,6 +12,8 @@ import { ColumnChart } from "@/components/workspace/charts";
 export const instant = false;
 const short = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "") || "/";
 
+export const metadata = { title: "Internal links | SEO STUDIO" };
+
 export default async function InternalLinksPage({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const session = await auth();

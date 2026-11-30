@@ -11,6 +11,8 @@ import { hasOrganizationPermission } from "@/lib/organizations";
 export const instant = false;
 
 type LiveTool = { name: string; description: string; icon: typeof Target; state: string; href: string };
+export const metadata = { title: "All SEO tools | SEO STUDIO" };
+
 const liveTools: LiveTool[] = [
   { name: "Rank a page", description: "Pick a page and a keyword: see your Google position, what is missing, and a step-by-step plan to rank higher.", icon: Target, state: "Optimize a page", href: "/dashboard/rank-a-page" },
   { name: "Client-ready reports", description: "Branded PDF report per website: health trend, issues, PageSpeed, Search Console, keywords and AI readiness.", icon: FileBarChart, state: "Open reports", href: "/dashboard/report" },

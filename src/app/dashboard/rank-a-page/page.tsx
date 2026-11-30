@@ -6,6 +6,8 @@ import { getWorkspaceData } from "@/lib/workspace-data";
 
 export const instant = false;
 
+export const metadata = { title: "Rank a page | SEO STUDIO" };
+
 export default async function RankAPagePage({ searchParams }: { searchParams: Promise<{ url?: string; keyword?: string }> }) {
   const { url, keyword } = await searchParams;
   await connection();

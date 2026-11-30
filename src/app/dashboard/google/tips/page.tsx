@@ -7,6 +7,8 @@ import { PROMPTS } from "@/lib/google/prompts";
 
 export const instant = false;
 
+export const metadata = { title: "SEO tips | SEO STUDIO" };
+
 export default function Page() {
   return <>
     <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> PRACTICAL SEO</p><h1>SEO tips</h1><p>Useful ideas from marketers, with steps and what to double-check. These are not official Google guidelines.</p></div></header>

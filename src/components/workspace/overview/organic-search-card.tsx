@@ -8,7 +8,7 @@ import { metric, reportTime, reportDateTime } from "@/lib/dashboard/overview";
 export function OrganicSearchCard({ data }: { data: OverviewData }) {
   const { latestSearchReport, dateReport, organicClicks, organicImpressions, organicPositionWeight, organicPositionImpressions, organicCtr, clicksChange, trendRows } = data;
   return (<article className="workspace-insight-card workspace-organic-card">
-        <header><div><p className="workspace-eyebrow"><BarChart3 size={13} /> ORGANIC SEARCH</p><h2>Organic Search Performance</h2><p>Latest saved Google Search Console report</p></div><Link href="/dashboard/integrations" aria-label="Open Search Console reports">Open</Link></header>
+        <header><div><p className="workspace-eyebrow"><BarChart3 size={13} /> ORGANIC SEARCH</p><h2>Organic Search Performance</h2><p>Latest saved worldwide Search Console report</p></div><Link href="/dashboard/integrations" aria-label="Open Search Console reports">Open</Link></header>
         {latestSearchReport ? <>
           <div className="workspace-insight-source"><strong>{latestSearchReport.websiteDomain}</strong><span>{latestSearchReport.startDate} – {latestSearchReport.endDate}</span><time dateTime={reportDateTime(latestSearchReport.generatedAt)}>{reportTime(latestSearchReport.generatedAt)}</time></div>
           <dl className="workspace-organic-metrics">

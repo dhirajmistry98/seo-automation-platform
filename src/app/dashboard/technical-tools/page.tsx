@@ -5,6 +5,8 @@ import { TechnicalToolkit } from "@/components/workspace/technical-toolkit";
 
 export const instant = false;
 
+export const metadata = { title: "Technical toolkit | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

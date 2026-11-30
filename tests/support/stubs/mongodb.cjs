@@ -8,6 +8,7 @@ function collection(name) {
     find: () => cursor(w().collections[name] ?? []),
     findOne: async () => (w().collections[name] ?? [])[0] ?? null,
     createIndex: async () => "idx",
+    deleteOne: async (filter) => { (w().deletes ??= []).push({ name, filter }); return { deletedCount: 1 }; },
     countDocuments: async () => (w().collections[name] ?? []).length,
   };
 }

@@ -13,6 +13,8 @@ import { NextStepsSection } from "@/components/workspace/overview/next-steps-sec
 
 export const instant = false;
 
+export const metadata = { title: "Workspace | SEO STUDIO" };
+
 export default async function DashboardOverview() {
   await connection();
   const session = await auth();

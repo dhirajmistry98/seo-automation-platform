@@ -39,6 +39,7 @@ export function ensureSeoIndexes(db: Db) {
       db.collection("integration_status").createIndex({ ownerId: 1, websiteDomain: 1, provider: 1 }, { unique: true, name: "site_provider_unique" }),
       db.collection("wordpress_content").createIndex({ ownerId: 1, websiteDomain: 1, wordpressPostId: 1 }, { unique: true, name: "wordpress_post_unique" }),
       db.collection("wordpress_sync_history").createIndex({ ownerId: 1, websiteDomain: 1, syncedAt: -1 }, { name: "wordpress_sync_history" }),
+      db.collection("seo_keyword_lists").createIndex({ organizationId: 1, websiteDomain: 1, keywordKey: 1 }, { unique: true, name: "site_keyword_unique" }),
       db.collection("audit_logs").createIndex({ ownerId: 1, websiteDomain: 1, createdAt: -1 }, { name: "site_audit_trail" }),
     ]).then(() => undefined).catch((error) => {
       globalForIndexes.seoIndexesPromise = undefined;

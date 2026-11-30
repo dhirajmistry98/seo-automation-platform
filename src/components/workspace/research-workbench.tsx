@@ -59,7 +59,7 @@ export function ResearchWorkbench({ domain, verified, initialHistory, initialTar
         {usesKeywords(kind) && <label>{kind === "questions" ? "Topic phrase" : keywordLimit(kind) === 1 ? "Keyword" : "Keywords"}<textarea value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder={kind === "rank" ? "One keyword per line (up to 10)" : kind === "questions" ? "For example: home solar installation" : "One keyword per line (up to 25)"} rows={keywordLimit(kind) === 1 ? 2 : 5} required /></label>}
         {(kind === "keywords" || kind === "questions") && <SeoLocationSelector value={target} onChange={setTarget} />}
         <div className="research-info">
-          <p><Info size={14} aria-hidden="true" /> These live tools use free sources. To analyze search volume, difficulty, competitor keywords or discovered backlinks, use the uploaded exports section below.</p>
+          <p><Info size={14} aria-hidden="true" /> These live tools use free sources. To analyze search volume, difficulty, competitor keywords or discovered backlinks, use the uploaded exports section on this page.</p>
         </div>
         {error && <p className="research-error" role="alert">{error}</p>}{notice && <p className="research-success" role="status">{notice}</p>}
         <div className="research-submit-row">

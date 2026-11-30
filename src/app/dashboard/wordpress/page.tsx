@@ -12,6 +12,8 @@ import { hasOrganizationPermission } from "@/lib/organizations";
 
 export const instant = false;
 
+export const metadata = { title: "WordPress | SEO STUDIO" };
+
 export default async function WordPressPage() {
   await connection();
   const session = await auth();

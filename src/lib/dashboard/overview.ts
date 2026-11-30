@@ -40,15 +40,16 @@ export async function loadOverview(userId: string) {
       connectedCount = await workspace.db.collection("google_connections").countDocuments({ organizationId: { $in: workspace.organizationIds }, status: "connected" });
       const overviewScope = { organizationId: { $in: workspace.organizationIds }, websiteDomain: { $in: websites.map((site) => site.domain) } };
       const [searchReports, aiReports, readinessReports, answerReports] = await Promise.all([
-        workspace.db.collection<StoredSearchReport>("google_search_console_reports").find(overviewScope).sort({ generatedAt: -1 }).limit(50).toArray(),
+        workspace.db.collection<StoredSearchReport>("google_search_console_reports").find({ ...overviewScope, country: { $in: ["", null] } }).sort({ generatedAt: -1 }).limit(50).toArray(),
         workspace.db.collection<StoredAiReport>("seo_research_reports").find({ ...overviewScope, kind: "ai_visibility" }).sort({ fetchedAt: -1 }).limit(20).toArray(),
         workspace.db.collection<StoredReadinessReport>("seo_visibility_reports").find(overviewScope).sort({ calculatedAt: -1 }).limit(20).toArray(),
         workspace.db.collection("ai_answer_reports").find(overviewScope, { projection: { websiteDomain: 1, brand: 1, createdAt: 1, summary: 1 } }).sort({ createdAt: -1 }).limit(1).toArray(),
       ]);
       latestAnswers = (answerReports[0] as unknown as StoredAnswerReport | undefined) ?? null;
-      latestSearchReport = searchReports[0] || null;
-      dateReport = searchReports.find((report) => report.dimension === "date") || null;
+      // Totals come from the query report, as on SEO overview; the daily trend must be for the same website.
       queryReport = searchReports.find((report) => report.dimension === "query") || null;
+      latestSearchReport = queryReport ?? searchReports[0] ?? null;
+      dateReport = searchReports.find((report) => report.dimension === "date" && report.websiteDomain === latestSearchReport?.websiteDomain) || null;
       latestAiReport = aiReports[0] || null;
       latestReadinessReport = readinessReports[0] || null;
     }

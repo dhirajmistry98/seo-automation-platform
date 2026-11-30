@@ -143,3 +143,12 @@
 @container search-insights (max-width: 19rem) {
   .gin-toolbar .gin-filters { grid-template-columns: minmax(0, 1fr); }
 }
+.kwl-bar { margin: 18px 0 10px; }
+.kwl-actions { white-space: nowrap; }
+.kwl-actions button { margin-right: 6px; border: 1px solid #ded8d0; border-radius: 8px; background: transparent; padding: 5px 10px; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.gv-suggest { display: grid; justify-items: start; gap: 8px; margin-top: 10px; }
+.workspace-shell .data-insights .gv-suggest button { border: 1px solid #ffc9a3; background: transparent; color: #b94c00; }
+.gv-suggest ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.workspace-shell .data-insights .gv-suggest li button { padding: 6px 12px; font-size: 12.5px; font-weight: 500; text-align: left; }
+.gv-tags em.is-positive { background: #e7f6ec; color: #15803d; }
+.gv-tags em.is-negative { background: #fdecec; color: #b91c1c; }

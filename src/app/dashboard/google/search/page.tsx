@@ -5,6 +5,8 @@ import { SEARCH_SOURCE, SEARCH_STATS } from "@/lib/google/search-launcher";
 
 export const instant = false;
 
+export const metadata = { title: "Search launcher | SEO STUDIO" };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;

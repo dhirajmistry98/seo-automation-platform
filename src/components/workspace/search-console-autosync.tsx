@@ -7,6 +7,8 @@ import { readJson } from "@/lib/read-json";
 
 type State = "checking" | "working" | "not-connected" | "no-property" | "failed" | "empty";
 
+const INDIA_COUNTRY_CODE = "ind";
+
 /**
  * Connecting Google only saves a login. This pulls the first Search Console report for the site, once, then refreshes the page.
  * Rendered only where a page has no Search Console data. Does nothing when Search Console is not connected.
@@ -31,10 +33,21 @@ export function SearchConsoleAutoSync({ domain }: { domain: string }) {
       if (!listResponse.ok) throw new Error(typeof list.error === "string" ? list.error : "Could not list Search Console properties.");
       const property = ((list.properties || []) as Array<{ siteUrl: string }>)[0]?.siteUrl;
       if (!property) { setOthers((list.otherProperties || []) as string[]); setState("no-property"); return; }
-      const reportResponse = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ property, dimension: "query" }) });
-      const report = await readJson(reportResponse);
-      if (!reportResponse.ok) throw new Error(typeof report.error === "string" ? report.error : "Could not load the Search Console report.");
-      if (!report.report?.rowCount) { setState("empty"); return; }
+      const endDate = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+      const startDate = new Date(Date.now() - 92 * 86_400_000).toISOString().slice(0, 10);
+      const requestReport = async (body: Record<string, unknown>) => {
+        const response = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ property, ...body }) });
+        const report = await readJson(response);
+        if (!response.ok) throw new Error(typeof report.error === "string" ? report.error : "Could not load the Search Console report.");
+        return report.report as { rowCount?: number } | undefined;
+      };
+      // The overview needs both its query cards and its daily chart. Save India first,
+      // while the market picker can load Worldwide or any supported country on demand.
+      const [queryReport, dailyIndiaReport] = await Promise.all([
+        requestReport({ dimension: "query" }),
+        requestReport({ dimension: "date", country: INDIA_COUNTRY_CODE, startDate, endDate, compare: false }),
+      ]);
+      if (!queryReport?.rowCount && !dailyIndiaReport?.rowCount) { setState("empty"); return; }
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load Search Console data."); setState("failed"); }
   }, [base, domain, router]);
@@ -53,7 +66,7 @@ export function SearchConsoleAutoSync({ domain }: { domain: string }) {
     {state === "working" && <p>Loading your Search Console data…</p>}
     {state === "not-connected" && <p>Search Console is not connected for this site. <Link href="/dashboard/integrations">Connect Google</Link></p>}
     {state === "no-property" && <p>The connected Google account has no Search Console property for {domain}.{others.length > 0 && <> It can see: {others.slice(0, 5).join(", ")}.</>} <Link href="/dashboard/integrations">Reconnect with another account</Link></p>}
-    {state === "empty" && <p>Search Console connected, but Google has no search data for {domain} in the last 28 days yet. New or low-traffic sites can take a few days.</p>}
+    {state === "empty" && <p>Search Console is connected, but Google has no search data for {domain} yet. New or low-traffic sites can take a few days.</p>}
     {state === "failed" && <><p>{message}</p><button type="button" onClick={() => void sync()}>Try again</button></>}
   </div>;
 }

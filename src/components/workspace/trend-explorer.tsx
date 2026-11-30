@@ -5,7 +5,7 @@ import Link from "next/link";
 
 export type ExplorerPoint = { t: number; label: string; value: number };
 export type ExplorerSeries = { key: string; label: string; color: string; axis: "left" | "right"; defaultOn: boolean; points: ExplorerPoint[] };
-export type ExplorerTab = { key: string; label: string; series: ExplorerSeries[]; emptyText: string; emptyHref: string; emptyLabel: string };
+export type ExplorerTab = { key: string; label: string; series: ExplorerSeries[]; emptyText: string; emptyHref?: string; emptyLabel?: string };
 const nf = (value: number) => new Intl.NumberFormat("en", { notation: Math.abs(value) >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
 function niceMax(value: number) {
   if (value <= 0) return 4;
@@ -48,7 +48,7 @@ export function TrendExplorer({ tabs, hideTabs = false }: { tabs: ExplorerTab[];
   const xTicks = [...new Set(Array.from({ length: Math.min(tickCount, uniqueTimes.length) }, (_, i) => uniqueTimes[Math.round(i * (uniqueTimes.length - 1) / (Math.min(tickCount, uniqueTimes.length) - 1))]))];
   return <div className="trend-explorer" ref={box}>
     {!hideTabs && tabs.length > 1 && <div className="trend-tabs" role="group" aria-label="Chart data source">{tabs.map((item) => <button key={item.key} type="button" aria-pressed={item.key === tab.key} className={item.key === tab.key ? "is-current" : ""} onClick={() => setTabKey(item.key)}>{item.label}</button>)}</div>}
-    {!hasData ? <p className="trend-empty">{tab.emptyText} <Link href={tab.emptyHref}>{tab.emptyLabel}</Link></p> : <>
+    {!hasData ? <p className="trend-empty">{tab.emptyText}{tab.emptyHref && tab.emptyLabel ? <> <Link href={tab.emptyHref}>{tab.emptyLabel}</Link></> : null}</p> : <>
       <div className="trend-display-controls"><label>Chart<select value={chartType} onChange={(e) => setChartType(e.target.value)}><option value="line">Line</option><option value="area">Area</option><option value="bar">Columns</option></select></label><label>Show<select value={range} onChange={(e) => setRange(e.target.value)}><option value="all">All available dates</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label></div>
       <div className="trend-legend">{series.map((s) => { const id = `${tab.key}:${s.key}`; const on = visible.some((v) => v.key === s.key); return <label key={s.key} className={s.points.length ? "" : "is-disabled"}><input type="checkbox" checked={on} disabled={!s.points.length || (!on && visible.length >= 2)} onChange={() => setOff((current) => ({ ...current, [id]: on }))} /><i style={{ background: s.color }} />{s.label}{!s.points.length && <small> · no data</small>}</label>; })}</div>
       <p className="trend-helper">Select up to two metrics. {visible.map((s) => `${s.label} uses the ${s.axis} axis`).join(" · ")}</p>

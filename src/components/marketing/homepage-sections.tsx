@@ -5,6 +5,8 @@ import { BRAND, ROUTES } from "@/lib/marketing";
 import clientPromise from "@/lib/mongodb";
 import { LISTABLE_CREATOR_STATUS, profileTier } from "@/lib/marketplace/core";
 import { ScrollCue } from "./scroll-cue";
+import { HeroCheck } from "./hero-check";
+import { HomeMotion } from "./home-motion";
 import { BrandLogo } from "./brand-logo";
 import { faqs } from "@/lib/marketing-faqs";
 
@@ -77,6 +79,7 @@ export function HeroSection() {
             <em><span className="landing-hero-word">Search,</span>{" "}<span className="landing-hero-word">made</span>{" "}<span className="landing-hero-word">clearer.</span></em>
           </h1>
           <p className="landing-hero-lede">Audit your site, find meaningful keyword opportunities, and review every recommended update in one focused workspace.</p>
+          <HeroCheck />
           <div className="landing-hero-actions">
             <Link href={ROUTES.signIn} className="button-primary">Explore the workspace</Link>
             <a href="#products" className="landing-text-link">See how it works <ArrowDown size={15} aria-hidden="true" /></a>
@@ -98,7 +101,7 @@ export function GettingStartedSection() {
   return (
     <section id="guidance" className="landing-guidance">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <SectionIntro index="06" eyebrow="A practical guide" title="Start with your site, market and data." text="New to SEO Studio? Explore how the platform works, what it offers, how to improve search visibility and how creator collaborations fit in." />
+        <SectionIntro index="05" eyebrow="A practical guide" title="Start with your site, market and data." text="New to SEO Studio? Explore how the platform works, what it offers, how to improve search visibility and how creator collaborations fit in." />
         <ol className="landing-guidance-grid">
           {steps.map(({ icon: Icon, title, text, href, action }, index) => (
             <li key={title}>
@@ -414,7 +417,7 @@ export function FAQSection() {
   return (
     <section id="faq" className="landing-faq">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.72fr_1.28fr]">
-        <SectionIntro index="05" eyebrow="Questions, answered" title="Clarity before you connect." text="A few details about how the products work and what to expect from the platform." />
+        <SectionIntro index="06" eyebrow="Questions, answered" title="Clarity before you connect." text="A few details about how the products work and what to expect from the platform." />
         <div className="landing-faq-list">
           {faqs.map(([question, answer]) => (
             <details className="landing-faq-item" key={question}>
@@ -496,9 +499,10 @@ export function HomePageContent() {
       <FeaturesSection />
       <AutomationSection />
       <IntegrationsSection />
-      <FAQSection />
       <GettingStartedSection />
+      <FAQSection />
       <FinalCTA />
+      <HomeMotion />
     </>
   );
 }

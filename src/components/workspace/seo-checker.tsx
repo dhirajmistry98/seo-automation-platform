@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Bot, CheckCircle2, Clock3, FileText, Info, LoaderCircle, Radar, ScanSearch } from "lucide-react";
 import { readJson } from "@/lib/read-json";
 
@@ -20,7 +20,7 @@ const botLabel: Record<string, string> = { allowed_on_root: "Allowed", blocked_o
 const tone = (score: number) => (score >= 80 ? "is-good" : score >= 50 ? "is-fair" : "is-poor");
 const lengthNote = (value: number, min: number, max: number) => (value === 0 ? "missing" : value < min ? "short" : value > max ? "long" : "good");
 
-export function SeoChecker({ websites, initialUrl, endpoint = "/api/seo-check" }: { websites: Array<{ domain: string; url: string }>; initialUrl?: string; endpoint?: string }) {
+export function SeoChecker({ websites, initialUrl, endpoint = "/api/seo-check", autoRun = false }: { websites: Array<{ domain: string; url: string }>; initialUrl?: string; endpoint?: string; autoRun?: boolean }) {
   const [url, setUrl] = useState(initialUrl || websites[0]?.url || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -40,6 +40,14 @@ export function SeoChecker({ websites, initialUrl, endpoint = "/api/seo-check" }
       setLoading(false);
     }
   }
+
+  // Runs once for an address that arrived with the page. The timer is cleared if React remounts.
+  useEffect(() => {
+    if (!autoRun || !initialUrl) return;
+    const timer = setTimeout(() => void run(initialUrl), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const facts = result?.facts;
   return (

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { HomePageContent, SiteFooter } from "@/components/marketing/homepage-sections";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { JsonLd } from "@/components/blog/blog-chrome";
+import "./home-motion.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 const title = "SEO STUDIO — SEO Automation Platform";

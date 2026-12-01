@@ -4,12 +4,14 @@ import { CopyPrompt } from "@/components/workspace/copy-prompt";
 import { PromptLibrary } from "@/components/workspace/prompt-library";
 import { TIPS, TIP_TOPICS } from "@/lib/google/tips";
 import { PROMPTS } from "@/lib/google/prompts";
+import { requireUser } from "@/lib/require-user";
 
 export const instant = false;
 
 export const metadata = { title: "SEO tips | SEO STUDIO" };
 
-export default function Page() {
+export default async function Page() {
+  await requireUser(); // Here, not in a layout, so signed-out visitors never receive the content.
   return <>
     <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> PRACTICAL SEO</p><h1>SEO tips</h1><p>Useful ideas from marketers, with steps and what to double-check. These are not official Google guidelines.</p></div></header>
     <nav className="ggl-jump" aria-label="On this page"><a href="#tips">Tips <b>{TIPS.length}</b></a><a href="#prompts">AI prompts <b>{PROMPTS.length}</b></a></nav>

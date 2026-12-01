@@ -2,6 +2,7 @@
 import { Resolver } from "node:dns/promises";
 import { connect } from "node:tls";
 import { safeGet } from "./crawler";
+import { parseRobots, parseSitemap } from "./toolbox";
 import { resolvePublicUrl, type PublicAddress } from "./url-security";
 import { parseRdap, type DomainFacts } from "./domain-check";
 
@@ -33,6 +34,24 @@ async function registration(domain: string) {
   return null;
 }
 
+/** The first sitemap that answers: those listed in robots.txt, otherwise /sitemap.xml. */
+async function findSitemap(domain: string, robots: string): Promise<DomainFacts["sitemap"]> {
+  const listed = parseRobots(robots).sitemaps.slice(0, 2);
+  let unsure = false;
+  for (const url of listed.length ? listed : [`https://${domain}/sitemap.xml`]) {
+    try {
+      const { response, finalUrl, body } = await safeGet(url);
+      if (response.ok && parseSitemap(body).valid) return finalUrl;
+      if (!response.ok && response.status !== 404 && response.status !== 410) unsure = true;
+    } catch (error) {
+      // A sitemap too large to download still exists.
+      if (error instanceof Error && /larger than/i.test(error.message)) return url;
+      unsure = true;
+    }
+  }
+  return unsure ? null : false;
+}
+
 /** Throws when the domain points at a private network. */
 export async function domainFacts(domain: string): Promise<DomainFacts> {
   const resolver = new Resolver({ timeout: 4_000, tries: 2 });
@@ -50,16 +69,23 @@ export async function domainFacts(domain: string): Promise<DomainFacts> {
     return found;
   }
   const txtOf = (name: string) => records(resolver.resolveTxt(name)).then((rows) => rows && rows.map((parts) => parts.join("")));
-  const [nameServers, mail, txt, dmarc, caa, cert, page, plain, contact] = await Promise.all([
+  const get = (url: string) => (web ? safeGet(url).catch(() => null) : Promise.resolve(null));
+  const started = Date.now();
+  const home = get(`https://${domain}/`).then((result) => result && { ...result, ms: Date.now() - started });
+  const robotsFile = get(`https://${domain}/robots.txt`);
+  const [nameServers, mail, txt, dmarc, caa, cert, page, plain, contact, www, robots, sitemap] = await Promise.all([
     records(resolver.resolveNs(registry?.name ?? domain)),
     records(resolver.resolveMx(domain)),
     txtOf(domain),
     inherited((name) => txtOf(`_dmarc.${name}`).then((rows) => rows && rows.filter((row) => /^v=DMARC1\b/i.test(row)))),
     inherited((name) => records(resolver.resolveCaa(name)).then((rows) => rows && rows.map((row) => row.issue ?? row.issuewild ?? row.iodef ?? "").filter(Boolean))),
     web ? certificate(domain, web.addresses[0]) : null,
-    web ? safeGet(`https://${domain}/`).catch(() => null) : null,
-    web ? safeGet(`http://${domain}/`).catch(() => null) : null,
-    web ? safeGet(`https://${domain}/.well-known/security.txt`).catch(() => null) : null,
+    home,
+    get(`http://${domain}/`),
+    get(`https://${domain}/.well-known/security.txt`),
+    get(`https://www.${domain}/`),
+    robotsFile,
+    web ? robotsFile.then((file) => findSitemap(domain, file?.response.ok ? file.body : "")) : null,
   ]);
   return {
     domain,
@@ -68,6 +94,10 @@ export async function domainFacts(domain: string): Promise<DomainFacts> {
     certificate: cert,
     site: page && { finalUrl: page.finalUrl, status: page.response.status, headers: [...page.response.headers].filter(([name]) => name !== "set-cookie"), cookies: page.response.headers.getSetCookie(), html: page.body },
     httpFinalUrl: plain ? plain.finalUrl : null,
+    responseMs: page?.ms ?? null,
+    wwwFinalUrl: www && www.response.status < 400 ? www.finalUrl : null,
+    robots: robots && { status: robots.response.status, body: robots.body.slice(0, 100_000) },
+    sitemap,
     // A refusal or server error does not show whether the file exists.
     securityTxt: !contact ? null : contact.response.ok ? /^contact:/im.test(contact.body) : contact.response.status === 404 || contact.response.status === 410 ? false : null,
   };

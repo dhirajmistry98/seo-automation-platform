@@ -1,14 +1,25 @@
+import type { Db } from "mongodb";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { failure, noStore } from "@/lib/security/site-request";
-import { normalizeDomain, securityChecklist } from "@/lib/seo/domain-check";
+import { changedChecks, normalizeDomain, securityChecklist, type CheckSnapshot } from "@/lib/seo/domain-check";
 import { domainFacts } from "@/lib/seo/domain-check-server";
 import { loadSiteOverview } from "@/lib/seo/site-overview-data";
 
 export const maxDuration = 60;
+const KEPT = 20;
+
+/** Saves this run and returns the newest runs, this one first. Each user keeps their own history. */
+async function saveSnapshot(db: Db, userId: string, domain: string, snapshot: CheckSnapshot) {
+  const collection = db.collection<CheckSnapshot & { userId: string; domain: string }>("domain_check_history");
+  await collection.insertOne({ userId, domain, ...snapshot });
+  const runs = await collection.find({ userId, domain }).sort({ checkedAt: -1 }).limit(KEPT).toArray();
+  if (runs.length === KEPT) await collection.deleteMany({ userId, domain, checkedAt: { $lt: runs[KEPT - 1].checkedAt } });
+  return runs;
+}
 
 /** Public facts and a security checklist for any domain, plus saved SEO figures when it is one of the user's websites. */
 export async function POST(request: Request) {
@@ -27,10 +38,16 @@ export async function POST(request: Request) {
     if (!facts.registration && !facts.dns.addresses?.length && !facts.dns.nameServers?.length && !facts.dns.mail?.length) return failure(`${domain} could not be found. Check the spelling.`, 404);
     const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
     const overview = website ? await loadSiteOverview(db, website as unknown as Parameters<typeof loadSiteOverview>[1]).catch(() => null) : null;
+    const security = securityChecklist(facts);
+    const snapshot: CheckSnapshot = { checkedAt: new Date().toISOString(), score: security.score, statuses: security.checks.map((check) => [check.name, check.status]) };
+    // History is extra: the result is still returned if it cannot be read or saved.
+    const history = await saveSnapshot(db, session.user.id, domain, snapshot).catch(() => null);
     return Response.json({
       domain, registration: facts.registration, dns: facts.dns, certificate: facts.certificate,
       website: facts.site && { finalUrl: facts.site.finalUrl, status: facts.site.status, server: facts.site.headers.find(([name]) => name === "server")?.[1] ?? null },
-      security: securityChecklist(facts),
+      security,
+      history: history && history.map(({ checkedAt, score }) => ({ checkedAt, score })),
+      changes: history?.[1] ? changedChecks(history[1].statuses, snapshot.statuses) : [],
       own: overview && { health: overview.scores.health, speed: overview.scores.speed, clicks: overview.search?.clicks ?? null, keywords: overview.search?.keywords ?? null, position: overview.search?.averagePosition ?? null },
     }, { headers: noStore });
   } catch (error) {

@@ -7,6 +7,8 @@ import type { Check, DomainFacts, securityChecklist } from "@/lib/seo/domain-che
 type Result = Pick<DomainFacts, "domain" | "registration" | "dns" | "certificate"> & {
   website: { finalUrl: string; status: number; server: string | null } | null;
   security: ReturnType<typeof securityChecklist>;
+  history: Array<{ checkedAt: string; score: number | null }> | null;
+  changes: Array<{ name: string; from: Check["status"]; to: Check["status"] }>;
   own: { health: number | null; speed: number | null; clicks: number | null; keywords: number | null; position: number | null } | null;
 };
 const LABELS: Record<Check["status"], string> = { fail: "Fix", warn: "Improve", unknown: "Not checked", pass: "Pass" };
@@ -66,6 +68,12 @@ export function DomainOverview({ initialDomain, view }: { initialDomain: string;
       {view === "security" && <>
       <h3>Security checklist: {result.domain}</h3>
       <div className="gin-score">{result.security.score !== null && <RingScore value={result.security.score} label="Security score" />}<p className="gin-empty">{result.security.counts.pass} passed · {result.security.counts.warn} to improve · {result.security.counts.fail} to fix · {result.security.counts.unknown} not checked</p></div>
+      <div className="gin-grid">{groups.map((group) => {
+        const rows = result.security.checks.filter((item) => item.group === group);
+        const open = rows.filter((item) => item.status === "fail" || item.status === "warn").length;
+        const unread = rows.filter((item) => item.status === "unknown").length;
+        return <div className="gin-stat" key={group}><small>{group}</small><strong>{rows.filter((item) => item.status === "pass").length}/{rows.length}</strong><em className={open ? "is-down" : ""}>{open ? `${open} need attention` : unread ? `${unread} not checked` : "All passed"}</em></div>;
+      })}</div>
       <label className="gin-empty"><input type="checkbox" checked={openOnly} onChange={(event) => setOpenOnly(event.target.checked)} /> Show only items that need attention</label>
       {groups.map((group) => {
         const rows = result.security.checks.filter((item) => item.group === group && (!openOnly || item.status !== "pass")).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
@@ -73,6 +81,12 @@ export function DomainOverview({ initialDomain, view }: { initialDomain: string;
           {rows.map((item) => <tr key={item.name}><td>{item.name}</td><td><em className={item.status === "pass" ? "is-up" : item.status === "fail" ? "is-down" : ""}>{LABELS[item.status]}</em></td><td>{item.detail}</td><td>{item.fix || "—"}</td></tr>)}
         </tbody></table></div></div> : null;
       })}
+      <h3>Monitoring history</h3>
+      {!result.history ? <p className="gin-empty">History could not be loaded this time.</p> : result.history.length < 2 ? <p className="gin-empty">This is the first saved check for this domain. Run it again later to see what changed.</p> : <>
+        {result.changes.length ? <ul className="gin-findings">{result.changes.map((change) => <li key={change.name}><span>{change.name}: {LABELS[change.from]} → {LABELS[change.to]}</span></li>)}</ul> : <p className="gin-empty">No results changed since the previous check.</p>}
+        <div className="gin-scroll"><table className="gin-table"><thead><tr><th>Checked</th><th>Security score</th></tr></thead><tbody>{result.history.map((run) => <tr key={run.checkedAt}><td>{new Date(run.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</td><td>{run.score ?? "No data"}</td></tr>)}</tbody></table></div>
+      </>}
+      <p className="gin-empty">History is saved when you run a check. Checks do not run automatically.</p>
       <p className="gin-empty">This checks public records and the home page only. It is not a vulnerability scan or a penetration test.</p>
       </>}
       {view === "overview" && <p className="gin-empty">Traffic and backlink estimates for other websites need a paid data provider and are not shown.</p>}

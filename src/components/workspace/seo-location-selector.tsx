@@ -5,13 +5,13 @@ import { Crosshair, LoaderCircle, MapPin, X } from "lucide-react";
 import { DEFAULT_RADIUS_KM, RADIUS_OPTIONS_KM } from "@/lib/seo/geo-target";
 import type { SeoTarget } from "@/lib/seo/target";
 import { readJson } from "@/lib/read-json";
+import type { CountryOption } from "@/lib/seo/countries";
+import { CountryPicker } from "@/components/workspace/country-picker";
 
-type Language = { code: string; name: string };
-type Country = { locationCode: number; countryCode: string; name: string; languages: Language[] };
 type Props = { value: SeoTarget; onChange: (target: SeoTarget) => void; hiddenPrefix?: string };
 
 export function SeoLocationSelector({ value, onChange, hiddenPrefix }: Props) {
-  const [countries, setCountries] = useState<Country[]>([]);
+  const [countries, setCountries] = useState<CountryOption[]>([]);
   const [loadingCountries, setLoadingCountries] = useState(true);
   const [error, setError] = useState("");
   const [locating, setLocating] = useState(false);
@@ -102,12 +102,8 @@ export function SeoLocationSelector({ value, onChange, hiddenPrefix }: Props) {
       <input type="hidden" name={`${hiddenPrefix}RadiusKm`} value={hasPoint ? String(value.radiusKm ?? DEFAULT_RADIUS_KM) : ""} />
     </>}
     <div className="seo-location-controls">
-      <label>Country<select value={value.countryCode} onChange={(event) => changeCountry(event.target.value)} disabled={loadingCountries || !countries.length}>
-        {loadingCountries && <option value={value.countryCode}>Loading countries…</option>}
-        {!loadingCountries && !countries.length && <option value={value.countryCode}>Provider list unavailable</option>}
-        {!loadingCountries && countries.length > 0 && !country && <option value={value.countryCode}>{value.countryCode} · saved target</option>}
-        {countries.map((item) => <option key={item.countryCode} value={item.countryCode}>{item.name}</option>)}
-      </select></label>
+      <div className="country-picker-field"><span>Country</span><CountryPicker countries={countries} value={value.countryCode} onChange={changeCountry} disabled={loadingCountries || !countries.length}
+        placeholder={loadingCountries ? "Loading countries…" : countries.length ? `${value.countryCode} · saved target` : "Country list unavailable"} /></div>
       <label>Language<select value={value.languageCode} onChange={(event) => changeLanguage(event.target.value)} disabled={!country?.languages.length}>
         {languageOptions.map((item) => <option key={item.code} value={item.code}>{item.name} ({item.code})</option>)}
       </select></label>

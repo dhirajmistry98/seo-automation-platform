@@ -15,6 +15,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { key: "growth", label: "SEO & GROWTH", entries: [
     { key: "seo", label: "SEO", icon: "seo", children: [
       { href: "/dashboard/seo-overview", label: "SEO overview" },
+      { href: "/dashboard/domain-overview", label: "Domain overview" },
       { href: "/dashboard/search-insights", label: "Position tracking" },
       { href: "/dashboard/research", label: "Keyword research" },
       { href: "/dashboard/strategy", label: "Keyword strategy" },

@@ -1129,3 +1129,9 @@
 [data-ws-theme="dark"] .verify-note{color:#b5afa9}
 [data-ws-theme="dark"] .site-verification-box button.is-secondary{border:1px solid #453f38;background:#23211f;color:#f3f2f1}
 [data-ws-theme="dark"] .site-verification-box .verify-error{background:#2b2018;color:#f0c7a4}
+[data-ws-theme="dark"] .country-picker-field{color:#c7c3be}
+[data-ws-theme="dark"] .country-picker-trigger{border-color:#453f38;background:#211e1c;color:#e2e0dd}
+/* The popup is portalled to the page body, outside the themed shell. */
+body:has([data-ws-theme="dark"]) .country-picker-popup{border-color:#453f38;background:#211e1c;color:#e2e0dd}
+body:has([data-ws-theme="dark"]) .country-picker-search{border-bottom-color:#38332e}
+body:has([data-ws-theme="dark"]) .country-picker-item[data-highlighted]{background:#33261c}

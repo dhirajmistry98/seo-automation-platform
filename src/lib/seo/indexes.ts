@@ -40,6 +40,8 @@ export function ensureSeoIndexes(db: Db) {
       db.collection("wordpress_content").createIndex({ ownerId: 1, websiteDomain: 1, wordpressPostId: 1 }, { unique: true, name: "wordpress_post_unique" }),
       db.collection("wordpress_sync_history").createIndex({ ownerId: 1, websiteDomain: 1, syncedAt: -1 }, { name: "wordpress_sync_history" }),
       db.collection("seo_keyword_lists").createIndex({ organizationId: 1, websiteDomain: 1, keywordKey: 1 }, { unique: true, name: "site_keyword_unique" }),
+      db.collection("seo_keyword_metrics").createIndex({ mode: 1, countryCode: 1, languageCode: 1, keyword: 1 }, { unique: true, name: "keyword_metrics_unique" }),
+      db.collection("seo_keyword_metrics").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "keyword_metrics_expiry" }),
       db.collection("audit_logs").createIndex({ ownerId: 1, websiteDomain: 1, createdAt: -1 }, { name: "site_audit_trail" }),
     ]).then(() => undefined).catch((error) => {
       globalForIndexes.seoIndexesPromise = undefined;

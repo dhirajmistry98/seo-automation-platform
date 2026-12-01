@@ -4,13 +4,14 @@ import clientPromise from "@/lib/mongodb";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { FREE_PROVIDER, freeCannibalization, freeKeywordIdeas, freeQuestionIdeas, freeQuickWins, freeRankPositions } from "@/lib/integrations/free-research";
 import { normalizeSearchDevice } from "@/lib/integrations/research-utils";
+import { keywordMetrics, usableKeywords, type MetricsMode } from "@/lib/integrations/dataforseo";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
 
 /**
- * Free research only: Google autocomplete plus the website's own Search Console data.
- * No paid data provider is used anywhere.
+ * Free research from Google autocomplete and the website's own Search Console data.
+ * Keyword ideas can add paid DataForSEO figures when DATAFORSEO_MODE is set.
  */
 type Context = { params: Promise<{ domain: string }> };
 type ResearchKind = "keywords" | "questions" | "rank" | "quick_wins" | "cannibalization";
@@ -29,7 +30,7 @@ export async function GET(_request: Request, context: Context) {
   await ensureSeoIndexes(db);
   const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
   if (!website) return error("Website not found.", 404);
-  const history = await db.collection("seo_research_reports").find({ organizationId: website.organizationId, websiteDomain: domain, kind: { $in: KINDS } }, { projection: { result: 1, kind: 1, query: 1, locationName: 1, countryCode: 1, countryName: 1, languageCode: 1, device: 1, source: 1, fetchedAt: 1, provider: 1, searchConsoleConnected: 1, _id: 0 } }).sort({ fetchedAt: -1 }).limit(30).toArray();
+  const history = await db.collection("seo_research_reports").find({ organizationId: website.organizationId, websiteDomain: domain, kind: { $in: KINDS } }, { projection: { metricsMode: 1, result: 1, kind: 1, query: 1, locationName: 1, countryCode: 1, countryName: 1, languageCode: 1, device: 1, source: 1, fetchedAt: 1, provider: 1, searchConsoleConnected: 1, _id: 0 } }).sort({ fetchedAt: -1 }).limit(30).toArray();
   return NextResponse.json({ history }, { headers: noStore });
 }
 
@@ -67,6 +68,8 @@ export async function POST(request: Request, context: Context) {
     let provider: string = FREE_PROVIDER;
     let searchConsoleConnected: boolean | undefined;
     let notice = "";
+    let providerCostUsd = 0;
+    let metricsMode: MetricsMode | undefined;
 
     if (kind === "keywords") {
       const keywords = keywordList(25);
@@ -76,6 +79,21 @@ export async function POST(request: Request, context: Context) {
       items = result.items;
       searchConsoleConnected = result.searchConsoleConnected;
       notice = `Ideas come from Google autocomplete${searchConsoleConnected ? " plus your Search Console impressions, clicks and positions" : ". Connect Search Console to add your real impressions, clicks and positions"}. Autocomplete does not give search volume.`;
+      // Paid figures are an addition: if they fail, the free report still comes back.
+      try {
+        const wanted = result.items.flatMap((item) => [item.keyword, ...item.suggestions]);
+        const data = await keywordMetrics(db, { keywords: wanted, countryCode, languageCode, organizationId: String(website.organizationId) });
+        if (data) {
+          items = result.items.map((item) => ({ ...item, metrics: Object.fromEntries(usableKeywords([item.keyword, ...item.suggestions]).flatMap((keyword) => (data.metrics[keyword] ? [[keyword, data.metrics[keyword]]] : []))) }));
+          providerCostUsd = data.costUsd;
+          metricsMode = data.mode;
+          if (Object.keys(data.metrics).length) { provider = `${FREE_PROVIDER} + DataForSEO${data.mode === "sandbox" ? " (sample data)" : ""}`; notice = data.mode === "sandbox" ? "Report saved. Search volume figures are sandbox sample data, not real." : "Report saved with search volume, difficulty, cost per click and intent."; }
+          if (data.limited) notice += " Today’s search volume limit is reached, so some figures are missing.";
+        }
+      } catch (caught) {
+        console.error("keyword metrics failed", caught instanceof Error ? caught.message : "unknown");
+        notice += " Search volume and difficulty are unavailable right now.";
+      }
     } else if (kind === "questions") {
       const seed = keywordList(1)[0] || "";
       if (!seed || seed.length > 120) return error("Enter one topic phrase, up to 120 characters, for question research.");
@@ -118,7 +136,7 @@ export async function POST(request: Request, context: Context) {
       locationName: countryName, countryCode, countryName, languageCode,
       ...(device ? { device } : {}),
       provider, ...(searchConsoleConnected !== undefined ? { searchConsoleConnected } : {}),
-      providerCostUsd: 0, source: "manual", fetchedAt, result: items,
+      providerCostUsd, ...(metricsMode ? { metricsMode } : {}), source: "manual", fetchedAt, result: items,
     };
     await db.collection("seo_research_reports").insertOne(report);
     await db.collection("audit_logs").insertOne({ ownerId: session.user.id, organizationId: website.organizationId, websiteDomain: domain, action: "seo.research.requested", kind, query, countryCode, languageCode, provider, createdAt: fetchedAt });

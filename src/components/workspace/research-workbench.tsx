@@ -6,6 +6,7 @@ import { SeoLocationSelector } from "@/components/workspace/seo-location-selecto
 import type { SeoTarget } from "@/lib/seo/target";
 import { readJson } from "@/lib/read-json";
 import { ExportButton, ExtendedResults } from "@/components/workspace/research-extended-results";
+import { KeywordMetricsTable } from "@/components/workspace/keyword-metrics-table";
 
 /** Free research only: Google autocomplete plus the website's own Search Console data. */
 type Kind = "keywords" | "questions" | "quick_wins" | "rank" | "cannibalization";
@@ -20,7 +21,7 @@ const SC_KINDS: Kind[] = ["quick_wins", "rank", "cannibalization"];
 function keywordLimit(kind: Kind) { return kind === "keywords" ? 25 : kind === "rank" ? 10 : 1; }
 function usesKeywords(kind: Kind) { return kind === "keywords" || kind === "questions" || kind === "rank"; }
 
-type Report = { _id?: string; kind: Kind; query: string; locationName?: string; countryCode?: string; countryName?: string; languageCode: string; device?: "desktop" | "mobile"; searchConsoleConnected?: boolean; source?: string; fetchedAt: string; provider?: string; result: Array<Record<string, unknown>> };
+type Report = { metricsMode?: "live" | "sandbox"; _id?: string; kind: Kind; query: string; locationName?: string; countryCode?: string; countryName?: string; languageCode: string; device?: "desktop" | "mobile"; searchConsoleConnected?: boolean; source?: string; fetchedAt: string; provider?: string; result: Array<Record<string, unknown>> };
 export type ResearchHistoryReport = Report;
 type Props = { domain: string; verified: boolean; initialHistory: Report[]; initialTarget: SeoTarget };
 function value(item: Record<string, unknown>, ...keys: string[]) { for (const key of keys) { const v = item[key]; if (v !== undefined && v !== null && typeof v !== "object") return String(v); } return "—"; }
@@ -101,11 +102,11 @@ function ResultTable({ report }: { report: Report }) {
     </div>;
   }
   if (report.kind === "keywords") {
-    return <div className="research-table-wrap"><table className="research-table"><thead><tr><th>Keyword</th><th>Impressions</th><th>Clicks</th><th>Avg. position</th><th>Related searches</th></tr></thead><tbody>{report.result.length ? report.result.map((item, index) => {
+    return <><KeywordMetricsTable rows={report.result} sample={report.metricsMode === "sandbox"} /><div className="research-table-wrap"><table className="research-table"><thead><tr><th>Keyword</th><th>Impressions</th><th>Clicks</th><th>Avg. position</th><th>Related searches</th></tr></thead><tbody>{report.result.length ? report.result.map((item, index) => {
       const gsc = item.gsc && typeof item.gsc === "object" ? item.gsc as Record<string, unknown> : null;
       const suggestions = Array.isArray(item.suggestions) ? item.suggestions.filter((entry): entry is string => typeof entry === "string") : [];
       return <tr key={`${value(item, "keyword")}-${index}`}><td>{value(item, "keyword")}</td><td>{gsc ? value(gsc, "impressions") : "—"}</td><td>{gsc ? value(gsc, "clicks") : "—"}</td><td>{gsc && Number(gsc.impressions) > 0 ? value(gsc, "position") : "—"}</td><td>{suggestions.length ? suggestions.join(" · ") : "No suggestions returned"}</td></tr>;
-    }) : <tr><td colSpan={5}>No results were returned.</td></tr>}</tbody></table><p className="research-data-note">Related searches come from Google autocomplete. {report.searchConsoleConnected ? "Impressions, clicks and positions are your Search Console data for the last 28 days." : "Connect Search Console to fill in your impressions, clicks and positions."}</p></div>;
+    }) : <tr><td colSpan={5}>No results were returned.</td></tr>}</tbody></table><p className="research-data-note">Related searches come from Google autocomplete. {report.searchConsoleConnected ? "Impressions, clicks and positions are your Search Console data for the last 28 days." : "Connect Search Console to fill in your impressions, clicks and positions."}</p></div></>;
   }
   if (report.kind === "questions") {
     return <div className="research-table-wrap"><table className="research-table"><thead><tr><th>Question people search</th><th>Type</th></tr></thead><tbody>{report.result.length ? report.result.map((item, index) => <tr key={`${value(item, "keyword")}-${index}`}><td>{value(item, "keyword")}</td><td>{value(item, "questionType")}</td></tr>) : <tr><td colSpan={2}>No question searches were found. Try a shorter, broader topic.</td></tr>}</tbody></table><p className="research-data-note">Questions come from Google autocomplete for the selected country and language. Use them as headings and FAQ answers on your pages.</p></div>;

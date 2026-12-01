@@ -13,7 +13,8 @@ export type SiteSignals = { robotsTxt: boolean | null; sitemap: boolean | null; 
 /** The result of one check on one page: `problem` is null when the page passes. */
 type Result = { problem: string | null; suggestion?: string };
 type PageContext = { page: CrawledPage; html: string; tags: string[]; meta: ReturnType<typeof pageMeta>; links: Array<{ href: URL; label: string }>; words: number; text: string };
-type Rule = { id: string; category: Category; impact: Impact; name: string; why: string; fix: string[]; test: (context: PageContext) => Result };
+/** `site` rules are about the whole website, such as a footer link: they pass if any page checked has it, and are reported once. */
+type Rule = { id: string; category: Category; impact: Impact; name: string; why: string; fix: string[]; test: (context: PageContext) => Result; site?: true };
 
 const attribute = (tag: string, name: string) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag)?.slice(1).find((value) => value !== undefined) ?? null;
 const ok: Result = { problem: null };
@@ -72,7 +73,7 @@ const RULES: Rule[] = [
   { id: "alt", category: "On-page SEO", impact: "medium", name: "Image alt text", why: "Alt text lets blind visitors and search engines understand an image. It also helps the image appear in Google Images.", fix: ["Describe each meaningful image in its alt attribute.", "Use alt=\"\" only for decorative images.", "On WordPress, open Media → the image → 'Alternative text'."], test: ({ tags }) => { const missing = named(tags, "img").filter((tag) => attribute(tag, "alt") === null && !/\salt(\s|\/|>)/i.test(tag)); return when(missing.length, `${missing.length} image(s) have no alt text.`, missing.slice(0, 4).map((tag) => { const src = attribute(tag, "src") ?? attribute(tag, "data-src") ?? ""; return `<img src="${esc(src)}" alt="${esc(altFor(src))}">`; }).join("\n")); } },
   { id: "schema", category: "On-page SEO", impact: "low", name: "Structured data", why: "Structured data labels what the page is, which can unlock rich results such as ratings, prices and FAQs.", fix: ["Add JSON-LD that matches the page, such as Organization, Article, Product or FAQ.", "Use the Schema Generator under All SEO tools."], test: ({ page, tags }) => when(!/application\/ld\+json/i.test(page.html) && !tags.some((tag) => /\sitemscope\b/i.test(tag)), "No structured data found.") },
 
-  { id: "geo-schema", category: "GEO", impact: "medium", name: "Business identity in structured data", why: "AI answers cite sources they can identify. Organization or WebSite markup tells them who is behind the site.", fix: ["Add Organization (or LocalBusiness) JSON-LD with your name, logo and profiles.", "Use the Schema Generator under All SEO tools."], test: ({ page }) => when(!/"@type"\s*:\s*\[?\s*"(Organization|LocalBusiness|Corporation|Store|WebSite|Person)/i.test(page.html), "No Organization, LocalBusiness or WebSite markup.", `<script type="application/ld+json">\n{\n  "@context": "https://schema.org",\n  "@type": "Organization",\n  "name": "${esc(brandOf(page.url))}",\n  "url": "${origin(page.url)}/",\n  "logo": "${origin(page.url)}/logo.png",\n  "sameAs": ["https://www.facebook.com/yourpage", "https://www.instagram.com/yourpage"]\n}\n</script>`) },
+  { id: "geo-schema", site: true, category: "GEO", impact: "medium", name: "Business identity in structured data", why: "AI answers cite sources they can identify. Organization or WebSite markup tells them who is behind the site.", fix: ["Add Organization (or LocalBusiness) JSON-LD with your name, logo and profiles.", "Use the Schema Generator under All SEO tools."], test: ({ page }) => when(!/"@type"\s*:\s*\[?\s*"(Organization|LocalBusiness|Corporation|Store|WebSite|Person)/i.test(page.html), "No Organization, LocalBusiness or WebSite markup.", `<script type="application/ld+json">\n{\n  "@context": "https://schema.org",\n  "@type": "Organization",\n  "name": "${esc(brandOf(page.url))}",\n  "url": "${origin(page.url)}/",\n  "logo": "${origin(page.url)}/logo.png",\n  "sameAs": ["https://www.facebook.com/yourpage", "https://www.instagram.com/yourpage"]\n}\n</script>`) },
   { id: "geo-questions", category: "GEO", impact: "low", name: "Questions answered on the page", why: "AI assistants and Google often quote pages that answer a question directly under a question-style heading.", fix: ["Add an FAQ section with real customer questions as <h2> or <h3> headings.", "Answer each in one or two clear sentences, then add FAQ structured data."], test: ({ html }) => when(!/<h[2-4]\b[^>]*>[^<]*(\?|\b(how|what|why|when|which|can|do|does|is)\b)[^<]*<\/h[2-4]>/i.test(html), "No question-style headings.", `<h2>What is ${esc(heading(html, 1) || "this")}?</h2>\n<p>Answer in one or two clear sentences.</p>`) },
   { id: "geo-author", category: "GEO", impact: "low", name: "Author and date", why: "Named authors and dates are trust signals that AI answers and Google use to judge whether content is reliable and current.", fix: ["Show who wrote or reviewed the page and when it was last updated.", "Add an author meta tag or Article markup with author and dateModified."], test: ({ tags, html }) => when(!metaContent(tags, "author") && !/datePublished|dateModified|<time\b/i.test(html), "No author or date found.", '<meta name="author" content="Your name or team">') },
 
@@ -99,7 +100,7 @@ const RULES: Rule[] = [
   { id: "og-description", category: "Social", impact: "low", name: "Share description", why: "Without it, social sites pick random text from the page for the preview.", fix: ["Add an og:description tag."], test: (c) => when(!metaContent(c.tags, "og:description"), "No og:description tag.", (c.meta.description || descriptionFor(c)) ? `<meta property="og:description" content="${esc(c.meta.description || descriptionFor(c) || "")}">` : null) },
   { id: "og-image", category: "Social", impact: "medium", name: "Share image", why: "Shared links with a picture get far more clicks than plain links.", fix: ["Add an og:image tag with a full web address.", "Use an image about 1200 × 630 pixels."], test: ({ tags, page }) => when(!metaContent(tags, "og:image"), "No og:image tag, so shared links may have no picture.", `<meta property="og:image" content="${origin(page.url)}/share-image.jpg"><!-- replace with your image -->`) },
   { id: "x-card", category: "Social", impact: "low", name: "X (Twitter) card", why: "Tells X how to show your link: with a large picture or as a small card.", fix: ["Add a twitter:card tag."], test: ({ tags }) => when(!metaContent(tags, "twitter:card"), "No twitter:card tag.", '<meta name="twitter:card" content="summary_large_image">') },
-  { id: "profiles", category: "Social", impact: "low", name: "Links to social profiles", why: "Links to your profiles help visitors and search engines connect your website with your brand.", fix: ["Link to your business profiles, for example in the footer."], test: ({ links }) => when(!links.some((link) => socialNetwork(link.href)), "No links to social profiles.", `<a href="https://www.facebook.com/yourpage">Facebook</a>\n<a href="https://www.instagram.com/yourpage">Instagram</a>\n<a href="https://www.linkedin.com/company/yourpage">LinkedIn</a>`) },
+  { id: "profiles", site: true, category: "Social", impact: "low", name: "Links to social profiles", why: "Links to your profiles help visitors and search engines connect your website with your brand.", fix: ["Link to your business profiles, for example in the footer."], test: ({ links }) => when(!links.some((link) => socialNetwork(link.href)), "No links to social profiles.", `<a href="https://www.facebook.com/yourpage">Facebook</a>\n<a href="https://www.instagram.com/yourpage">Instagram</a>\n<a href="https://www.linkedin.com/company/yourpage">LinkedIn</a>`) },
 ];
 
 function read(page: CrawledPage): PageContext {
@@ -137,10 +138,17 @@ function score(outcomes: Outcome[]) {
 export function gradeWebsite(pages: CrawledPage[], site: SiteSignals) {
   if (!pages.length) throw new Error("No pages to grade.");
   const contexts = pages.map(read);
-  const outcomes: Outcome[] = RULES.map(({ id, category, impact, name, why, fix, test }) => {
-    const failures = contexts.flatMap((context) => { const { problem, suggestion } = test(context); return problem ? [{ url: context.page.url, problem, ...(suggestion ? { suggestion } : {}) }] : []; });
+  const outcomes: Outcome[] = RULES.map(({ id, category, impact, name, why, fix, test, site: wholeSite }) => {
+    const results = contexts.map((context) => ({ url: context.page.url, ...test(context) }));
+    if (wholeSite) {
+      // One page with the item is enough, because footers and headers are shared by the whole website.
+      const missing = results.every((result) => result.problem);
+      return { id, category, impact, name, why, fix, checked: 1, passed: missing ? 0 : 1, failures: missing ? [{ url: new URL(contexts[0].page.url).origin, problem: `${results[0].problem} (checked ${contexts.length} ${contexts.length === 1 ? "page" : "pages"})`, ...(results[0].suggestion ? { suggestion: results[0].suggestion } : {}) }] : [] };
+    }
+    const failures = results.flatMap(({ url, problem, suggestion }) => (problem ? [{ url, problem, ...(suggestion ? { suggestion } : {}) }] : []));
     return { id, category, impact, name, why, fix, checked: contexts.length, passed: contexts.length - failures.length, failures };
   });
+  const wholeSiteIds = new Set(RULES.filter((rule) => rule.site).map((rule) => rule.id));
   // Checks about the whole website are counted once, and left out when they could not be read.
   const origin = new URL(pages[0].url).origin;
   const brand = brandOf(pages[0].url);
@@ -165,7 +173,7 @@ export function gradeWebsite(pages: CrawledPage[], site: SiteSignals) {
     .sort((a, b) => WEIGHT[b.impact] - WEIGHT[a.impact] || b.failures.length - a.failures.length)
     .map(({ id, category, impact, name, why, fix, failures, checked }) => ({ id, category, impact, name, why, fix, failures, checked }));
   const pageResults = contexts.map((context) => {
-    const found = outcomes.flatMap((item) => item.failures.filter((failure) => failure.url === context.page.url && !["robots", "sitemap", "llms", "ai-bots"].includes(item.id)).map((failure) => ({ id: item.id, name: item.name, impact: item.impact, problem: failure.problem, suggestion: failure.suggestion })));
+    const found = outcomes.flatMap((item) => item.failures.filter((failure) => failure.url === context.page.url && !["robots", "sitemap", "llms", "ai-bots"].includes(item.id) && !wholeSiteIds.has(item.id)).map((failure) => ({ id: item.id, name: item.name, impact: item.impact, problem: failure.problem, suggestion: failure.suggestion })));
     const value = score(RULES.map((rule) => ({ ...rule, checked: 1, passed: found.some((item) => item.id === rule.id) ? 0 : 1, failures: [] })));
     return { url: context.page.url, status: context.page.status, title: context.meta.title, description: context.meta.description, words: context.words, links: context.links.length, milliseconds: context.page.ms, score: value, grade: letterGrade(value), issues: found };
   });

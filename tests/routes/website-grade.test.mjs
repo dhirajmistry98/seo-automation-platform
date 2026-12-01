@@ -88,3 +88,17 @@ test("grade: asks for at most 100 pages, however many are requested", async () =
   assert.equal(early.pages.length, 1);
   assert.equal(early.stoppedEarly, true);
 });
+test("grade: footer-style checks count once for the whole website, not once per page", () => {
+  const bare = good.replace(/<a href="https:\/\/instagram\.com\/x">Instagram<\/a>/, "").replace('{"@type":"Organization"}', "{}");
+  const all = { robotsTxt: true, sitemap: true, llmsTxt: true, aiBlocked: [] };
+  // The social link and Organization markup are on the home page only.
+  const some = gradeWebsite([page(good), page(bare, { url: "https://example.com/a" }), page(bare, { url: "https://example.com/b" })], all);
+  assert.ok(!ids(some).includes("profiles") && !ids(some).includes("geo-schema"));
+  assert.ok(some.pages.every((item) => !item.issues.some((issue) => ["profiles", "geo-schema"].includes(issue.id))));
+  // Missing everywhere: reported once, with the number of pages checked, and not repeated on each sub-page.
+  const none = gradeWebsite([page(bare), page(bare, { url: "https://example.com/a" }), page(bare, { url: "https://example.com/b" })], all);
+  const profiles = none.issues.find((item) => item.id === "profiles");
+  assert.equal(profiles.failures.length, 1);
+  assert.match(profiles.failures[0].problem, /checked 3 pages/);
+  assert.ok(none.pages.every((item) => !item.issues.some((issue) => issue.id === "profiles")));
+});

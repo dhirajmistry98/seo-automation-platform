@@ -5,10 +5,15 @@ import { readJson } from "@/lib/read-json";
 import type { SiteGrade } from "@/lib/seo/grade-server";
 import "./website-grade.css";
 
-const TABS = ["Results", "Recommendations", "Sub-pages", "Passed checks"] as const;
+const TABS = ["Results", "Recommendations", "Social", "Sub-pages", "Passed checks"] as const;
 type Tab = (typeof TABS)[number];
 const tone = (score: number) => (score >= 80 ? "good" : score >= 60 ? "ok" : "bad");
 const IMPACT = { high: "High priority", medium: "Medium priority", low: "Low priority" } as const;
+/** Code the user can paste into their website, with a copy button. */
+function Fix({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return <div className="wg-code"><pre><code>{code}</code></pre><button type="button" onClick={() => { void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => undefined); }}>{copied ? "Copied" : "Copy"}</button></div>;
+}
 const path = (url: string) => { try { const value = new URL(url); return value.pathname + value.search; } catch { return url; } };
 
 function Ring({ score, grade, label, size }: { score: number; grade: string; label: string; size: number }) {
@@ -62,8 +67,9 @@ export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
   const issueList = (list: SiteGrade["issues"]) => !list.length ? <p className="wg-note">No problems found here.</p> : <div className="wg-issues">{list.map((issue) => <details key={issue.id} className="wg-issue">
     <summary><span className="wg-impact" data-impact={issue.impact}>{IMPACT[issue.impact]}</span><strong>{issue.name}</strong><small>{issue.category} · {issue.checked === 1 ? "whole website" : `${issue.failures.length} of ${issue.checked} pages`}</small></summary>
     <div className="wg-issue-body">
+      <p className="wg-why"><b>Why it matters.</b> {issue.why}</p>
       <div><h4>How to fix it</h4><ol>{issue.fix.map((step) => <li key={step}>{step}</li>)}</ol></div>
-      <div><h4>Where we found it</h4><ul>{issue.failures.map((failure) => <li key={failure.url}><a href={failure.url} target="_blank" rel="noreferrer">{path(failure.url)}</a><span>{failure.problem}</span></li>)}</ul></div>
+      <div><h4>Where we found it</h4><ul>{issue.failures.map((failure) => <li key={failure.url}><a href={failure.url} target="_blank" rel="noreferrer">{path(failure.url)}</a><span>{failure.problem}</span>{failure.suggestion && <><small>Suggested code for this page. Check it before you use it.</small><Fix code={failure.suggestion} /></>}</li>)}</ul></div>
     </div>
   </details>)}</div>;
 
@@ -77,7 +83,7 @@ export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
     {busy && <p className="wg-note" role="status">Reading the pages. This can take up to a minute.</p>}
     {!report && !busy && !error && <p className="wg-note">Enter a website to get its grade, the problems found on each page and how to fix them.</p>}
     {report && <>
-      <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>
+      <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Social" ? ` (${report.social.count})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>
       <header className="wg-title"><h2>Audit results for {report.domain}</h2><button type="button" onClick={() => window.print()}>Print or save PDF</button></header>
       <p className="wg-note">{report.pages.length} {report.pages.length === 1 ? "page" : "pages"} checked · {report.discovered} found on this website{report.blockedByRobots ? ` · ${report.blockedByRobots} blocked by robots.txt` : ""}{report.stoppedEarly ? " · stopped at the time limit" : ""} · {new Date(report.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
 
@@ -94,11 +100,23 @@ export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
         <div className="wg-filters" role="group" aria-label="Category">{["", ...report.categories.map((item) => item.name)].map((name) => <button type="button" key={name || "all"} aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
         {issueList(issues)}
       </>}
+      {tab === "Social" && <>
+        <section className="wg-social-top"><div><b>{report.social.count}</b><span>social {report.social.count === 1 ? "link" : "links"} found</span></div><div><b>{report.social.networks.filter((item) => item.profiles.length).length}/{report.social.networks.length}</b><span>networks linked</span></div><div><b>{report.social.shareTags.filter((item) => item.found).length}/{report.social.shareTags.length}</b><span>share tags set</span></div></section>
+        <div className="wg-networks">{report.social.networks.map((item) => <article key={item.name} data-found={item.profiles.length > 0}>
+          <header><strong>{item.name}</strong><span>{item.profiles.length ? `${item.profiles.length} linked` : "Not linked"}</span></header>
+          {item.profiles.length ? <ul>{item.profiles.map((profile) => <li key={profile.url}><a href={profile.url} target="_blank" rel="noreferrer">{profile.url.replace(/^https?:\/\/(www\.)?/, "")}</a><small>on {profile.pages} {profile.pages === 1 ? "page" : "pages"}</small></li>)}</ul> : <p>No link to a {item.name} page was found on the pages checked.</p>}
+        </article>)}</div>
+        <h3>Share previews</h3>
+        <ul className="wg-passed">{report.social.shareTags.map((item) => <li key={item.name}><b data-ok={item.found}>{item.found ? "✓" : "✗"}</b>{item.name}<small>{item.found ? "Set" : "Missing"}</small></li>)}</ul>
+        {report.social.count < 3 && <><h3>How to add your profiles</h3><ol className="wg-steps"><li>Link to each business profile you have from the footer or contact page, using the full web address.</li><li>Also list them in your Organization markup so search engines and AI assistants connect them to your brand.</li></ol><Fix code={'<a href="https://www.facebook.com/yourpage">Facebook</a>\n<a href="https://www.instagram.com/yourpage">Instagram</a>\n<a href="https://www.linkedin.com/company/yourpage">LinkedIn</a>\n\n"sameAs": ["https://www.facebook.com/yourpage", "https://www.instagram.com/yourpage", "https://www.linkedin.com/company/yourpage"]'} /></>}
+        {!report.social.sameAs && <p className="wg-note">Your home page does not list these profiles in structured data (<code>sameAs</code>).</p>}
+        <p className="wg-note">Counts come from links on the pages checked. We cannot see follower numbers or whether a profile is active.</p>
+      </>}
       {tab === "Sub-pages" && <div className="wg-issues">{report.pages.map((page) => <details key={page.url} className="wg-issue">
         <summary><span className="wg-grade" data-tone={tone(page.score)}>{page.grade}</span><strong>{path(page.url)}</strong><small>{page.issues.length} to fix · {page.words} words · {page.links} links · {(page.milliseconds / 1000).toFixed(1)}s</small></summary>
         <div className="wg-page">
           <div className="wg-preview"><small>{page.url}</small><b>{page.title || "No title"}</b><p>{page.description || "No meta description"}</p></div>
-          {page.issues.length ? <ul>{page.issues.map((item) => <li key={item.id}><span className="wg-impact" data-impact={item.impact}>{item.impact}</span><div><b>{item.name}</b>: {item.problem}<small>{report.issues.find((issue) => issue.id === item.id)?.fix.join(" ")}</small></div></li>)}</ul> : <p className="wg-note">No problems found on this page.</p>}
+          {page.issues.length ? <ul>{page.issues.map((item) => <li key={item.id}><span className="wg-impact" data-impact={item.impact}>{item.impact}</span><div><b>{item.name}</b>: {item.problem}<small>{report.issues.find((issue) => issue.id === item.id)?.why}</small>{item.suggestion && <Fix code={item.suggestion} />}<ol className="wg-steps">{report.issues.find((issue) => issue.id === item.id)?.fix.map((step) => <li key={step}>{step}</li>)}</ol></div></li>)}</ul> : <p className="wg-note">No problems found on this page.</p>}
         </div>
       </details>)}</div>}
       {tab === "Passed checks" && <ul className="wg-passed">{report.passed.map((item) => <li key={item.id}><b>✓</b>{item.name}<small>{item.category}</small></li>)}</ul>}

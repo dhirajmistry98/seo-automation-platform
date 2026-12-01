@@ -31,6 +31,10 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
   const robotsResult = await get(`${origin}/robots.txt`).catch(() => null);
   const robotsText = robotsResult?.response.ok && !isHtml(robotsResult.response) ? robotsResult.body : "";
   const robotsTxt = !robotsResult ? null : robotsText ? true : [200, 404, 410].includes(robotsResult.response.status) ? false : null;
+  const llmsResult = await get(`${origin}/llms.txt`).catch(() => null);
+  const llmsTxt = !llmsResult ? null : llmsResult.response.ok && !isHtml(llmsResult.response) && llmsResult.body.trim().length > 0 ? true : [200, 404, 410].includes(llmsResult.response.status) ? false : null;
+  // Only a robots.txt that was read can say that AI crawlers are blocked.
+  const aiBlocked = robotsTxt === null ? null : robotsText ? ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "CCBot"].filter((agent) => !testRobots(robotsText, agent, "/").allowed) : [];
   const listed = parseRobots(robotsText).sitemaps[0] || `${origin}/sitemap.xml`;
   const sitemapResult = await get(listed).catch(() => null);
   const parsed = sitemapResult?.response.ok ? parseSitemap(sitemapResult.body) : null;
@@ -81,7 +85,7 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
     domain, url: first.finalUrl, checkedAt: new Date().toISOString(),
     requested: limit, discovered: found.size, blockedByRobots: blocked, broken,
     stoppedEarly: pages.length < limit && queue.length > 0,
-    ...gradeWebsite(pages, { robotsTxt, sitemap }),
+    ...gradeWebsite(pages, { robotsTxt, sitemap, llmsTxt, aiBlocked }),
   };
 }
 export type SiteGrade = Awaited<ReturnType<typeof gradeSite>>;

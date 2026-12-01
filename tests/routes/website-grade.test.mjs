@@ -1,27 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gradeWebsite, letterGrade } from "../../src/lib/seo/grade.ts";
+import { gradeWebsite, letterGrade, socialNetwork } from "../../src/lib/seo/grade.ts";
 import { gradeSite } from "../../src/lib/seo/grade-server.ts";
 
-const good = `<html lang="en"><head><title>Handmade wooden furniture</title><meta name="description" content="Solid wood tables and chairs made to order, with delivery across the country."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="canonical" href="https://example.com/"><link rel="icon" href="/f.png"><meta property="og:title" content="a"><meta property="og:description" content="b"><meta property="og:image" content="c"><meta name="twitter:card" content="summary"><script type="application/ld+json">{}</script></head><body><h1>Furniture</h1><h2>Tables</h2><p>${"wood ".repeat(320)}</p><a href="/a">Tables</a><a href="/b">Chairs</a><a href="/c">Contact</a><a href="https://instagram.com/x">Instagram</a><img src="a.jpg" alt="Table" width="10" height="10"></body></html>`;
+const good = `<html lang="en"><head><title>Handmade wooden furniture</title><meta name="description" content="Solid wood tables and chairs made to order, with delivery across the country."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="canonical" href="https://example.com/"><link rel="icon" href="/f.png"><meta property="og:title" content="a"><meta property="og:description" content="b"><meta property="og:image" content="c"><meta name="twitter:card" content="summary"><meta name="author" content="Team"><script type="application/ld+json">{"@type":"Organization"}</script></head><body><h1>Furniture</h1><h2>Tables</h2><h2>Do you deliver?</h2><p>${"wood ".repeat(320)}</p><a href="/a">Tables</a><a href="/b">Chairs</a><a href="/c">Contact</a><a href="https://instagram.com/x">Instagram</a><img src="a.jpg" alt="Table" width="10" height="10"></body></html>`;
 const page = (html, extra = {}) => ({ url: "https://example.com/", status: 200, html, headers: { "content-encoding": "br" }, ms: 200, ...extra });
 const ids = (report) => report.issues.map((item) => item.id);
 
 test("grade: a complete page has no problems and an A+", () => {
-  const report = gradeWebsite([page(good)], { robotsTxt: true, sitemap: true });
+  const report = gradeWebsite([page(good)], { robotsTxt: true, sitemap: true, llmsTxt: true, aiBlocked: [] });
   assert.deepEqual(ids(report), []);
   assert.equal(report.grade, "A+");
-  assert.equal(report.categories.length, 5);
+  assert.equal(report.categories.length, 6);
 });
 test("grade: problems are found, each with fix steps", () => {
-  const report = gradeWebsite([page('<html><body><img src="a.jpg"><a href="/x"></a><!-- <h1>old</h1> --><script>document.write("<h1>x</h1>")</script></body></html>', { url: "http://example.com/", headers: {}, ms: 3000 })], { robotsTxt: false, sitemap: null });
+  const report = gradeWebsite([page('<html><body><img src="a.jpg"><a href="/x"></a><!-- <h1>old</h1> --><script>document.write("<h1>x</h1>")</script></body></html>', { url: "http://example.com/", headers: {}, ms: 3000 })], { robotsTxt: false, sitemap: null, llmsTxt: false, aiBlocked: ["GPTBot"] });
   for (const id of ["title", "description", "h1", "alt", "viewport", "https", "link-text", "response", "compression", "og-image", "robots"]) assert.ok(ids(report).includes(id), id);
   assert.ok(!ids(report).includes("sitemap"), "an unread sitemap is not a failure");
-  assert.ok(report.issues.every((item) => item.fix.length && item.failures.length));
+  assert.ok(report.issues.every((item) => item.fix.length && item.failures.length && item.why));
   assert.ok(report.score < 60);
 });
 test("grade: duplicate titles across pages, and per-page results", () => {
-  const report = gradeWebsite([page(good), page(good, { url: "https://example.com/a" })], { robotsTxt: true, sitemap: true });
+  const report = gradeWebsite([page(good), page(good, { url: "https://example.com/a" })], { robotsTxt: true, sitemap: true, llmsTxt: true, aiBlocked: [] });
   assert.deepEqual(ids(report), ["duplicate-title"]);
   assert.equal(report.pages.length, 2);
   assert.equal(report.pages[1].issues[0].id, "duplicate-title");
@@ -45,5 +45,31 @@ test("grade: follows sub-pages, obeys robots.txt, reports broken pages and stops
 });
 test("grade: links to the site's own subdomains count as internal", () => {
   const html = good.replace(/<a href="\/[abc]">[^<]*<\/a>/g, "").replace("<img", '<a href="https://en.example.com/">1</a><a href="https://fr.example.com/">2</a><a href="https://de.example.com/">3</a><img');
-  assert.ok(!ids(gradeWebsite([page(html)], { robotsTxt: true, sitemap: true })).includes("internal-links"));
+  assert.ok(!ids(gradeWebsite([page(html)], { robotsTxt: true, sitemap: true, llmsTxt: true, aiBlocked: [] })).includes("internal-links"));
+});
+test("grade: GEO problems and ready-to-paste fixes made from the page", () => {
+  const html = '<html><head><title>Hi</title></head><body><h1>Teak dining tables</h1><p>' + 'Solid teak tables built to last for many years in your home. '.repeat(12) + '</p><img src="/img/teak-table-2400x1600.jpg"></body></html>';
+  const report = gradeWebsite([page(html)], { robotsTxt: true, sitemap: true, llmsTxt: false, aiBlocked: ["GPTBot", "ClaudeBot"] });
+  const fix = (id) => report.issues.find((item) => item.id === id)?.failures[0].suggestion;
+  for (const id of ["geo-schema", "geo-questions", "geo-author", "llms", "ai-bots"]) assert.ok(ids(report).includes(id), id);
+  assert.match(fix("title-length"), /^<title>Teak dining tables \| Example<\/title>$/);
+  assert.match(fix("description"), /^<meta name="description" content="Solid teak tables built/);
+  assert.ok(fix("description").length < 200);
+  assert.match(fix("alt"), /alt="Teak table"/);
+  assert.match(fix("canonical"), /href="https:\/\/example\.com\/"/);
+  assert.match(fix("ai-bots"), /User-agent: GPTBot\nAllow: \/\n\nUser-agent: ClaudeBot/);
+  assert.match(fix("llms"), /^# Example/);
+  assert.ok(report.categories.some((item) => item.name === "GEO"));
+});
+test("social: counts profile links per network, ignores share buttons and bare home pages", () => {
+  const html = good.replace("</body>", '<a href="https://www.facebook.com/shop">F</a><a href="https://www.facebook.com/sharer/sharer.php?u=x">share</a><a href="https://twitter.com/intent/tweet?text=x">tweet</a><a href="https://x.com/">X</a><a href="https://www.linkedin.com/company/shop">L</a><a href="https://youtu.be/abc">Y</a></body>');
+  const report = gradeWebsite([page(html), page(html, { url: "https://example.com/a" })], { robotsTxt: true, sitemap: true, llmsTxt: true, aiBlocked: [] });
+  const by = Object.fromEntries(report.social.networks.map((item) => [item.name, item.profiles]));
+  assert.equal(by.Facebook.length, 1); assert.equal(by.Facebook[0].pages, 2);
+  assert.equal(by["X (Twitter)"].length, 0);
+  assert.equal(by.LinkedIn.length, 1); assert.equal(by.YouTube.length, 1); assert.equal(by.Instagram.length, 1);
+  assert.equal(report.social.count, 4);
+  assert.deepEqual(report.social.shareTags.map((item) => item.found), [true, true, true, true]);
+  assert.equal(socialNetwork(new URL("https://wa.me/919999999999")), "WhatsApp");
+  assert.equal(socialNetwork(new URL("https://example.com/facebook")), null);
 });

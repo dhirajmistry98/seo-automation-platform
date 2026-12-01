@@ -42,6 +42,8 @@ export function ensureSeoIndexes(db: Db) {
       db.collection("seo_keyword_lists").createIndex({ organizationId: 1, websiteDomain: 1, keywordKey: 1 }, { unique: true, name: "site_keyword_unique" }),
       db.collection("seo_keyword_metrics").createIndex({ mode: 1, countryCode: 1, languageCode: 1, keyword: 1 }, { unique: true, name: "keyword_metrics_unique" }),
       db.collection("seo_keyword_metrics").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "keyword_metrics_expiry" }),
+      db.collection("seo_local_listings").createIndex({ organizationId: 1, websiteDomain: 1, url: 1 }, { unique: true, name: "local_listing_unique" }),
+      db.collection("seo_bing_connections").createIndex({ organizationId: 1, websiteDomain: 1 }, { unique: true, name: "site_bing_unique" }),
       db.collection("audit_logs").createIndex({ ownerId: 1, websiteDomain: 1, createdAt: -1 }, { name: "site_audit_trail" }),
     ]).then(() => undefined).catch((error) => {
       globalForIndexes.seoIndexesPromise = undefined;

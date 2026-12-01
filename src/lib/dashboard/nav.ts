@@ -1,5 +1,5 @@
 /** Single source of truth for dashboard navigation. Icons are looked up by name in the navigation component. */
-export type NavIcon = "workspace" | "websites" | "reports" | "seo" | "technical" | "ai" | "google" | "plan" | "tools" | "wordpress" | "integrations" | "account";
+export type NavIcon = "workspace" | "websites" | "reports" | "seo" | "local" | "technical" | "ai" | "google" | "bing" | "plan" | "tools" | "wordpress" | "integrations" | "account";
 export type NavItem = { href: string; label: string; icon?: NavIcon; /** Extra path prefixes that keep this item highlighted. */ also?: string[] };
 /** A collapsible heading with its own pages underneath. */
 export type NavSection = { key: string; label: string; icon: NavIcon; children: NavItem[] };
@@ -22,8 +22,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/content-gaps", label: "Content gap finder" },
       { href: "/dashboard/rank-a-page", label: "Rank a page" },
       { href: "/dashboard/seo-checker", label: "SEO checker" },
-      { href: "/dashboard/local-seo", label: "Local SEO" },
       { href: "/dashboard/backlinks", label: "Backlink checker" },
+    ] },
+    { key: "local", label: "Local SEO", icon: "local", children: [
+      { href: "/dashboard/local-seo", label: "Business check" },
+      { href: "/dashboard/local-seo/listings", label: "Listing checker" },
+      { href: "/dashboard/local-seo/reviews", label: "Reviews" },
+      { href: "/dashboard/local-seo/keywords", label: "Local keywords" },
+      { href: "/dashboard/local-seo/markup", label: "Business markup" },
     ] },
     { key: "technical", label: "Technical SEO", icon: "technical", children: [
       { href: "/dashboard/tools/audit", label: "Site audit" },
@@ -39,6 +45,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/google/search", label: "Search launcher" },
       { href: "/dashboard/google/tips", label: "SEO tips" },
       { href: "/dashboard/google/settings", label: "Console settings" },
+    ] },
+    { key: "bing", label: "Bing Search", icon: "bing", children: [
+      { href: "/dashboard/bing", label: "Bing performance" },
+      { href: "/dashboard/bing/submit", label: "Sitemaps and pages" },
     ] },
     { href: "/dashboard/tools/action-plan", label: "Action plan", icon: "plan" },
     { href: "/dashboard/tools", label: "All SEO tools", icon: "tools" },

@@ -4,6 +4,8 @@ export type Engine = { id: string; label: string; use: string; url: (query: stri
 const q = encodeURIComponent;
 const google = (extra: string) => (query: string, country: string) => `https://www.google.com/search?q=${q(query)}${extra}${country ? `&gl=${q(country)}` : ""}`;
 
+const bing = (path: string) => (query: string, country: string) => `https://www.bing.com/${path}?q=${q(query)}${country ? `&cc=${q(country)}` : ""}`;
+
 export const ENGINE_GROUPS: Array<{ title: string; engines: Engine[] }> = [
   { title: "Google", engines: [
     { id: "google", label: "Google results", use: "The normal results page.", url: google("") },
@@ -14,11 +16,16 @@ export const ENGINE_GROUPS: Array<{ title: string; engines: Engine[] }> = [
     { id: "news", label: "News", use: "News results.", url: google("&tbm=nws") },
     { id: "trends", label: "Trends", use: "Interest over time.", url: (query, country) => `https://trends.google.com/trends/explore?q=${q(query)}${country ? `&geo=${q(country.toUpperCase())}` : ""}` },
   ] },
+  { title: "Bing", engines: [
+    { id: "bing", label: "Bing results", use: "Microsoft’s search results.", url: bing("search") },
+    { id: "bing-images", label: "Bing images", use: "Image results.", url: bing("images/search") },
+    { id: "bing-videos", label: "Bing videos", use: "Video results.", url: bing("videos/search") },
+    { id: "bing-news", label: "Bing news", use: "News results.", url: bing("news/search") },
+  ] },
   { title: "AI answers and other search engines", engines: [
     { id: "chatgpt", label: "ChatGPT", use: "See which sources it links to.", url: (query) => `https://chatgpt.com/?q=${q(query)}&hints=search` },
     { id: "perplexity", label: "Perplexity", use: "An answer with its sources.", url: (query) => `https://www.perplexity.ai/search?q=${q(query)}` },
     { id: "claude", label: "Claude", use: "Opens with your question filled in.", url: (query) => `https://claude.ai/new?q=${q(query)}` },
-    { id: "bing", label: "Bing", use: "Microsoft’s search results.", url: (query, country) => `https://www.bing.com/search?q=${q(query)}${country ? `&cc=${q(country)}` : ""}` },
   ] },
 ];
 

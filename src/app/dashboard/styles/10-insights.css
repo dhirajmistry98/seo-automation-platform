@@ -152,3 +152,6 @@
 .workspace-shell .data-insights .gv-suggest li button { padding: 6px 12px; font-size: 12.5px; font-weight: 500; text-align: left; }
 .gv-tags em.is-positive { background: #e7f6ec; color: #15803d; }
 .gv-tags em.is-negative { background: #fdecec; color: #b91c1c; }
+.local-days { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0; border: 0; padding: 0; font-size: 13px; }
+.local-days legend { margin-bottom: 6px; color: #6f665e; font-size: 12px; font-weight: 600; }
+.local-days label { display: inline-flex; align-items: center; gap: 6px; }

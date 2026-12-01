@@ -43,17 +43,20 @@ export function evaluateAnswer(text: string, chunks: GroundingChunk[], brand: st
 }
 
 /** One plain Gemini request that must answer in JSON. Returns null when it cannot be used. */
-async function askJson(prompt: string): Promise<unknown> {
+export async function askJson(prompt: string): Promise<unknown> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("not-configured");
   const model = process.env.GEMINI_VISIBILITY_MODEL || "gemini-2.5-flash";
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const send = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, temperature: 0.2, responseMimeType: "application/json" } }),
       signal: AbortSignal.timeout(20_000),
     });
+    let response = await send();
+    // Google answers 503 during short demand spikes; one retry usually gets through.
+    if (response.status === 503) { await new Promise((done) => setTimeout(done, 2_000)); response = await send(); }
     if (!response.ok) return null;
     const data = (await response.json()) as GeminiResponse;
     return JSON.parse(data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "null");

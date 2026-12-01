@@ -25,11 +25,13 @@ export async function loadSiteOverview(db: Db, site: Site) {
   ]);
 
 
-  const latest = reports[0] as { rows?: Rows; startDate?: string; endDate?: string } | undefined;
+  const latest = reports[0] as { rows?: Rows; startDate?: string; endDate?: string; generatedAt?: Date } | undefined;
   const search: OverviewInput["search"] = latest?.rows?.length ? {
     queries: latest.rows.flatMap((row) => row.keys?.[0] ? [{ query: String(row.keys[0]), clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 }] : []),
     history: ((dateReports[0]?.rows ?? []) as Rows).flatMap((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.keys?.[0] || "") ? [{ date: row.keys![0], clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0 }] : []),
     startDate: latest.startDate ?? null, endDate: latest.endDate ?? null,
+    // The older of the two saved reports, so a refresh runs when either is out of date.
+    fetchedAt: [latest.generatedAt, dateReports[0]?.generatedAt as Date | undefined].filter((date): date is Date => Boolean(date)).sort((a, b) => +a - +b)[0] ?? null,
   } : null;
 
   const speedBy = (strategyName: string) => {

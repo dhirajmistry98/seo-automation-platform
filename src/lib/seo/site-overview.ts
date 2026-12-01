@@ -8,7 +8,7 @@ import { buildIdeas } from "@/lib/seo/ideas";
 export type OverviewInput = {
   audit: { score: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; completedAt?: string | Date | null } | null;
   healthHistory: Array<{ date: string | Date; score: number }>;
-  search: { queries: QueryRow[]; history: Array<{ date: string | Date; clicks: number; impressions: number; keywords?: number }>; startDate?: string | null; endDate?: string | null } | null;
+  search: { queries: QueryRow[]; history: Array<{ date: string | Date; clicks: number; impressions: number; keywords?: number }>; startDate?: string | null; endDate?: string | null; fetchedAt?: string | Date | null } | null;
   ga4: Record<string, { current: number; previous: number; changePercent: number | null }> | null;
   speed: { mobile: number | null; desktop: number | null; history: Array<{ date: string | Date; performance: number }>; metrics?: Partial<Record<"mobile" | "desktop", Record<string, string>>> };
   competitors?: string[];
@@ -109,7 +109,7 @@ export function buildOverview(input: OverviewInput) {
 
   return {
     scores: { performance: overall.score, performanceCoverage: overall.coverage, health, searchVisibility: searchScore, speed: speedScore, aiVisibility: aiScore, readiness: readinessScore, mentionRate: mentionScore },
-    search: search ? { clicks, impressions, ctr: impressions ? Math.round((clicks / impressions) * 1000) / 10 : 0, averagePosition: weightedPosition === null ? null : Math.round(weightedPosition * 10) / 10, keywords: queries.length, distribution: rankingDistribution(queries), clicksChange, startDate: search.startDate ?? null, endDate: search.endDate ?? null } : null,
+    search: search ? { clicks, impressions, ctr: impressions ? Math.round((clicks / impressions) * 1000) / 10 : 0, averagePosition: weightedPosition === null ? null : Math.round(weightedPosition * 10) / 10, keywords: queries.length, distribution: rankingDistribution(queries), clicksChange, startDate: search.startDate ?? null, endDate: search.endDate ?? null, fetchedAt: search.fetchedAt ?? null } : null,
     traffic: ga4 ? { sessions: ga4.sessions ?? null, users: ga4.activeUsers ?? null, engaged: ga4.engagedSessions ?? null, conversions: ga4.conversions ?? null } : null,
     technical: audit ? { counts: audit.issueCounts, pageCount: audit.pageCount, completedAt: audit.completedAt ?? null, topIssues } : null,
     speed: { mobile: speed.mobile, desktop: speed.desktop, metrics: speed.metrics ?? {} },

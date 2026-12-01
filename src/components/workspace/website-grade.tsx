@@ -1,0 +1,108 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { readJson } from "@/lib/read-json";
+import type { SiteGrade } from "@/lib/seo/grade-server";
+import "./website-grade.css";
+
+const TABS = ["Results", "Recommendations", "Sub-pages", "Passed checks"] as const;
+type Tab = (typeof TABS)[number];
+const tone = (score: number) => (score >= 80 ? "good" : score >= 60 ? "ok" : "bad");
+const IMPACT = { high: "High priority", medium: "Medium priority", low: "Low priority" } as const;
+const path = (url: string) => { try { const value = new URL(url); return value.pathname + value.search; } catch { return url; } };
+
+function Ring({ score, grade, label, size }: { score: number; grade: string; label: string; size: number }) {
+  const R = 44, C = 2 * Math.PI * R;
+  return <svg className="wg-ring" data-tone={tone(score)} width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`${label}: grade ${grade}, ${score} out of 100`}>
+    <circle cx="50" cy="50" r={R} className="wg-track" />
+    <circle cx="50" cy="50" r={R} className="wg-value" strokeDasharray={`${(score / 100) * C} ${C}`} transform="rotate(-90 50 50)" />
+    <text x="50" y="59" textAnchor="middle">{grade}</text>
+  </svg>;
+}
+
+function Radar({ categories }: { categories: SiteGrade["categories"] }) {
+  const cx = 160, cy = 130, R = 85;
+  const point = (index: number, ratio: number) => {
+    const angle = (Math.PI * 2 * index) / categories.length - Math.PI / 2;
+    return [cx + Math.cos(angle) * R * ratio, cy + Math.sin(angle) * R * ratio];
+  };
+  const shape = (ratios: number[]) => ratios.map((ratio, index) => point(index, ratio).join(",")).join(" ");
+  return <svg className="wg-radar" viewBox="0 0 320 250" role="img" aria-label={`Scores: ${categories.map((item) => `${item.name} ${item.score}`).join(", ")}`}>
+    {[0.25, 0.5, 0.75, 1].map((ring) => <polygon key={ring} className="wg-grid" points={shape(categories.map(() => ring))} />)}
+    {categories.map((item, index) => { const [x, y] = point(index, 1); const [tx, ty] = point(index, 1.18); return <g key={item.name}><line className="wg-grid" x1={cx} y1={cy} x2={x} y2={y} /><text x={tx} y={ty + 3} textAnchor={Math.abs(tx - cx) < 10 ? "middle" : tx > cx ? "start" : "end"}>{item.name}</text></g>; })}
+    <polygon className="wg-area" points={shape(categories.map((item) => item.score / 100))} />
+    {categories.map((item, index) => { const [x, y] = point(index, item.score / 100); return <circle key={item.name} className="wg-dot" cx={x} cy={y} r="3.5"><title>{`${item.name}: ${item.score}`}</title></circle>; })}
+  </svg>;
+}
+
+export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
+  const [url, setUrl] = useState(initialUrl);
+  const [pages, setPages] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [report, setReport] = useState<SiteGrade | null>(null);
+  const [tab, setTab] = useState<Tab>("Results");
+  const [category, setCategory] = useState("");
+
+  async function run(event?: FormEvent) {
+    event?.preventDefault();
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/website-grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, pages }) });
+      const data = await readJson(response);
+      if (!response.ok) { setReport(null); setError(data.error || "The report could not be created."); }
+      else { setReport(data as unknown as SiteGrade); setTab("Results"); setCategory(""); }
+    } catch { setError("Could not reach the server."); }
+    finally { setBusy(false); }
+  }
+  const issues = report?.issues.filter((item) => !category || item.category === category) ?? [];
+  const headline = !report ? "" : report.score >= 85 ? "Your website is in good shape" : report.score >= 65 ? "Your website could be better" : "Your website needs work";
+  const open = (name: string) => { setCategory(name); setTab("Recommendations"); };
+
+  const issueList = (list: SiteGrade["issues"]) => !list.length ? <p className="wg-note">No problems found here.</p> : <div className="wg-issues">{list.map((issue) => <details key={issue.id} className="wg-issue">
+    <summary><span className="wg-impact" data-impact={issue.impact}>{IMPACT[issue.impact]}</span><strong>{issue.name}</strong><small>{issue.category} · {issue.checked === 1 ? "whole website" : `${issue.failures.length} of ${issue.checked} pages`}</small></summary>
+    <div className="wg-issue-body">
+      <div><h4>How to fix it</h4><ol>{issue.fix.map((step) => <li key={step}>{step}</li>)}</ol></div>
+      <div><h4>Where we found it</h4><ul>{issue.failures.map((failure) => <li key={failure.url}><a href={failure.url} target="_blank" rel="noreferrer">{path(failure.url)}</a><span>{failure.problem}</span></li>)}</ul></div>
+    </div>
+  </details>)}</div>;
+
+  return <div className="wg">
+    <form className="wg-form" onSubmit={run}>
+      <label className="wg-url">Website or page address<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="example.com" required maxLength={2048} /></label>
+      <label>Pages to check<select value={pages} onChange={(event) => setPages(Number(event.target.value))}><option value={1}>This page only</option><option value={5}>Up to 5</option><option value={10}>Up to 10</option><option value={25}>Up to 25</option></select></label>
+      <button type="submit" disabled={busy}>{busy ? "Checking…" : report ? "Check again" : "Check website"}</button>
+    </form>
+    {error && <p className="wg-error" role="alert">{error}</p>}
+    {busy && <p className="wg-note" role="status">Reading the pages. This can take up to a minute.</p>}
+    {!report && !busy && !error && <p className="wg-note">Enter a website to get its grade, the problems found on each page and how to fix them.</p>}
+    {report && <>
+      <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>
+      <header className="wg-title"><h2>Audit results for {report.domain}</h2><button type="button" onClick={() => window.print()}>Print or save PDF</button></header>
+      <p className="wg-note">{report.pages.length} {report.pages.length === 1 ? "page" : "pages"} checked · {report.discovered} found on this website{report.blockedByRobots ? ` · ${report.blockedByRobots} blocked by robots.txt` : ""}{report.stoppedEarly ? " · stopped at the time limit" : ""} · {new Date(report.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+
+      {tab === "Results" && <>
+        <section className="wg-hero">
+          <div><Ring score={report.score} grade={report.grade} label="Overall" size={150} /><h3>{headline}</h3><button type="button" className="wg-count" onClick={() => setTab("Recommendations")}>Recommended improvements: {report.issues.length}</button></div>
+          <Radar categories={report.categories} />
+        </section>
+        <section className="wg-categories">{report.categories.map((item) => <button type="button" key={item.name} onClick={() => open(item.name)}><Ring score={item.score} grade={item.grade} label={item.name} size={86} /><span>{item.name}</span><small>{report.issues.filter((issue) => issue.category === item.name).length} to fix</small></button>)}</section>
+        {report.broken.length > 0 && <div className="wg-broken"><h3>Broken pages</h3><ul>{report.broken.map((item) => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{path(item.url)}</a><span>answered {item.status}. Restore the page, or redirect it and update the links to it.</span></li>)}</ul></div>}
+        <h3>Fix these first</h3>{issueList(report.issues.slice(0, 5))}
+      </>}
+      {tab === "Recommendations" && <>
+        <div className="wg-filters" role="group" aria-label="Category">{["", ...report.categories.map((item) => item.name)].map((name) => <button type="button" key={name || "all"} aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
+        {issueList(issues)}
+      </>}
+      {tab === "Sub-pages" && <div className="wg-issues">{report.pages.map((page) => <details key={page.url} className="wg-issue">
+        <summary><span className="wg-grade" data-tone={tone(page.score)}>{page.grade}</span><strong>{path(page.url)}</strong><small>{page.issues.length} to fix · {page.words} words · {page.links} links · {(page.milliseconds / 1000).toFixed(1)}s</small></summary>
+        <div className="wg-page">
+          <div className="wg-preview"><small>{page.url}</small><b>{page.title || "No title"}</b><p>{page.description || "No meta description"}</p></div>
+          {page.issues.length ? <ul>{page.issues.map((item) => <li key={item.id}><span className="wg-impact" data-impact={item.impact}>{item.impact}</span><div><b>{item.name}</b>: {item.problem}<small>{report.issues.find((issue) => issue.id === item.id)?.fix.join(" ")}</small></div></li>)}</ul> : <p className="wg-note">No problems found on this page.</p>}
+        </div>
+      </details>)}</div>}
+      {tab === "Passed checks" && <ul className="wg-passed">{report.passed.map((item) => <li key={item.id}><b>✓</b>{item.name}<small>{item.category}</small></li>)}</ul>}
+      <p className="wg-note">Grades come from the HTML and server replies of the pages checked. They do not run the page in a browser or measure rankings, backlinks or traffic. Use PageSpeed for browser loading speed.</p>
+    </>}
+  </div>;
+}

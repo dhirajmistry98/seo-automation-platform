@@ -10,6 +10,8 @@ import type { SiteOverview } from "@/lib/seo/site-overview";
 const fmt = (value: number | null | undefined, digits = 1) => (typeof value === "number" ? value.toLocaleString("en-IN", { maximumFractionDigits: digits }) : "—");
 const badge = (score: number | null): { text: string; tone: "good" | "ok" | "bad" | "none" } => (score === null ? { text: "No data", tone: "none" } : score >= 80 ? { text: "Good", tone: "good" } : score >= 50 ? { text: "Fair", tone: "ok" } : { text: "Low", tone: "bad" });
 const t = (value: string | Date) => new Date(value).getTime();
+/** Saved Google figures are refreshed once they are half a day old. */
+const isOld = (fetchedAt: string | Date | null) => !fetchedAt || Date.now() - new Date(fetchedAt).getTime() > 12 * 3_600_000;
 const label = (value: string | Date) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 function Row({ name, value }: { name: string; value: string | number }) { return <div className="sx-row"><span>{name}</span><b>{value}</b></div>; }
 function Card({ title, hint, action, children }: { title: string; hint?: string; action?: { href: string; label: string }; children: React.ReactNode }) {
@@ -36,7 +38,8 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
   const distRows = dist ? [{ label: "Top 3", value: dist.top3 }, { label: "4–10", value: dist.pos4to10 }, { label: "11–20", value: dist.pos11to20 }, { label: "21–50", value: dist.pos21to50 }, { label: "51–100", value: dist.pos51to100 }] : [];
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
   return <div className="sx">
-    {(!search || !history.length) && <SearchConsoleAutoSync domain={domain} />}
+    {(!search || !history.length || isOld(search.fetchedAt)) && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} />}
+    {search && <p className="sx-hint">Search figures: {search.startDate && search.endDate ? `${label(search.startDate)} to ${label(search.endDate)}` : "saved report"}{search.fetchedAt ? ` · fetched from Google on ${label(search.fetchedAt)}` : ""}. Speed, audit and AI figures show your latest run of each.</p>}
     <section className="sx-kpis" aria-label="Key metrics">
       <div className="sx-kpi"><span>Search clicks</span><div className="sx-big"><b>{search ? fmt(search.clicks, 0) : "—"}</b></div>{search ? <Row name="Reported queries" value={fmt(search.keywords, 0)} /> : <p className="sx-hint">Connect Search Console</p>}<MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /></div>
       <div className="sx-kpi"><span>Search visibility</span><div className="sx-big"><b>{s.searchVisibility ?? "—"}</b><i className="sx-badge" data-tone={vis.tone}>{vis.text}</i></div>{search ? <><Row name="Average position" value={fmt(search.averagePosition)} /><Row name="Click-through rate" value={`${search.ctr}%`} /><Row name="Impressions" value={fmt(search.impressions, 0)} /></> : <p className="sx-hint">Needs Search Console data</p>}</div>

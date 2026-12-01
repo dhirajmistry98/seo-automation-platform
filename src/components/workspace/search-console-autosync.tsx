@@ -9,9 +9,9 @@ type State = "checking" | "working" | "not-connected" | "no-property" | "failed"
 
 /**
  * Connecting Google only saves a login. This pulls the first Search Console report for the site, once, then refreshes the page.
- * Rendered only where a page has no Search Console data. Does nothing when Search Console is not connected.
+ * Rendered where a page has no Search Console data, or where the saved data is old. Does nothing when Search Console is not connected.
  */
-export function SearchConsoleAutoSync({ domain }: { domain: string }) {
+export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: string; refreshing?: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>("checking");
   const [message, setMessage] = useState("");
@@ -53,14 +53,16 @@ export function SearchConsoleAutoSync({ domain }: { domain: string }) {
     if (started.current) return;
     started.current = true;
     let tried = false;
-    try { tried = sessionStorage.getItem(`gsc-sync:${domain}`) === "1"; sessionStorage.setItem(`gsc-sync:${domain}`, "1"); } catch {}
-    if (tried) { setState("failed"); setMessage("Search Console data has not loaded yet."); return; }
+    // One automatic attempt per day in each tab, so a failing connection is not retried on every visit.
+    const key = `gsc-sync:${domain}:${new Date().toISOString().slice(0, 10)}`;
+    try { tried = sessionStorage.getItem(key) === "1"; sessionStorage.setItem(key, "1"); } catch {}
+    if (tried) { setState("failed"); setMessage(refreshing ? "The figures below could not be refreshed today." : "Search Console data has not loaded yet."); return; }
     void sync();
-  }, [domain, sync]);
+  }, [domain, refreshing, sync]);
 
   if (state === "checking") return null;
   return <div className="gsc-sync" role="status">
-    {state === "working" && <p>Loading your Search Console data…</p>}
+    {state === "working" && <p>{refreshing ? "Getting the latest figures from Search Console…" : "Loading your Search Console data…"}</p>}
     {state === "not-connected" && <p>Search Console is not connected for this site. <Link href="/dashboard/integrations">Connect Google</Link></p>}
     {state === "no-property" && <p>The connected Google account has no Search Console property for {domain}.{others.length > 0 && <> It can see: {others.slice(0, 5).join(", ")}.</>} <Link href="/dashboard/integrations">Reconnect with another account</Link></p>}
     {state === "empty" && <p>Search Console is connected, but Google has no search data for {domain} yet. New or low-traffic sites can take a few days.</p>}

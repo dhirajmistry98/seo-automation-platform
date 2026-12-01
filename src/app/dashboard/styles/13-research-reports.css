@@ -36,12 +36,13 @@
 /* Space between the stacked rows, so the chart controls never touch the tab line above them. */
 .workspace-shell .performance-history > * + * { margin-top: 14px; }
 /* Market bar, date range and live Google charts on the SEO overview. */
-.market-bar{display:flex;flex-wrap:wrap;align-items:stretch}
-.market-bar>button,.market-more .country-picker-trigger{display:inline-flex;align-items:center;gap:6px;min-height:40px;border:1px solid var(--panel-line);background:var(--panel-soft);color:var(--panel-ink);padding:8px 14px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-.market-bar>button{margin-right:-1px}
-.market-bar>button:first-child{border-radius:8px 0 0 8px}
-.market-more .country-picker-trigger{border-radius:0 8px 8px 0}
-.market-bar>button[aria-pressed="true"],.market-more.is-selected .country-picker-trigger{position:relative;border-color:#ff6a00;background:#fff1e6;color:#9a3f00}
+.market-bar{display:inline-flex;flex-wrap:wrap;align-items:center;justify-self:start;gap:4px;max-width:100%;border:1px solid var(--panel-line);border-radius:12px;background:var(--panel-soft);padding:4px}
+.workspace-shell .market-bar>button,.workspace-shell .market-bar .country-picker-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;min-height:36px;margin:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--panel-ink);padding:7px 14px;font:inherit;font-size:12.5px;font-weight:600;line-height:1.2;white-space:nowrap;box-shadow:none;cursor:pointer;transition:background .15s,border-color .15s}
+.workspace-shell .market-bar>button:hover,.workspace-shell .market-bar .country-picker-trigger:hover{background:rgb(255 106 0 / 8%)}
+.workspace-shell .market-bar>button[aria-pressed="true"],.workspace-shell .market-bar .market-more.is-selected .country-picker-trigger{border-color:#ff6a00;background:#fff1e6;color:#9a3f00}
+.workspace-shell .market-bar :is(button,.country-picker-trigger):focus-visible{outline:2px solid #ff6a00;outline-offset:1px}
+.market-more{border-left:1px solid var(--panel-line);padding-left:4px}
+.market-more .country-picker-trigger>span{max-width:180px}
 .date-range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .date-range-presets{display:flex;flex-wrap:wrap;gap:6px}
 .date-range-presets button,.gtrend-note button{min-height:34px;border:1px solid var(--panel-line);border-radius:999px;background:var(--panel-soft);color:var(--panel-ink);padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}

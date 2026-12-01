@@ -42,7 +42,7 @@ export function DomainOverview({ initialDomain, view }: { initialDomain: string;
     ["Registration expires", day(result.registration?.expires)],
     ["IP addresses", list(result.dns.addresses)],
     ["Name servers", list(result.dns.nameServers)],
-    ["Mail servers", list(result.dns.mail)],
+    ["Mail servers", result.dns.mail?.join() === "." ? "None: this domain receives no email" : list(result.dns.mail)],
     ["Certificate issuer", result.certificate?.issuer ?? "Not available"],
     ["Certificate expires", day(result.certificate?.validTo)],
     ["Home page", result.website ? `${result.website.finalUrl} (${result.website.status})` : "Could not be read"],

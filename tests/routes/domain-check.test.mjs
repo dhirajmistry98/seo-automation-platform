@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GROUPS, changedChecks, normalizeDomain, parseRdap, securityChecklist } from "../../src/lib/seo/domain-check.ts";
 
-const unknown = { domain: "example.com", registration: null, dns: { addresses: [], nameServers: null, mail: null, txt: null, dmarc: null, caa: null }, certificate: null, site: null, httpFinalUrl: null, securityTxt: null, responseMs: null, wwwFinalUrl: null, robots: null, sitemap: null };
+const unknown = { domain: "example.com", registration: null, dns: { addresses: [], ipv6: null, nameServers: null, mail: null, txt: null, dmarc: null, caa: null }, certificate: null, site: null, httpFinalUrl: null, securityTxt: null, responseMs: null, wwwFinalUrl: null, robots: null, sitemap: null };
 const status = (facts, name) => securityChecklist({ ...unknown, ...facts }, new Date("2026-01-01")).checks.find((item) => item.name === name).status;
 const dns = (part) => ({ dns: { ...unknown.dns, ...part } });
 
@@ -47,4 +47,10 @@ test("domain: SEO security checks", () => {
 test("domain: six sections and change tracking", () => {
   assert.deepEqual([...new Set(securityChecklist(unknown).checks.map((item) => item.group))], [...GROUPS]);
   assert.deepEqual(changedChecks([["A", "pass"], ["B", "pass"]], [["A", "fail"], ["B", "unknown"]]), [{ name: "A", from: "pass", to: "fail" }]);
+});
+test("domain: IPv6 comes from DNS, and a null MX is a valid setting", () => {
+  assert.equal(status(dns({ addresses: ["93.184.216.34"], ipv6: ["2606:2800::1"] }), "IPv6 address"), "pass");
+  assert.equal(status(dns({ addresses: ["93.184.216.34"], ipv6: [] }), "IPv6 address"), "warn");
+  assert.equal(status(dns({ mail: ["."] }), "Mail servers"), "pass");
+  assert.equal(status(dns({ mail: [] }), "Mail servers"), "warn");
 });

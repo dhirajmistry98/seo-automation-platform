@@ -8,7 +8,7 @@ export type DomainFacts = {
   domain: string;
   /** The registry record, from RDAP. Null when the registry did not answer. */
   registration: { name: string; registrar: string | null; created: string | null; expires: string | null; statuses: string[]; dnssec: boolean | null } | null;
-  dns: { addresses: string[] | null; nameServers: string[] | null; mail: string[] | null; txt: string[] | null; dmarc: string[] | null; caa: string[] | null };
+  dns: { addresses: string[] | null; ipv6: string[] | null; nameServers: string[] | null; mail: string[] | null; txt: string[] | null; dmarc: string[] | null; caa: string[] | null };
   certificate: { trusted: boolean; problem: string | null; issuer: string | null; validTo: string; protocol: string | null } | null;
   /** The HTTPS home page. */
   site: { finalUrl: string; status: number; headers: Array<[string, string]>; cookies: string[]; html: string } | null;
@@ -85,12 +85,11 @@ export function securityChecklist(facts: DomainFacts, now = new Date()) {
   // DNS and infrastructure
   if (!dns.nameServers?.length) add("DNS and infrastructure", "Name server redundancy", "unknown", dns.nameServers ? "No name servers are listed for this name." : "The lookup failed.");
   else add("DNS and infrastructure", "Name server redundancy", dns.nameServers.length > 1 ? "pass" : "fail", `${dns.nameServers.length} name server(s).`, "Use at least two name servers.");
-  if (!dns.addresses?.length) add("DNS and infrastructure", "IPv6 address", "unknown", "No web address was found.");
-  else {
-    const six = dns.addresses.some((address) => address.includes(":"));
-    add("DNS and infrastructure", "IPv6 address", six ? "pass" : "warn", six ? "An IPv6 address is published." : "Only IPv4 was found.", "Add an AAAA record if your host supports IPv6.");
-  }
+  if (dns.ipv6 === null) add("DNS and infrastructure", "IPv6 address", "unknown", "The lookup failed.");
+  else if (!dns.ipv6.length && !dns.addresses?.length) add("DNS and infrastructure", "IPv6 address", "unknown", "No web address was found.");
+  else add("DNS and infrastructure", "IPv6 address", dns.ipv6.length ? "pass" : "warn", dns.ipv6.length ? "An IPv6 address is published." : "Only IPv4 was found.", "Add an AAAA record if your host supports IPv6.");
   if (dns.mail === null) add("DNS and infrastructure", "Mail servers", "unknown", "The lookup failed.");
+  else if (dns.mail.length === 1 && dns.mail[0] === ".") add("DNS and infrastructure", "Mail servers", "pass", "The domain states that it receives no email (null MX).");
   else add("DNS and infrastructure", "Mail servers", dns.mail.length ? "pass" : "warn", dns.mail.length ? dns.mail.join(", ") : "No MX record.", "Add MX records if this domain should receive email.");
 
   // Email
@@ -123,7 +122,8 @@ export function securityChecklist(facts: DomainFacts, now = new Date()) {
   // Website
   // An error page (often a bot block) does not show what visitors receive.
   const page = site && site.status < 400 ? site : null;
-  const unread = site ? `The home page answered ${site.status}, so this was not checked.` : "The home page could not be read.";
+  const unread = site ? `The home page answered ${site.status}, so this was not checked.`
+    : certificate && !certificate.trusted ? "The home page was not read because its certificate is not trusted." : "The home page could not be read.";
   const headerRows = page ? securityHeaders(new Headers(page.headers), page.finalUrl).rows.filter((row) => row.name !== "HTTPS") : null;
   for (const name of ["Strict-Transport-Security", "Content-Security-Policy (script rules)", "X-Content-Type-Options", "Clickjacking protection", "Referrer-Policy", "Permissions-Policy"]) {
     const row = headerRows?.find((item) => item.name === name);

@@ -12,7 +12,7 @@ const records = <T>(lookup: Promise<T[]>) => lookup.catch((error: NodeJS.ErrnoEx
 function certificate(domain: string, address: PublicAddress) {
   return new Promise<DomainFacts["certificate"]>((resolve) => {
     // Certificate errors are accepted here so they can be reported; nothing is sent over this connection.
-    const socket = connect({ host: address.address, port: 443, servername: domain, rejectUnauthorized: false, timeout: 6_000 }, () => {
+    const socket = connect({ host: address.address, port: 443, servername: domain, rejectUnauthorized: false, timeout: 12_000 }, () => {
       const peer = socket.getPeerCertificate();
       const issuer = [peer.issuer?.O].flat()[0] ?? null;
       resolve(peer.valid_to ? { trusted: socket.authorized, problem: socket.authorized ? null : String(socket.authorizationError), issuer, validTo: new Date(peer.valid_to).toISOString(), protocol: socket.getProtocol() } : null);
@@ -73,7 +73,9 @@ export async function domainFacts(domain: string): Promise<DomainFacts> {
   const started = Date.now();
   const home = get(`https://${domain}/`).then((result) => result && { ...result, ms: Date.now() - started });
   const robotsFile = get(`https://${domain}/robots.txt`);
-  const [nameServers, mail, txt, dmarc, caa, cert, page, plain, contact, www, robots, sitemap] = await Promise.all([
+  const [ipv6, nameServers, mail, txt, dmarc, caa, cert, page, plain, contact, www, robots, sitemap] = await Promise.all([
+    // Asked from DNS directly: the system lookup hides IPv6 addresses on a server without IPv6.
+    records(resolver.resolve6(domain)),
     records(resolver.resolveNs(registry?.name ?? domain)),
     records(resolver.resolveMx(domain)),
     txtOf(domain),
@@ -90,7 +92,11 @@ export async function domainFacts(domain: string): Promise<DomainFacts> {
   return {
     domain,
     registration: registry,
-    dns: { addresses: web ? web.addresses.map((item) => item.address) : [], nameServers, mail: mail && mail.sort((a, b) => a.priority - b.priority).map((item) => item.exchange).filter(Boolean), txt, dmarc, caa },
+    dns: {
+      addresses: [...new Set([...(web ? web.addresses.map((item) => item.address) : []), ...(ipv6 ?? [])])], ipv6, nameServers, txt, dmarc, caa,
+      // A single empty or "." exchange is a "null MX": the domain says it receives no email.
+      mail: mail && mail.sort((a, b) => a.priority - b.priority).map((item) => item.exchange || "."),
+    },
     certificate: cert,
     site: page && { finalUrl: page.finalUrl, status: page.response.status, headers: [...page.response.headers].filter(([name]) => name !== "set-cookie"), cookies: page.response.headers.getSetCookie(), html: page.body },
     httpFinalUrl: plain ? plain.finalUrl : null,

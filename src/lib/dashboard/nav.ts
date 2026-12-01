@@ -1,5 +1,5 @@
 /** Single source of truth for dashboard navigation. Icons are looked up by name in the navigation component. */
-export type NavIcon = "workspace" | "websites" | "reports" | "seo" | "local" | "technical" | "ai" | "google" | "bing" | "plan" | "tools" | "wordpress" | "integrations" | "account";
+export type NavIcon = "workspace" | "websites" | "reports" | "seo" | "domain" | "local" | "technical" | "ai" | "google" | "bing" | "plan" | "tools" | "wordpress" | "integrations" | "account";
 export type NavItem = { href: string; label: string; icon?: NavIcon; /** Extra path prefixes that keep this item highlighted. */ also?: string[] };
 /** A collapsible heading with its own pages underneath. */
 export type NavSection = { key: string; label: string; icon: NavIcon; children: NavItem[] };
@@ -15,7 +15,6 @@ export const NAV_GROUPS: NavGroup[] = [
   { key: "growth", label: "SEO & GROWTH", entries: [
     { key: "seo", label: "SEO", icon: "seo", children: [
       { href: "/dashboard/seo-overview", label: "SEO overview" },
-      { href: "/dashboard/domain-overview", label: "Domain overview" },
       { href: "/dashboard/search-insights", label: "Position tracking" },
       { href: "/dashboard/research", label: "Keyword research" },
       { href: "/dashboard/strategy", label: "Keyword strategy" },
@@ -24,6 +23,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/rank-a-page", label: "Rank a page" },
       { href: "/dashboard/seo-checker", label: "SEO checker" },
       { href: "/dashboard/backlinks", label: "Backlink checker" },
+    ] },
+    { key: "domain", label: "Domain", icon: "domain", children: [
+      { href: "/dashboard/domain-overview", label: "Domain overview" },
+      { href: "/dashboard/domain-overview/security", label: "Security checklist" },
     ] },
     { key: "local", label: "Local SEO", icon: "local", children: [
       { href: "/dashboard/local-seo", label: "Business check" },

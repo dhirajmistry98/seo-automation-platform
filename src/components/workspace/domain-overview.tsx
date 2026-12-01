@@ -15,7 +15,7 @@ const day = (value: string | null | undefined) => (value ? new Date(value).toLoc
 const list = (values: string[] | null) => (values === null ? "Lookup failed" : values.length ? values.join(", ") : "None found");
 const figure = (value: number | null) => (value === null ? "No data" : value.toLocaleString("en-IN"));
 
-export function DomainOverview({ initialDomain }: { initialDomain: string }) {
+export function DomainOverview({ initialDomain, view }: { initialDomain: string; view: "overview" | "security" }) {
   const [domain, setDomain] = useState(initialDomain);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,21 +47,24 @@ export function DomainOverview({ initialDomain }: { initialDomain: string }) {
     ["Web server", result.website?.server ?? "Not disclosed"],
   ] : [];
 
-  return <section className="workspace-panel gin" aria-label="Domain overview">
+  return <section className="workspace-panel gin" aria-label={view === "security" ? "Domain security checklist" : "Domain overview"}>
     <form className="gin-filters" onSubmit={check}>
       <label className="is-long">Domain<input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="example.com" required maxLength={300} /></label>
       <button type="submit" disabled={busy}>{busy ? "Checking…" : "Check domain"}</button>
     </form>
     {error && <p className="gin-error" role="alert">{error}</p>}
     {busy && <p className="gin-empty" role="status">Reading DNS, registration, certificate and home page. This can take up to 30 seconds.</p>}
-    {!result && !busy && !error && <p className="gin-empty">Enter any domain to see its public details and security checklist. Search figures appear for websites in your workspace.</p>}
+    {!result && !busy && !error && <p className="gin-empty">{view === "security" ? "Enter any domain to check its registration, email, HTTPS and website security." : "Enter any domain to see its public details. Search figures appear for websites in your workspace."}</p>}
     {result && <>
+      {view === "overview" && <>
       {result.own && <><h3>Your SEO figures</h3><div className="gin-grid">
         {([["Site health", result.own.health], ["Speed score", result.own.speed], ["Search clicks", result.own.clicks], ["Search queries", result.own.keywords], ["Average position", result.own.position]] as const).map(([label, value]) => <div className="gin-stat" key={label}><small>{label}</small><strong>{figure(value)}</strong></div>)}
       </div></>}
       <h3>Domain details: {result.domain}</h3>
       <div className="gin-scroll"><table className="gin-table"><tbody>{details.map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody></table></div>
-      <h3>Security checklist</h3>
+      </>}
+      {view === "security" && <>
+      <h3>Security checklist: {result.domain}</h3>
       <div className="gin-score">{result.security.score !== null && <RingScore value={result.security.score} label="Security score" />}<p className="gin-empty">{result.security.counts.pass} passed · {result.security.counts.warn} to improve · {result.security.counts.fail} to fix · {result.security.counts.unknown} not checked</p></div>
       <label className="gin-empty"><input type="checkbox" checked={openOnly} onChange={(event) => setOpenOnly(event.target.checked)} /> Show only items that need attention</label>
       {groups.map((group) => {
@@ -70,7 +73,9 @@ export function DomainOverview({ initialDomain }: { initialDomain: string }) {
           {rows.map((item) => <tr key={item.name}><td>{item.name}</td><td><em className={item.status === "pass" ? "is-up" : item.status === "fail" ? "is-down" : ""}>{LABELS[item.status]}</em></td><td>{item.detail}</td><td>{item.fix || "—"}</td></tr>)}
         </tbody></table></div></div> : null;
       })}
-      <p className="gin-empty">This checks public records and the home page only. It is not a vulnerability scan or a penetration test. Traffic and backlink estimates for other websites need a paid data provider and are not shown.</p>
+      <p className="gin-empty">This checks public records and the home page only. It is not a vulnerability scan or a penetration test.</p>
+      </>}
+      {view === "overview" && <p className="gin-empty">Traffic and backlink estimates for other websites need a paid data provider and are not shown.</p>}
     </>}
   </section>;
 }

@@ -14,7 +14,7 @@ export default async function DomainOverviewPage({ searchParams }: { searchParam
   const { site: requested } = await searchParams;
   const { site } = await loadSiteSelection(session.user.id, requested);
   return <>
-    <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> DOMAIN</p><h1>Domain overview</h1><p>Registration, DNS, certificate and a security checklist for any domain.</p></div></header>
-    <DomainOverview initialDomain={site?.domain ?? ""} />
+    <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> DOMAIN</p><h1>Domain overview</h1><p>Registration, DNS, certificate and home page details for any domain.</p></div></header>
+    <DomainOverview initialDomain={site?.domain ?? ""} view="overview" />
   </>;
 }

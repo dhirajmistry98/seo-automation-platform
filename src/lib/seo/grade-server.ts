@@ -3,13 +3,13 @@ import { safeGet } from "./crawler";
 import { comparableUrl, parseRobots, parseSitemap, sameSite, testRobots } from "./toolbox";
 import { gradeWebsite, type CrawledPage } from "./grade";
 
-export const MAX_PAGES = 25;
+export const MAX_PAGES = 100;
 /** An error whose message is safe to show to the user. */
 export class GradeError extends Error {}
 
 const SKIP = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|mp4|mp3|css|js|json|xml|txt|docx?|xlsx?)$/i;
 
-export async function gradeSite(startUrl: string, requested: number, get: typeof safeGet = safeGet, deadline = Date.now() + 45_000) {
+export async function gradeSite(startUrl: string, requested: number, get: typeof safeGet = safeGet, deadline = Date.now() + 48_000) {
   const limit = Math.min(MAX_PAGES, Math.max(1, Math.floor(requested) || 1));
   async function fetchPage(url: string) {
     const started = Date.now();
@@ -68,7 +68,7 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
   discover(sitemapUrls.slice(0, 500), origin);
 
   while (queue.length && pages.length < limit && Date.now() < deadline) {
-    const batch = queue.splice(0, Math.min(4, limit - pages.length));
+    const batch = queue.splice(0, Math.min(limit > 25 ? 6 : 4, limit - pages.length));
     const results = await Promise.all(batch.map((url) => fetchPage(url).then((result) => ({ url, result })).catch(() => ({ url, result: null }))));
     for (const { url, result } of results) {
       if (!result) continue;

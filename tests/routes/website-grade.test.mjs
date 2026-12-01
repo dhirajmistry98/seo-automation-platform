@@ -73,3 +73,18 @@ test("social: counts profile links per network, ignores share buttons and bare h
   assert.equal(socialNetwork(new URL("https://wa.me/919999999999")), "WhatsApp");
   assert.equal(socialNetwork(new URL("https://example.com/facebook")), null);
 });
+test("grade: asks for at most 100 pages, however many are requested", async () => {
+  const links = Array.from({ length: 150 }, (_, i) => `<a href="/p${i}">Page ${i}</a>`).join("");
+  const get = async (url) => {
+    const { pathname } = new URL(url);
+    const body = pathname === "/" ? links : pathname.startsWith("/p") ? "<title>x</title>" : "";
+    return { response: new Response(null, { status: body ? 200 : 404, headers: { "content-type": "text/html" } }), finalUrl: url, body };
+  };
+  const report = await gradeSite("https://example.com/", 500, get);
+  assert.equal(report.pages.length, 100);
+  assert.equal(report.requested, 100);
+  assert.equal(report.stoppedEarly, false);
+  const early = await gradeSite("https://example.com/", 100, get, Date.now() - 1);
+  assert.equal(early.pages.length, 1);
+  assert.equal(early.stoppedEarly, true);
+});

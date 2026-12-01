@@ -21,7 +21,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/keyword-lists", label: "Keyword lists" },
       { href: "/dashboard/content-gaps", label: "Content gap finder" },
       { href: "/dashboard/rank-a-page", label: "Rank a page" },
-      { href: "/dashboard/website-grade", label: "Website grader" },
+      { href: "/dashboard/lead-widget", label: "Lead widget" },
       { href: "/dashboard/seo-checker", label: "SEO checker" },
       { href: "/dashboard/backlinks", label: "Backlink checker" },
     ] },

@@ -8,5 +8,5 @@ export const metadata = { title: "Site audit | SEO STUDIO" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await connection();
   const { site } = await searchParams;
-  return <SiteToolPage section="audit" path="/dashboard/tools/audit" eyebrow="TECHNICAL SEO" title="Technical site audit" description="Crawl your verified pages for metadata, indexability, schema, errors and internal-link problems, then review every issue." selectedSite={typeof site === "string" ? site.toLowerCase() : undefined} />;
+  return <SiteToolPage section="audit" path="/dashboard/tools/audit" eyebrow="TECHNICAL SEO" title="Technical site audit" description="Crawl your verified pages for metadata, indexability, schema, errors and internal-link problems, review every issue, or get a quick graded report with a fix for each problem." selectedSite={typeof site === "string" ? site.toLowerCase() : undefined} />;
 }

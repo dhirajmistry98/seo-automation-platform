@@ -174,11 +174,9 @@ export function gradeWebsite(pages: CrawledPage[], site: SiteSignals) {
   for (const context of contexts) for (const link of context.links) {
     const network = socialNetwork(link.href);
     if (!network) continue;
-    const key = `${link.href.hostname.replace(/^www\./, "")}${link.href.pathname.replace(/\/+$/, "")}`.toLowerCase();
     const urls = found.get(network) ?? new Map<string, Set<string>>();
     urls.set(link.href.href, (urls.get(link.href.href) ?? new Set()).add(context.page.url));
     found.set(network, urls);
-    void key;
   }
   const first = contexts[0];
   const shareTags = [["Open Graph title", "og:title"], ["Open Graph description", "og:description"], ["Open Graph image", "og:image"], ["X card", "twitter:card"]].map(([name, key]) => ({ name, found: Boolean(metaContent(first.tags, key)) }));

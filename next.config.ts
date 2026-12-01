@@ -18,13 +18,17 @@ const nextConfig: NextConfig = {
       { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
       ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
     ];
-    return [{ source: "/:path*", headers }, { source: "/reports/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }, { key: "Cache-Control", value: "private, no-store, max-age=0" }] }];
+    // The audit form is meant to sit inside other people's pages, so it alone may be framed.
+    const embedHeaders = headers.filter((item) => item.key !== "X-Frame-Options" && item.key !== "Content-Security-Policy").concat([{ key: "Content-Security-Policy", value: "frame-ancestors *; object-src 'none'; base-uri 'self'" }]);
+    return [{ source: "/", headers }, { source: "/:path((?!embed/).*)", headers }, { source: "/embed/:path*", headers: embedHeaders }, { source: "/reports/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }, { key: "Cache-Control", value: "private, no-store, max-age=0" }] }];
   },
   async redirects() {
     // seostudio.vercel.app is the main address. Pages on the old Vercel address move there; /api/ stays
     // reachable on both so the scheduler, webhooks, OAuth callbacks and WordPress plugins keep working.
     // Removed Google Search pages: send saved links to SEO tips.
     const removed = ["/dashboard/google", "/dashboard/google/checklist"].map((source) => ({ source, destination: "/dashboard/google/tips", permanent: false }));
+    // The website grader became part of the site audit page.
+    removed.push({ source: "/dashboard/website-grade", destination: "/dashboard/tools/audit#graded-report", permanent: true });
     return [...removed, {
       source: "/:path((?!api/).*)",
       has: [{ type: "host", value: "seo-automation-platform-ten.vercel.app" }],

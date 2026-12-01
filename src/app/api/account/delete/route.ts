@@ -101,6 +101,8 @@ export async function DELETE(request: Request) {
   await db.collection("organization_invitations").deleteMany({ invitedBy: session.user.id });
   await db.collection("notifications").deleteMany({ userId: session.user.id });
   await db.collection("domain_check_history").deleteMany({ userId: session.user.id });
+  await db.collection("lead_widgets").deleteMany({ userId: session.user.id });
+  await db.collection("widget_leads").deleteMany({ userId: session.user.id });
   for (const item of googleConnections) if (!deleteIds.some((id) => String(id) === String(item.organizationId))) await db.collection("integration_status").updateOne({ organizationId: item.organizationId, websiteDomain: item.domain, provider: item.service }, { $set: { status: "disconnected", providerEmail: null, updatedAt: new Date() } });
   const userIdFilter = ObjectId.isValid(session.user.id) ? { $in: [session.user.id, new ObjectId(session.user.id)] } : session.user.id;
   const userDelete = ObjectId.isValid(session.user.id)

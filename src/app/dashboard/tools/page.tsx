@@ -17,7 +17,7 @@ const liveTools: LiveTool[] = [
   { name: "Rank a page", description: "Pick a page and a keyword: see your Google position, what is missing, and a step-by-step plan to rank higher.", icon: Target, state: "Optimize a page", href: "/dashboard/rank-a-page" },
   { name: "Client-ready reports", description: "Branded PDF report per website: health trend, issues, PageSpeed, Search Console, keywords and AI readiness.", icon: FileBarChart, state: "Open reports", href: "/dashboard/report" },
   { name: "SEO checker", description: "Check any public page live for SEO health, on-page details, issues and AI search readiness.", icon: ScanSearch, state: "Check a page", href: "/dashboard/seo-checker" },
-  { name: "Technical site audits", description: "Crawl verified pages for metadata, indexability, schema, errors, and internal links.", icon: FileSearch, state: "Run audit", href: "/dashboard/tools/audit" },
+  { name: "Technical site audits", description: "Crawl verified pages for metadata, indexability, schema, errors and internal links, or get a quick graded report with a fix for every problem.", icon: FileSearch, state: "Run audit", href: "/dashboard/tools/audit" },
   { name: "PageSpeed reports", description: "Load mobile and desktop Lighthouse scores and performance opportunities.", icon: Gauge, state: "Run PageSpeed", href: "/dashboard/tools/pagespeed" },
   { name: "SEO action plans", description: "Turn audit findings into tasks with an owner and due date, and track them to done.", icon: ListTodo, state: "Open action plan", href: "/dashboard/tools/action-plan" },
   { name: "Search Console & GA4", description: "Review verified search performance and authorized traffic reports.", icon: BarChart3, state: "Connect Google", href: "/dashboard/integrations" },

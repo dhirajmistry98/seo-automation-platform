@@ -1,0 +1,34 @@
+/* The audit form lives inside other people's pages, so it carries its own styles and does not depend on the app's theme. */
+.aw { --aw-ink: #1d1a17; --aw-muted: #6f665e; --aw-line: #e6ddd3; box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: 24px 20px 28px; background: #fff; color: var(--aw-ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.aw *, .aw *::before, .aw *::after { box-sizing: border-box; }
+.aw h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
+.aw h2 { margin: 18px 0 8px; font-size: 17px; line-height: 1.3; }
+.aw p { margin: 0; }
+.aw-lead { margin-bottom: 16px !important; color: var(--aw-muted); }
+.aw form { display: grid; gap: 12px; }
+.aw label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+.aw input:not([type="checkbox"]) { height: 44px; width: 100%; border: 1px solid #cfc7be; border-radius: 10px; background: #fff; padding: 0 12px; color: var(--aw-ink); font: inherit; }
+.aw input:focus-visible, .aw button:focus-visible, .aw a:focus-visible { outline: 2px solid var(--aw-accent); outline-offset: 2px; }
+.aw-consent { display: flex !important; align-items: flex-start; gap: 10px; font-weight: 400 !important; color: var(--aw-muted); }
+.aw-consent input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--aw-accent); }
+.aw-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.aw-error { color: #b91c1c; font-size: 14px; }
+.aw button, .aw-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; border: 0; border-radius: 10px; background: var(--aw-accent); padding: 0 22px; color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.aw button:disabled { opacity: .6; cursor: progress; }
+.aw-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: 14px 0; }
+.aw-hero h2 { margin: 0 0 4px; } .aw-hero p { color: var(--aw-muted); }
+.aw-ring circle { fill: none; stroke-width: 8; } .aw-track { stroke: var(--aw-line); } .aw-value { stroke-linecap: round; }
+.aw-ring text { fill: var(--aw-ink); font-size: 27px; font-weight: 700; }
+.aw-ring[data-tone="good"] .aw-value { stroke: #16a34a; } .aw-ring[data-tone="ok"] .aw-value { stroke: #e8a100; } .aw-ring[data-tone="bad"] .aw-value { stroke: #dc2626; }
+.aw-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aw-cats li { display: grid; justify-items: center; gap: 4px; border: 1px solid var(--aw-line); border-radius: 12px; padding: 10px 6px; text-align: center; font-size: 12.5px; font-weight: 600; }
+.aw-issues { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aw-issues > li { border: 1px solid var(--aw-line); border-radius: 12px; padding: 12px 14px; }
+.aw-issues > li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aw-issues p { margin: 6px 0; color: var(--aw-muted); font-size: 14px; }
+.aw-issues ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.aw-impact { border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; }
+.aw-impact[data-impact="high"] { background: #fde4e4; color: #991b1b; } .aw-impact[data-impact="medium"] { background: #fdf0d2; color: #8a5300; } .aw-impact[data-impact="low"] { background: #e5eefc; color: #1e4b99; }
+.aw-cta { margin-top: 18px; }
+.aw-small { margin-top: 16px !important; color: var(--aw-muted); font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) { .aw-value { transition: stroke-dasharray .6s ease; } }

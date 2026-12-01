@@ -7,8 +7,6 @@ import { readJson } from "@/lib/read-json";
 
 type State = "checking" | "working" | "not-connected" | "no-property" | "failed" | "empty";
 
-const INDIA_COUNTRY_CODE = "ind";
-
 /**
  * Connecting Google only saves a login. This pulls the first Search Console report for the site, once, then refreshes the page.
  * Rendered only where a page has no Search Console data. Does nothing when Search Console is not connected.
@@ -41,13 +39,12 @@ export function SearchConsoleAutoSync({ domain }: { domain: string }) {
         if (!response.ok) throw new Error(typeof report.error === "string" ? report.error : "Could not load the Search Console report.");
         return report.report as { rowCount?: number } | undefined;
       };
-      // The overview needs both its query cards and its daily chart. Save India first,
-      // while the market picker can load Worldwide or any supported country on demand.
-      const [queryReport, dailyIndiaReport] = await Promise.all([
+      // The overview needs both its query cards and its daily trend, both for all countries.
+      const [queryReport, dailyReport] = await Promise.all([
         requestReport({ dimension: "query" }),
-        requestReport({ dimension: "date", country: INDIA_COUNTRY_CODE, startDate, endDate, compare: false }),
+        requestReport({ dimension: "date", startDate, endDate, compare: false }),
       ]);
-      if (!queryReport?.rowCount && !dailyIndiaReport?.rowCount) { setState("empty"); return; }
+      if (!queryReport?.rowCount && !dailyReport?.rowCount) { setState("empty"); return; }
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load Search Console data."); setState("failed"); }
   }, [base, domain, router]);

@@ -27,7 +27,7 @@ export async function persistCrawlResult(input: {
   const cmsGroups = cmsCandidates.reduce((groups, item) => groups.set(item.name, [...(groups.get(item.name) ?? []), item]), new Map<string, typeof cmsCandidates>());
   const detectedCms = [...cmsGroups.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[1][0] ?? null;
   const completedAt = new Date();
-  const summary = { auditId, status: "completed", score: scoreDetails.score, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, searchAccess, startedAt, completedAt, scoreVersion: "seo-health-v1", source: "first_party_crawler" };
+  const summary = { auditId, status: "completed", score: scoreDetails.score, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, searchAccess, startedAt, completedAt, scoreVersion: "seo-health-v2", source: "first_party_crawler" };
   const siteData = { ownerId, organizationId: site.organizationId, websiteDomain: domain };
   await db.collection("seo_pages").bulkWrite(pages.map((page) => ({
     updateOne: {

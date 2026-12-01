@@ -34,7 +34,26 @@ const DATA = `
   YE:887:ar ZM:894:en
 `;
 
-export type CountryOption = { locationCode: number; countryCode: string; name: string; languages: { code: string; name: string }[] };
+/** Search Console identifies countries by three letters. Each entry is the two-letter code followed by the three-letter code. */
+const ALPHA3 = new Map(`
+  ADAND AEARE AFAFG AGATG ALALB AMARM AOAGO ARARG ASASM ATAUT AUAUS AWABW AZAZE BABIH
+  BBBRB BDBGD BEBEL BFBFA BGBGR BHBHR BIBDI BJBEN BMBMU BNBRN BOBOL BRBRA BSBHS BTBTN
+  BWBWA BYBLR BZBLZ CACAN CDCOD CFCAF CGCOG CHCHE CICIV CLCHL CMCMR CNCHN COCOL CRCRI
+  CUCUB CVCPV CWCUW CYCYP CZCZE DEDEU DJDJI DKDNK DMDMA DODOM DZDZA ECECU EEEST EGEGY
+  ERERI ESESP ETETH FIFIN FJFJI FMFSM FRFRA GAGAB GBGBR GDGRD GEGEO GFGUF GHGHA GIGIB GLGRL
+  GMGMB GNGIN GPGLP GQGNQ GRGRC GTGTM GUGUM GWGNB GYGUY HKHKG HNHND HRHRV HTHTI HUHUN
+  IDIDN IEIRL ILISR ININD IQIRQ IRIRN ISISL ITITA JMJAM JOJOR JPJPN KEKEN KGKGZ KHKHM
+  KIKIR KMCOM KNKNA KPPRK KRKOR KWKWT KZKAZ LALAO LBLBN LCLCA LILIE LKLKA LRLBR LSLSO
+  LTLTU LULUX LVLVA LYLBY MAMAR MCMCO MDMDA MEMNE MGMDG MHMHL MKMKD MLMLI MMMMR MNMNG
+  MOMAC MQMTQ MRMRT MTMLT MUMUS MVMDV MWMWI MXMEX MYMYS MZMOZ NANAM NCNCL NENER NGNGA
+  NINIC NLNLD NONOR NPNPL NRNRU NZNZL OMOMN PAPAN PEPER PFPYF PGPNG PHPHL PKPAK PLPOL
+  PRPRI PSPSE PTPRT PWPLW PYPRY QAQAT REREU ROROU RSSRB RURUS RWRWA SASAU SBSLB SCSYC
+  SDSDN SESWE SGSGP SISVN SKSVK SLSLE SMSMR SNSEN SOSOM SRSUR SSSSD STSTP SVSLV SYSYR
+  SZSWZ TDTCD TGTGO THTHA TJTJK TLTLS TMTKM TNTUN TOTON TRTUR TTTTO TVTUV TZTZA UAUKR
+  UGUGA USUSA UYURY UZUZB VCVCT VEVEN VNVNM VUVUT WSWSM YEYEM ZAZAF ZMZMB ZWZWE
+`.trim().split(/\s+/).map((entry) => [entry.slice(0, 2), entry.slice(2)]));
+
+export type CountryOption = { alpha3: string; locationCode: number; countryCode: string; name: string; languages: { code: string; name: string }[] };
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
@@ -42,6 +61,7 @@ const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 export const COUNTRIES: CountryOption[] = DATA.trim().split(/\s+/).map((entry) => {
   const [countryCode, numeric, languages] = entry.split(":");
   return {
+    alpha3: ALPHA3.get(countryCode) ?? "",
     locationCode: 2000 + Number(numeric),
     countryCode,
     name: regionNames.of(countryCode) || countryCode,

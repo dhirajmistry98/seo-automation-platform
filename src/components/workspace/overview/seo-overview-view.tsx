@@ -3,6 +3,7 @@ import { ColumnChart, DonutChart, MiniArea, RingScore } from "@/components/works
 import { SearchConsoleAutoSync } from "@/components/workspace/search-console-autosync";
 import { type ExplorerTab } from "@/components/workspace/trend-explorer";
 import { OverviewTrends } from "@/components/workspace/overview-trends";
+import { IdeasCard } from "@/components/workspace/overview/ideas-card";
 import type { loadOverviewTrends } from "@/lib/seo/overview-trends";
 import type { SiteOverview } from "@/lib/seo/site-overview";
 
@@ -35,7 +36,7 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
   const distRows = dist ? [{ label: "Top 3", value: dist.top3 }, { label: "4–10", value: dist.pos4to10 }, { label: "11–20", value: dist.pos11to20 }, { label: "21–50", value: dist.pos21to50 }, { label: "51–100", value: dist.pos51to100 }] : [];
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
   return <div className="sx">
-    {!search && <SearchConsoleAutoSync domain={domain} />}
+    {(!search || !history.length) && <SearchConsoleAutoSync domain={domain} />}
     <section className="sx-kpis" aria-label="Key metrics">
       <div className="sx-kpi"><span>Search clicks</span><div className="sx-big"><b>{search ? fmt(search.clicks, 0) : "—"}</b></div>{search ? <Row name="Reported queries" value={fmt(search.keywords, 0)} /> : <p className="sx-hint">Connect Search Console</p>}<MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /></div>
       <div className="sx-kpi"><span>Search visibility</span><div className="sx-big"><b>{s.searchVisibility ?? "—"}</b><i className="sx-badge" data-tone={vis.tone}>{vis.text}</i></div>{search ? <><Row name="Average position" value={fmt(search.averagePosition)} /><Row name="Click-through rate" value={`${search.ctr}%`} /><Row name="Impressions" value={fmt(search.impressions, 0)} /></> : <p className="sx-hint">Needs Search Console data</p>}</div>
@@ -44,7 +45,7 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
       <div className="sx-kpi sx-kpi-ring"><span>Site health</span><div className="sx-ring-row"><RingScore value={s.health} suffix="%" label="Website health" size={72} /><div><i className="sx-badge" data-tone={health.tone}>{health.text}</i></div></div>{o.technical && <><Row name="Errors" value={o.technical.counts.critical} /><Row name="Warnings" value={o.technical.counts.warning} /></>}</div>
     </section>
 
-    <section className="sx-panel"><OverviewTrends domain={domain} imports={trendData?.imports || []} google={trendData?.google || []} scores={tabs[1]} /></section>
+    <section className="sx-panel"><OverviewTrends domain={domain} imports={trendData?.imports || []} scores={tabs[1]} today={new Date().toISOString().slice(0, 10)} gaProperty={trendData?.gaProperty} /></section>
 
     <h2 className="sx-h">Site performance</h2>
     <div className="sx-pair">
@@ -72,6 +73,9 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
     </div>
 
     <h2 className="sx-h">Improvements</h2>
+    <Card title="Total ideas" hint="Open findings from your site audits" action={{ href: "/dashboard/tools/audit", label: o.technical ? "Open audit" : "Run audit" }}>
+      {o.ideas.total ? <IdeasCard ideas={o.ideas} /> : <p className="sx-empty">{o.technical ? "No open findings. Run another audit after changing your site." : "Run a site audit to get improvement ideas."}</p>}
+    </Card>
     <div className="sx-pair">
       <Card title="What to do next" hint="Ordered by impact">
         {o.recommendations.length ? <ol className="sx-actions">{o.recommendations.slice(0, 6).map((item) => <li key={item.title} data-severity={item.severity}><div><b>{item.title}</b><p>{item.detail}</p></div><Link href={item.href}>Open</Link></li>)}</ol> : <p className="sx-empty">Nothing urgent. Keep running audits and checks to catch changes early.</p>}

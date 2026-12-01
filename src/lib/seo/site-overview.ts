@@ -3,6 +3,7 @@
  * Every score names its inputs. Anything that needs a paid data source is reported as missing, never estimated.
  */
 import { expectedCtr, type QueryRow } from "@/lib/seo/keyword-strategy";
+import { buildIdeas } from "@/lib/seo/ideas";
 
 export type OverviewInput = {
   audit: { score: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; completedAt?: string | Date | null } | null;
@@ -13,7 +14,7 @@ export type OverviewInput = {
   competitors?: string[];
   readiness: { geo: number; aeo: number; llmo: number; eeat: number } | null;
   answers: { answered: number; mentioned: number; cited: number } | null;
-  openIssues: Array<{ title: string; severity: string }>;
+  openIssues: Array<{ title: string; severity: string; ruleId?: string; pageUrl?: string }>;
   strategy: { quickWins: number; contentGaps: number } | null;
 };
 
@@ -116,6 +117,7 @@ export function buildOverview(input: OverviewInput) {
     ai: { readiness, answers },
     trends: { search: history, health: [...input.healthHistory].sort((a, b) => +new Date(a.date) - +new Date(b.date)), speed: [...speed.history].sort((a, b) => +new Date(a.date) - +new Date(b.date)) },
     recommendations, missing,
+    ideas: buildIdeas(input.openIssues),
     needsDataProvider: ["Backlinks and referring domains", "Domain authority score", "Competitor overview", "Estimated competitor traffic"],
   };
 }

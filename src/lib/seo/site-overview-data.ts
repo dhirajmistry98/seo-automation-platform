@@ -11,8 +11,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
   const domain = String(site.domain ?? "").toLowerCase();
   const scope = { organizationId: site.organizationId, websiteDomain: domain } as never;
   const safe = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-  const [audits, crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
-    safe(db.collection("seo_audits").find({ ...(scope as object), status: "completed" } as never).sort({ createdAt: -1 }).limit(1).toArray(), []),
+  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
     safe(completedAudits(db, scope as object, 20), []),
     safe(db.collection("seo_scores").find(scope).sort({ scoredAt: -1 }).limit(20).toArray(), []),
     safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
@@ -21,7 +20,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
     safe(db.collection("pagespeed_results").find(scope).sort({ retrievedAt: -1 }).limit(30).project({ strategy: 1, categories: 1, retrievedAt: 1, labMetrics: 1 }).toArray(), []),
     safe(db.collection("seo_visibility_reports").find(scope).sort({ calculatedAt: -1 }).limit(1).project({ scores: 1 }).toArray(), []),
     safe(db.collection("ai_answer_reports").find(scope).sort({ createdAt: -1 }).limit(1).project({ summary: 1 }).toArray(), []),
-    safe(db.collection("seo_issues").find({ ...(scope as object), status: "open" } as never).project({ title: 1, severity: 1 }).limit(1000).toArray(), []),
+    safe(db.collection("seo_issues").find({ ...(scope as object), status: "open" } as never).project({ title: 1, severity: 1, ruleId: 1, pageUrl: 1 }).limit(5000).toArray(), []),
     safe(loadKeywordStrategy(db, site), null),
   ]);
 
@@ -43,7 +42,8 @@ export async function loadSiteOverview(db: Db, site: Site) {
     const entries: Array<[string, string | null]> = [["LCP", pick("largest-contentful-paint")], ["CLS", pick("cumulative-layout-shift")], ["TBT", pick("total-blocking-time")], ["FCP", pick("first-contentful-paint")], ["Speed Index", pick("speed-index")]];
     return Object.fromEntries(entries.filter((entry): entry is [string, string] => entry[1] !== null));
   };
-  const audit = audits[0] as { score?: number; pageCount?: number; issueCounts?: { critical: number; warning: number; notice: number }; completedAt?: Date } | undefined;
+  // The newest finished crawl, so health matches the trend even when only the crawl job recorded it.
+  const audit = crawls[0] as { score?: number; pageCount?: number; issueCounts?: { critical: number; warning: number; notice: number }; completedAt?: Date } | undefined;
   const readiness = (visibility[0] as { scores?: OverviewInput["readiness"] } | undefined)?.scores ?? null;
   const summary = (answers[0] as { summary?: { answered: number; mentioned: number; cited: number } } | undefined)?.summary ?? null;
   const comparison = (ga4[0] as { report?: { comparison?: OverviewInput["ga4"] } } | undefined)?.report?.comparison ?? null;
@@ -56,7 +56,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
     search, ga4: comparison,
     speed: { mobile: speedBy("mobile"), desktop: speedBy("desktop"), metrics: { mobile: metricsFor("mobile"), desktop: metricsFor("desktop") }, history: speeds.flatMap((row) => typeof row.categories?.performance === "number" ? [{ date: row.retrievedAt as Date, performance: row.categories.performance as number }] : []) },
     readiness, answers: summary,
-    openIssues: issues.flatMap((row) => row.title ? [{ title: String(row.title), severity: String(row.severity || "notice") }] : []),
+    openIssues: issues.flatMap((row) => row.title ? [{ title: String(row.title), severity: String(row.severity || "notice"), ruleId: row.ruleId ? String(row.ruleId) : undefined, pageUrl: row.pageUrl ? String(row.pageUrl) : undefined }] : []),
     competitors: Array.isArray(site.competitorDomains) ? (site.competitorDomains as unknown[]).filter((item): item is string => typeof item === "string") : [],
     strategy: strategy ? { quickWins: strategy.strategy.quickWins.length, contentGaps: strategy.strategy.contentGaps.length } : null,
   };

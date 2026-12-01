@@ -319,9 +319,9 @@ export function addCrossPageIssues(pages: AuditedPage[]) {
 
 const severityPenalty: Record<SeoIssue["severity"], number> = { critical: 30, warning: 12, notice: 3 };
 const scoreCategories = [
-  { key: "technical", weight: 25, matches: (id: string) => id === "technical.http_error" || id.startsWith("technical.server") || id.startsWith("technical.https") || id.startsWith("technical.redirect") },
+  { key: "technical", weight: 25, matches: (id: string) => id === "technical.http_error" || id === "technical.mixed_content" || id.startsWith("technical.url_") || id.startsWith("technical.server") || id.startsWith("technical.https") || id.startsWith("technical.redirect") },
   { key: "onPage", weight: 25, matches: (id: string) => id.startsWith("metadata.") || id.startsWith("headings.") || id.startsWith("images.") || id.startsWith("schema.") },
-  { key: "indexabilityAndCrawlability", weight: 20, matches: (id: string) => id.startsWith("indexability.") || id.startsWith("technical.noindex") || id.startsWith("technical.canonical") || id.startsWith("technical.robots") || id.startsWith("technical.sitemap") || id.startsWith("technical.duplicate") },
+  { key: "indexabilityAndCrawlability", weight: 20, matches: (id: string) => id.startsWith("indexability.") || id.startsWith("technical.noindex") || id === "technical.nofollow" || id.startsWith("hreflang.") || id.startsWith("technical.canonical") || id.startsWith("technical.robots") || id.startsWith("technical.sitemap") || id.startsWith("technical.duplicate") },
   { key: "content", weight: 15, matches: (id: string) => id.startsWith("content.") },
   { key: "internalLinking", weight: 10, matches: (id: string) => id.startsWith("internal.") },
 ];

@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
     // Removed Google Search pages: send saved links to SEO tips.
     const removed = ["/dashboard/google", "/dashboard/google/checklist"].map((source) => ({ source, destination: "/dashboard/google/tips", permanent: false }));
     // The website grader became part of the site audit page.
-    removed.push({ source: "/dashboard/website-grade", destination: "/dashboard/tools/audit#graded-report", permanent: true });
+    removed.push({ source: "/dashboard/website-grade", destination: "/dashboard/tools/audit?view=graded", permanent: true });
     return [...removed, {
       source: "/:path((?!api/).*)",
       has: [{ type: "host", value: "seo-automation-platform-ten.vercel.app" }],

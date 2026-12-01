@@ -79,3 +79,6 @@
 @media print { .wg-form, .wg-tabs, .wg-filters, .wg-title button { display: none !important; } }
 .workspace-graded-report { margin: 18px 0; border: 1px solid var(--wg-line, #e6ddd3); border-radius: 14px; padding: 18px; }
 .workspace-graded-report .workspace-section-heading { margin-bottom: 14px; }
+.audit-views { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid #e6ddd3; }
+.audit-views a { border-bottom: 3px solid transparent; padding: 10px 16px; color: inherit; font-size: 14px; font-weight: 600; text-decoration: none; opacity: .7; }
+.audit-views a[aria-current="page"] { border-bottom-color: #ff6a00; opacity: 1; }

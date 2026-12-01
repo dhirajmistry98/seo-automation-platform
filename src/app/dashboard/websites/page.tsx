@@ -78,6 +78,7 @@ export default async function WebsitesPage({ searchParams }: { searchParams: Pro
           <div className="workspace-site-identity"><a href={site.url} target="_blank" rel="noreferrer">{site.name || site.domain}</a><small>{site.domain} · {site.verifiedAt ? "Ownership verified" : "Verify ownership to begin"}{site.detectedCms ? ` · ${site.detectedCms.name} detected` : ""}</small></div>
           <span className={`workspace-site-state${site.status === "connected" ? " is-connected" : ""}`}><i className={`status-dot ${site.status === "connected" ? "is-good" : "is-waiting"}`} />{site.status === "connected" ? "Connected" : "Setup needed"}</span>
           {canManage && <Link className="workspace-site-settings" href={`/dashboard/websites/${encodeURIComponent(site.domain)}`}><Settings2 size={14} /> Configure</Link>}
+          <Link className="workspace-site-settings" href={`/dashboard/tools/audit?site=${encodeURIComponent(site.domain)}&view=graded`}>Graded report</Link>
           <a className="workspace-site-settings" href={`/api/sites/${encodeURIComponent(site.domain)}/report?format=csv`}><Download size={14} /> Export report</a>
           {(canAudit || canManage || canManageTasks) && <SiteAuditControls domain={site.domain} siteUrl={site.url} verifiedAt={site.verifiedAt} lastAudit={site.lastAudit} canManageSite={canManage} canManageTasks={canManageTasks} canRunAudit={canAudit} />}
           {site.lastAudit && <SiteIssueManager domain={site.domain} canManage={canManageIssues} />}

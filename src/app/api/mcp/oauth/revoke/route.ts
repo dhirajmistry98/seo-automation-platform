@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { hashOAuthValue, ensureMcpOAuthIndexes } from "@/lib/mcp/oauth";
 import { isAllowedBodySize, readTextLimited } from "@/lib/security/request";
 import clientPromise from "@/lib/mongodb";

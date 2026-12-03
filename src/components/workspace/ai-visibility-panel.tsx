@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BadgeCheck, CircleAlert, ExternalLink, Radar } from "lucide-react";
 
 type Engine = { id: string; label: string; provider: string; connected: boolean; setup: string };
@@ -32,14 +32,23 @@ export function AiVisibilityPanel({ domain }: { domain: string }) {
   const [error, setError] = useState("");
   const [reasons, setReasons] = useState<string[]>([]);
   const [run, setRun] = useState<Run | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  // Only a check started on this page scrolls to its answers; opening the page does not move it.
+  const showNew = useRef(false);
+  useEffect(() => {
+    if (!run || !showNew.current) return;
+    showNew.current = false;
+    results.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [run]);
 
-  const apply = useCallback((data: { engines: Engine[]; prompts: string[]; competitors: string[]; history: HistoryItem[] } | null) => {
+  const apply = useCallback((data: { engines: Engine[]; prompts: string[]; competitors: string[]; history: HistoryItem[]; latest?: Run | null } | null) => {
     if (!data) { setError("Could not load the AI visibility settings."); setLoading(false); return; }
     setEngines(data.engines);
     setSelected((current) => (current.length ? current : data.engines.filter((e) => e.connected).map((e) => e.id)));
     setQuestions((current) => current || data.prompts.join("\n"));
     setCompetitors(data.competitors);
     setHistory(data.history);
+    setRun((current) => current ?? data.latest ?? null);
     setLoading(false);
   }, []);
   useEffect(() => {
@@ -57,7 +66,7 @@ export function AiVisibilityPanel({ domain }: { domain: string }) {
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/ai-visibility`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ questions: list, engines: selected, savePrompts: save && list.length > 0 }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) { setError(data.error || "The check failed. Please try again."); setReasons(Array.isArray(data.reasons) ? data.reasons : []); }
-      else { setRun(data); void fetchSettings(domain).then((fresh) => { if (fresh) apply(fresh); }); }
+      else { showNew.current = true; setRun(data); void fetchSettings(domain).then((fresh) => { if (fresh) apply(fresh); }); }
     } catch { setError("Could not reach the server."); }
     finally { setBusy(false); }
   }
@@ -93,7 +102,8 @@ export function AiVisibilityPanel({ domain }: { domain: string }) {
     {error && <p role="alert" className="data-insights-error">{error}</p>}
     {reasons.length > 0 && <ul className="aiv-reasons">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
 
-    {run && totals && <div className="aiv-results" role="status">
+    {run && totals && <div ref={results} className="aiv-results" role="status">
+      <h3>Latest results <small>checked {new Date(run.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</small></h3>
       <p className="aiv-headline"><BadgeCheck size={16} aria-hidden="true" /> Mentioned in <strong>{totals.mentioned}</strong> of {totals.answered} answers · cited as a source in <strong>{totals.cited}</strong>.</p>
       <div className="aiv-grid">
         {run.summary.map((item) => <article key={item.engine} className="aiv-card">

@@ -6,7 +6,7 @@ import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/sec
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { defaultQuestions } from "@/lib/ai/gemini-visibility";
 import { ENGINES, engineConnected, isEngineId, type EngineId } from "@/lib/ai/visibility/engines";
-import { MAX_QUESTIONS, runVisibilityCheck, shareOfVoice, summarize } from "@/lib/ai/visibility/check";
+import { MAX_QUESTIONS, runVisibilityCheck, shareOfVoice, summarize, type CheckResult } from "@/lib/ai/visibility/check";
 
 export const maxDuration = 60;
 type Context = { params: Promise<{ domain: string }> };
@@ -28,7 +28,13 @@ export async function GET(_request: Request, context: Context) {
   const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
   if (!website) return fail("Website not found.", 404);
   const runs = await db.collection("ai_visibility_runs").find({ organizationId: website.organizationId, websiteDomain: domain }).sort({ createdAt: -1 }).limit(12).project({ createdAt: 1, summary: 1, questionCount: 1 }).toArray();
+  // The newest check in full, so its answers are still there after leaving or reloading the page.
+  const [newest] = await db.collection("ai_visibility_runs").find({ organizationId: website.organizationId, websiteDomain: domain }).sort({ createdAt: -1 }).limit(1).project({ createdAt: 1, summary: 1, results: 1 }).toArray();
+  const latest = newest && Array.isArray(newest.results) && Array.isArray(newest.summary)
+    ? { results: newest.results as CheckResult[], summary: newest.summary, shareOfVoice: shareOfVoice(newest.results as CheckResult[], domain), checkedAt: newest.createdAt }
+    : null;
   return NextResponse.json({
+    latest,
     engines: engineStatus(),
     prompts: Array.isArray(website.aiPrompts) ? website.aiPrompts.filter((q: unknown): q is string => typeof q === "string").slice(0, MAX_QUESTIONS) : [],
     competitors: Array.isArray(website.competitorDomains) ? website.competitorDomains.filter((c: unknown): c is string => typeof c === "string").slice(0, 20) : [],

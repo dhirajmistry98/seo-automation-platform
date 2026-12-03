@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { movements } from "@/lib/seo/search-insights";
+import { COUNTRIES } from "@/lib/seo/countries";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 
 type Totals = { clicks: number; impressions: number; position: number | null; keywords: number; visibility: number | null };
@@ -24,6 +25,7 @@ type Vitals = { origin: string; formFactor: string; message?: string; metrics: A
 const TABS = ["Positions", "Winners & losers", "Content decay", "Low CTR", "Brand split", "Landing pages", "Field speed"] as const;
 const n = (value: number) => value.toLocaleString("en-IN");
 const DEVICES: Record<string, string> = { "": "All devices", MOBILE: "Mobile", DESKTOP: "Desktop", TABLET: "Tablet" };
+const COUNTRY_NAMES = new Map(COUNTRIES.map(({ alpha3, name }) => [alpha3, name]));
 
 function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="gin-empty">{empty}</p>;
@@ -98,7 +100,10 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isFieldSpeed = tab === "Field speed";
-  const countries = [...new Set([...(data?.countries ?? []), ...(country ? [country] : [])])];
+  const countryOptions = data?.countries.length
+    ? data.countries
+    : COUNTRIES.map(({ alpha3 }) => alpha3).filter(Boolean);
+  const countries = [...new Set([...countryOptions, ...(country ? [country] : [])])];
   const pendingChanges = data && (data.filters.days !== days || data.filters.device !== device || data.filters.country !== country);
 
   async function load() {
@@ -130,8 +135,8 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
         <label>Device<select value={device} onChange={(e) => setDevice(e.target.value)}>
           {Object.entries(DEVICES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <label>Country<select value={country} disabled={!countries.length} onChange={(e) => setCountry(e.target.value)}>
-          <option value="">All countries</option>{countries.map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}
+        <label>Country<select value={country} onChange={(e) => setCountry(e.target.value)}>
+          <option value="">All countries</option>{countries.map((code) => <option key={code} value={code}>{COUNTRY_NAMES.get(code.toUpperCase()) ?? code.toUpperCase()}</option>)}
         </select></label>
         <button type="submit" disabled={busy}>{busy ? "Loading…" : data ? "Update report" : "Run report"}</button>
       </form>}
@@ -139,7 +144,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
     <div hidden={!isFieldSpeed}><FieldSpeed domain={domain} /></div>
     {!isFieldSpeed && <>
       {error && <p role="alert" className="gin-error">{error}</p>}
-      {!data ? <div className="gin-start"><strong>No report yet</strong><p>Run a report to load Search Console data and available countries.</p></div> : <>
+      {!data ? <div className="gin-start"><strong>No report yet</strong><p>Choose a country or All countries, then run a report to load Search Console data.</p></div> : <>
         <p className="gin-empty" role="status">
           {data.period.startDate} to {data.period.endDate} · {DEVICES[data.filters.device]} · {data.filters.country.toUpperCase() || "All countries"}<br />
           Compared with {data.previousPeriod.startDate} to {data.previousPeriod.endDate}.

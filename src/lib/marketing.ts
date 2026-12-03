@@ -6,6 +6,12 @@ export const BRAND = {
   tagline: "SEARCH, UNDERSTOOD.",
 };
 
+/**
+ * The company's real social profiles. Add full https:// addresses here: they appear in the footer and in the
+ * Organization structured data (sameAs). Never add a profile that does not belong to the company.
+ */
+export const SOCIAL_PROFILES: Array<{ label: string; url: string }> = [];
+
 export const ROUTES = {
   home: "/",
   signIn: "/login",

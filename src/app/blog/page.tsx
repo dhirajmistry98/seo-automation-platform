@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, Clock } from "lucide-react";
 import { BlogHeader, JsonLd } from "@/components/blog/blog-chrome";
 import { SiteFooter } from "@/components/marketing/homepage-sections";
-import { BLOG_CATEGORIES, BLOG_POSTS, formatDate, readingMinutes } from "@/lib/blog";
+import { BLOG_AUTHOR, BLOG_CATEGORIES, BLOG_POSTS, formatDate, readingMinutes } from "@/lib/blog";
 import { siteUrl } from "@/lib/site-url";
 import "./blog.css";
 
@@ -23,6 +23,7 @@ const categoryId = (category: string) => category.toLowerCase().replace(/[^a-z0-
 
 export default function BlogIndexPage() {
   const origin = siteUrl();
+  const newest = BLOG_POSTS.map((post) => post.updatedAt).sort().at(-1)!;
   const [featured, ...rest] = BLOG_POSTS;
   const structuredData = [
     {
@@ -54,6 +55,7 @@ export default function BlogIndexPage() {
         <p className="blog-eyebrow"><BookOpen size={14} aria-hidden="true" /> SEO STUDIO GUIDES</p>
         <h1>Get more from SEO Studio, step by step</h1>
         <p className="blog-lead">Practical walkthroughs of every SEO Studio feature: audit your site, speed it up, research and track rankings in any country, get ready for AI search, connect Google and WordPress, and work with creators.</p>
+        <p className="blog-meta">By {BLOG_AUTHOR.name} · <time dateTime={newest}>Updated {formatDate(newest)}</time></p>
         <nav className="blog-category-nav" aria-label="Categories">
           {BLOG_CATEGORIES.map((category) => <a key={category} href={`#${categoryId(category)}`}>{category}</a>)}
         </nav>

@@ -39,7 +39,6 @@ export default async function HomePage() {
       <SiteFooter />
       {/* Identifies the organization and site for search engines and AI assistants (GEO). */}
       {siteUrl && <JsonLd data={[
-        { "@context": "https://schema.org", "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "SEO STUDIO", url: siteUrl, logo: `${siteUrl}/seo-studio-icon.png`, description },
         { "@context": "https://schema.org", "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SEO STUDIO", url: siteUrl, description, publisher: { "@id": `${siteUrl}/#organization` } },
       ]} />}
     </>

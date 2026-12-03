@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Activity, ArrowDown, ChartLine, FileText, Globe, ZoomIn, ArrowUpRight, BadgeCheck, BarChart3, Blocks, Bot, Building2, Camera, ChartNoAxesCombined, ChevronDown, FileCheck2, Info, MapPin, SearchCheck, ShieldCheck, UserRound, UsersRound, Waypoints } from "lucide-react";
-import { BRAND, ROUTES } from "@/lib/marketing";
+import { BRAND, ROUTES, SOCIAL_PROFILES } from "@/lib/marketing";
+import { siteUrl } from "@/lib/site-url";
 import clientPromise from "@/lib/mongodb";
 import { LISTABLE_CREATOR_STATUS, profileTier } from "@/lib/marketplace/core";
 import { ScrollCue } from "./scroll-cue";
@@ -452,12 +453,15 @@ export function SiteFooter() {
   const groups = [
     { title: "Explore", links: [["Home", "/#home"], ["Features", "/#features"], ["Marketplace", "/#marketplace"], ["Integrations", "/#integrations"], ["FAQ", "/#faq"]] },
     { title: "Products", links: [["SEO Application", "/#application"], ["WordPress Plugin", "/#wordpress"], ["Influencer Marketing", "/#marketplace"], ["Expert Services", "/#marketplace"]] },
-    { title: "Learn", links: [["Blog", "/blog"], ["Practical guide", "/guide"], ["Get started", "/guide#first-steps"]] },
+    { title: "Learn", links: [["Blog", "/blog"], ["Free SEO checker", "/free-seo-check"], ["Practical guide", "/guide"], ["Get started", "/guide#first-steps"]] },
+    ...(SOCIAL_PROFILES.length ? [{ title: "Follow", links: SOCIAL_PROFILES.map((profile) => [profile.label, profile.url]) }] : []),
     { title: "Account", links: [["Sign in", ROUTES.signIn], ["Create account", ROUTES.signIn], ["Terms and Conditions", "/terms"], ["Privacy Policy", "/privacy"]] },
   ];
 
   return (
     <footer id="footer" className="landing-footer">
+      {/* Who is behind the site, for search engines and AI assistants, on every public page. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", "@id": `${siteUrl()}/#organization`, name: BRAND.name, alternateName: BRAND.displayName, url: siteUrl(), logo: `${siteUrl()}/seo-studio-icon.png`, description: "SEO audits, search insights and approved WordPress updates in one focused workspace.", ...(SOCIAL_PROFILES.length ? { sameAs: SOCIAL_PROFILES.map((profile) => profile.url) } : {}) }).replace(/</g, "\\u003c") }} />
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <div className="landing-footer-main">
           <div className="landing-footer-brand">

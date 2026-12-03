@@ -10,7 +10,7 @@ export const aiSearchReadiness: BlogPost = {
   primaryKeyword: "generative engine optimization",
   keywords: ["generative engine optimization", "GEO", "AEO", "answer engine optimization", "LLMO", "AI search optimization", "AI Overviews optimization", "ChatGPT SEO", "AI search visibility", "LLM SEO", "AI readiness check"],
   publishedAt: "2026-11-14",
-  updatedAt: "2026-11-14",
+  updatedAt: "2026-12-04",
   takeaways: [
     "GEO, AEO and LLMO all depend on pages that machines can read clearly and trust.",
     "SEO Studio's readiness report checks 12 signals from your latest site crawl, such as direct answer blocks, question-led headings and entity markup.",
@@ -19,6 +19,8 @@ export const aiSearchReadiness: BlogPost = {
   body: [
     { type: "p", text: "More and more searches end in an AI-written answer: Google AI Overviews, ChatGPT, Perplexity, Copilot. **Generative engine optimization (GEO)**, **answer engine optimization (AEO)** and **LLM optimization (LLMO)** are about making your pages easy for these systems to understand, trust and cite." },
     { type: "p", text: "SEO Studio checks this in two ways: crawl-based **readiness signals** for your own pages, and provider-based **AI search mention** reports that show what AI answers actually say." },
+
+    { type: "p", text: "Google's own advice is in [AI features and your website](https://developers.google.com/search/docs/appearance/ai-features). How these terms differ is covered in [GEO vs AEO vs LLMO vs SEO](/blog/geo-vs-aeo-vs-llmo)." },
 
     { type: "h2", id: "open-report", text: "Open your readiness report" },
     { type: "ol", items: [

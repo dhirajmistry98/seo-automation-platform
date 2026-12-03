@@ -6,7 +6,7 @@ import { Check, Copy } from "lucide-react";
 import { readJson } from "@/lib/read-json";
 import type { ChecklistItem } from "@/lib/mcp/checklist";
 
-const STATUS = { ready: "Ready", old: "Old", missing: "Missing", unknown: "Could not check" } as const;
+const STATUS = { ready: "Ready", old: "Old", missing: "Missing", optional: "Optional", unknown: "Could not check" } as const;
 export const reviewPrompt = (domain: string) => `Do a full SEO review of ${domain}. Read my live Google Search Console, Analytics and Bing data with get_live_seo_data and my saved reports with get_full_seo_review. Then give me a step-by-step plan to rank higher, with the exact changes for each page. List what was not connected or missing.`;
 
 /** Shows what the AI will find for the chosen website, and the prompt to send it. */
@@ -29,6 +29,7 @@ export function McpDataChecklist({ websites, domain, onChoose }: { websites: str
   if (!websites.length) return <div className="mcp-step"><h3>Add your website</h3><p>The AI can only read websites added to SEO Studio. <Link href="/dashboard/websites">Add a website</Link></p></div>;
   const current = result?.domain === domain ? result : null;
   const ready = current?.items?.filter((item) => item.status === "ready").length ?? 0;
+  const expected = current?.items?.filter((item) => item.status !== "optional").length ?? 0;
 
   return <div className="mcp-step">
     <h3>What the AI will find</h3>
@@ -37,10 +38,10 @@ export function McpDataChecklist({ websites, domain, onChoose }: { websites: str
     {!current && <p role="status">Checking your data…</p>}
     {current?.error && <p role="alert">{current.error}</p>}
     {current?.items && <>
-      <p><b>{ready} of {current.items.length}</b> kinds of data are ready.{current.verified ? "" : " Verify ownership to run audits."}</p>
+      <p><b>{ready} of {expected}</b> kinds of data are ready.{current.verified ? "" : " Verify ownership to run audits."}</p>
       <ul className="mcp-checklist">{current.items.map((item) => <li key={item.area}>
         <span className="mcp-state" data-status={item.status}>{STATUS[item.status]}</span>
-        <div><b>{item.label}</b><small>{item.status === "missing" ? item.howToGet : item.status === "unknown" ? "Try again shortly." : `${item.total} saved${item.newest ? ` · newest ${new Date(item.newest).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}`}</small></div>
+        <div><b>{item.label}</b><small>{item.status === "missing" || item.status === "optional" ? item.howToGet : item.status === "unknown" ? "Try again shortly." : `${item.total} saved${item.newest ? ` · newest ${new Date(item.newest).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}`}</small></div>
         {item.status !== "ready" && <Link href={item.href}>{item.status === "old" ? "Update" : "Open"}</Link>}
       </li>)}</ul>
     </>}

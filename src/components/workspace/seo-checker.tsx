@@ -34,6 +34,11 @@ export function SeoChecker({ websites, initialUrl, endpoint = "/api/seo-check", 
       const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || "The check failed. Please try again.");
       setResult(data as Result);
+      // Lets Analytics count how many visitors complete a free check. The checked address is not sent.
+      if (endpoint.startsWith("/api/public/")) {
+        const tracking = window as unknown as { gtag?: (...args: unknown[]) => void; dataLayer?: unknown[] };
+        if (tracking.gtag) tracking.gtag("event", "free_seo_check"); else tracking.dataLayer?.push({ event: "free_seo_check" });
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The check failed. Please try again.");
     } finally {

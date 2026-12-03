@@ -10,7 +10,7 @@ export const googleIntegrations: BlogPost = {
   primaryKeyword: "Google Search Console integration",
   keywords: ["Google Search Console integration", "GA4 integration", "Google Analytics 4 SEO", "Search Console data", "Merchant Center", "Google Business Profile", "SEO reporting dashboard", "organic search performance", "SEO data integration"],
   publishedAt: "2026-11-14",
-  updatedAt: "2026-11-14",
+  updatedAt: "2026-12-04",
   takeaways: [
     "Connections are made per website, so each site only shows its own data.",
     "Search Console shows real clicks, impressions, queries and positions from Google Search.",
@@ -19,6 +19,10 @@ export const googleIntegrations: BlogPost = {
   ],
   body: [
     { type: "p", text: "Audits tell you what could be better. Google's own data tells you what is actually happening: which searches bring visitors, which pages earn clicks, and what those visitors do. SEO Studio connects four Google services per website." },
+
+    { type: "h2", id: "what-is", text: "What is a Google Search Console integration?" },
+    { type: "p", text: "A **Search Console integration**, sometimes called a connector, lets another tool read your Search Console data with your permission, through the [Search Console API](https://developers.google.com/webmaster-tools). You sign in with Google, approve access and choose your property. Your password is never shared with the tool." },
+    { type: "p", text: "Before connecting, [add and verify your website in Search Console](https://support.google.com/webmasters/answer/34592). Without a verified property there is nothing to read." },
 
     { type: "h2", id: "services", text: "What each connection adds" },
     { type: "table", head: ["Service", "What you see"], rows: [
@@ -51,6 +55,8 @@ export const googleIntegrations: BlogPost = {
   faqs: [
     { question: "Why does it say 0 connected?", answer: "No Google service has been connected for that website yet. Open Google integrations & reports for the site and connect the services you use." },
     { question: "Can SEO Studio change my Google settings?", answer: "SEO Studio uses the connection to load reports for your website. Changes to your Google properties are made in Google's own tools." },
+    { question: "Is there a Search Console connector for AI assistants?", answer: "SEO Studio has a connection for AI apps that support remote MCP servers. After you approve it, the assistant can read the data of the websites your account can see, including connected Search Console figures." },
+    { question: "Why is there no data after connecting?", answer: "Check that you chose the property for this website. New properties and low-traffic sites can take days to show data." },
     { question: "Do I need all four services?", answer: "No. Connect only what you use. Search Console is the most useful for SEO; add GA4 for visitor behaviour, Merchant Center for online stores and Business Profile for local businesses." },
   ],
   related: ["getting-started-with-seo-studio", "page-speed-core-web-vitals", "wordpress-seo-plugin"],

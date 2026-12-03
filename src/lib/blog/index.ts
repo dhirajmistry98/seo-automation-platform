@@ -1,5 +1,6 @@
 import type { BlogBlock, BlogCategory, BlogPost } from "@/lib/blog/types";
 import { aiSearchReadiness } from "@/lib/blog/posts/ai-search-readiness";
+import { geoVsAeoVsLlmo } from "@/lib/blog/posts/geo-vs-aeo-vs-llmo";
 import { gettingStarted } from "@/lib/blog/posts/getting-started";
 import { googleIntegrations } from "@/lib/blog/posts/google-integrations";
 import { influencerMarketing } from "@/lib/blog/posts/influencer-marketing";
@@ -7,10 +8,12 @@ import { keywordResearch } from "@/lib/blog/posts/keyword-research";
 import { pageSpeed } from "@/lib/blog/posts/page-speed";
 import { seoActionPlan } from "@/lib/blog/posts/seo-action-plan";
 import { technicalSeoAudit } from "@/lib/blog/posts/technical-seo-audit";
+import { technicalSeoChecklist } from "@/lib/blog/posts/technical-seo-checklist";
+import { trackKeywordRankings } from "@/lib/blog/posts/track-keyword-rankings";
 import { wordpressPlugin } from "@/lib/blog/posts/wordpress-plugin";
 
 /** Pillar first, then newest first. */
-export const BLOG_POSTS: readonly BlogPost[] = [gettingStarted, technicalSeoAudit, pageSpeed, seoActionPlan, keywordResearch, aiSearchReadiness, googleIntegrations, wordpressPlugin, influencerMarketing]
+export const BLOG_POSTS: readonly BlogPost[] = [gettingStarted, technicalSeoAudit, pageSpeed, seoActionPlan, keywordResearch, aiSearchReadiness, googleIntegrations, wordpressPlugin, influencerMarketing, technicalSeoChecklist, trackKeywordRankings, geoVsAeoVsLlmo]
   .sort((a, b) => Number(Boolean(b.pillar)) - Number(Boolean(a.pillar)) || b.publishedAt.localeCompare(a.publishedAt));
 
 export const BLOG_CATEGORIES: readonly BlogCategory[] = ["Getting started", "Site audits", "Performance", "Research & rankings", "AI search (GEO)", "Integrations", "Team workflow", "Influencer marketing"];

@@ -93,6 +93,7 @@ export default async function GuidePage() {
             <p className="marketing-guide-eyebrow"><span aria-hidden="true" /> FIRST-TIME USER GUIDE</p>
             <h1>Search growth, with a plan you can follow.</h1>
             <p className="marketing-guide-lede">Learn how SEO Studio works, what the platform offers, how to build toward better search visibility, and how brands and creators can collaborate.</p>
+            <p className="marketing-guide-lede">By the SEO Studio Editorial Team · Updated <time dateTime="2026-12-04">4 December 2026</time></p>
             <div className="marketing-guide-hero-actions">
               <Link href="#first-steps" className="button-primary">Start with the first steps <ArrowRight size={15} aria-hidden="true" /></Link>
               <Link href="/#home" className="marketing-guide-text-link">Back to SEO Studio</Link>

@@ -10,7 +10,7 @@ export const technicalSeoAudit: BlogPost = {
   primaryKeyword: "website SEO audit",
   keywords: ["website SEO audit", "technical SEO audit", "SEO audit tool", "site audit", "SEO health check", "website crawler", "broken link checker", "noindex check", "canonical tag checker", "meta description checker", "hreflang checker"],
   publishedAt: "2026-11-14",
-  updatedAt: "2026-11-14",
+  updatedAt: "2026-12-04",
   takeaways: [
     "Verify your site, then select Run site audit in SEO tools. Progress shows live and you can cancel a running crawl.",
     "Findings are grouped as critical, warning or notice, with an SEO Health score and a data-confidence note.",
@@ -19,6 +19,8 @@ export const technicalSeoAudit: BlogPost = {
   ],
   body: [
     { type: "p", text: "A **technical SEO audit** checks whether search engines can reach, read and index your pages, and whether each page sends clear signals about what it is. SEO Studio's site audit crawls your verified website and reports exactly which pages have which problems." },
+
+    { type: "p", text: "For Google's own guidance on crawling, see [the robots.txt introduction](https://developers.google.com/search/docs/crawling-indexing/robots/intro)." },
 
     { type: "h2", id: "run-audit", text: "How to run the audit" },
     { type: "ol", items: [

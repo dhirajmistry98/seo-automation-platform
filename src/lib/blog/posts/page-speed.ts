@@ -10,7 +10,7 @@ export const pageSpeed: BlogPost = {
   primaryKeyword: "page speed test",
   keywords: ["page speed test", "website speed test", "Core Web Vitals", "PageSpeed Insights", "Lighthouse score", "LCP", "INP", "CLS", "mobile page speed", "improve website speed"],
   publishedAt: "2026-11-14",
-  updatedAt: "2026-11-14",
+  updatedAt: "2026-12-04",
   takeaways: [
     "Select Mobile or Desktop and Run PageSpeed to load Google Lighthouse scores and opportunities.",
     "Good Core Web Vitals: LCP within 2.5 s, INP within 200 ms, CLS below 0.1.",
@@ -20,6 +20,7 @@ export const pageSpeed: BlogPost = {
   body: [
     { type: "p", text: "Slow pages lose visitors and can hold back rankings. SEO Studio runs **Google PageSpeed (Lighthouse)** tests for your verified website and saves every result to the site's history." },
 
+    { type: "p", text: "Google explains the measures in [Web Vitals](https://web.dev/articles/vitals)." },
     { type: "h2", id: "run-test", text: "How to run a page speed test" },
     { type: "ol", items: [
       "Open **SEO tools** and find your verified website.",

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/safe-image";
-import { Activity, ArrowDown, ChartLine, FileText, Globe, ZoomIn, ArrowUpRight, BadgeCheck, BarChart3, Blocks, Bot, Building2, Camera, ChartNoAxesCombined, ChevronDown, FileCheck2, Info, MapPin, SearchCheck, ShieldCheck, UserRound, UsersRound, Waypoints } from "lucide-react";
+import { Activity, ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, BarChart3, Blocks, Bot, Building2, Camera, ChartLine, ChartNoAxesCombined, ChevronDown, FileCheck2, FileText, Globe, Info, MapPin, SearchCheck, ShieldCheck, UserRound, UsersRound, Waypoints, ZoomIn } from "lucide-react";
 import { BRAND, ROUTES, SOCIAL_PROFILES } from "@/lib/marketing";
 import { siteUrl } from "@/lib/site-url";
+import { getPost } from "@/lib/blog";
 import clientPromise from "@/lib/mongodb";
 import { LISTABLE_CREATOR_STATUS, profileTier } from "@/lib/marketplace/core";
 import { ScrollCue } from "./scroll-cue";
@@ -491,6 +492,25 @@ export function SiteFooter({ updated }: { updated?: string } = {}) {
   );
 }
 
+const HOME_GUIDES = ["technical-seo-audit-checklist", "how-to-track-keyword-rankings", "geo-vs-aeo-vs-llmo"];
+
+/** Links from the homepage to the guides, so visitors and search engines find them quickly. */
+export function LatestGuides() {
+  const posts = HOME_GUIDES.flatMap((slug) => getPost(slug) ?? []);
+  return (
+    <section className="home-guides" aria-labelledby="home-guides-title">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <h2 id="home-guides-title">Free guides and tools</h2>
+        <div className="home-guides-grid">
+          <Link href="/free-seo-check"><strong>Free SEO checker</strong><span>Check any public page now, with no account.</span></Link>
+          {posts.map((post) => <Link key={post.slug} href={`/blog/${post.slug}`}><strong>{post.metaTitle}</strong><span>{post.excerpt}</span></Link>)}
+        </div>
+        <Link href="/blog" className="home-guides-all">All articles <ArrowRight size={14} aria-hidden="true" /></Link>
+      </div>
+    </section>
+  );
+}
+
 export function HomePageContent() {
   return (
     <>
@@ -506,6 +526,7 @@ export function HomePageContent() {
       <IntegrationsSection />
       <GettingStartedSection />
       <FAQSection />
+      <LatestGuides />
       <FinalCTA />
       <HomeMotion />
     </>

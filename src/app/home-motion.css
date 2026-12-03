@@ -57,3 +57,14 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-example *, .landing-faq-item::details-content { animation: none !important; transition: none !important; }
 }
+
+/* Links to the guides near the end of the homepage. */
+.home-guides { background: #f9f7f4; padding: 64px 0; color: #1d1a17; }
+.home-guides h2 { margin: 0 0 20px; color: #1d1a17; font-size: clamp(22px, 3vw, 30px); line-height: 1.25; }
+.home-guides-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.home-guides-grid a { display: grid; gap: 8px; align-content: start; border: 1px solid #eadfd3; border-radius: 14px; background: #fff; padding: 18px; color: inherit; text-decoration: none; }
+.home-guides-grid a:hover { border-color: #c2410c; }
+.home-guides-grid strong { font-size: 15px; line-height: 1.4; }
+.home-guides-grid span { color: #6f665e; font-size: 13px; line-height: 1.6; }
+.home-guides-all { display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; color: #c2410c; font-size: 14px; font-weight: 600; }
+.home-guides a:focus-visible { outline: 2px solid #c2410c; outline-offset: 3px; }

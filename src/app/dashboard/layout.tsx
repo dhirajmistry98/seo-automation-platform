@@ -33,6 +33,8 @@ import "./styles/14-fixes.css";
 import "./styles/15-ai-connections.css";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SiteAssistant } from "@/components/workspace/site-assistant";
+import { SignupEvent } from "@/components/analytics/signup-event";
+import { isNewAccount } from "@/lib/analytics-events";
 
 export const instant = false;
 
@@ -66,5 +68,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <main className="workspace-main workspace-main-redesign workspace-route-main ws2-main">{siteCount === null && <div className="workspace-alert" role="status">We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support.</div>}{children}<footer className="workspace-footer"><span>{BRAND.name} · SEO workspace</span><Link href="/">Back to the website</Link></footer></main>
     </div>
     <SiteAssistant />
+    {isNewAccount(user.id ?? "") && <SignupEvent />}
   </div>;
 }

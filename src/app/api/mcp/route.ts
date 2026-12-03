@@ -10,12 +10,17 @@ import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { readJsonLimited } from "@/lib/security/request";
 import type { Db } from "mongodb";
 import { hashOAuthValue, mcpOrigin, mcpResourceUrl } from "@/lib/mcp/oauth";
+import { AREA_IDS, REVIEW_PROMPT, areaPage, fullReview } from "@/lib/mcp/review";
+import { gradeSite } from "@/lib/seo/grade-server";
 
 export const maxDuration = 60;
 const PROTOCOL_VERSION = "2026-07-28";
 const LEGACY_VERSION = "2025-11-25";
 const LEGACY_VERSIONS = [LEGACY_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "SEO Studio", version: "1.0.0" };
+const SERVER_INFO = { name: "SEO Studio", version: "1.1.0" };
+const READ_FIRST = "Before giving any advice about a website, call get_full_seo_review, then read every area marked more=true with get_site_data. Say which data is missing.";
+const RESEARCH_TOOLS = ["suggest_keyword_ideas", "discover_competitors", "run_graded_report"];
+const PROMPTS = [{ name: "full_seo_review", title: "Full SEO review", description: "Read all saved SEO data for a website first, then advise.", arguments: [{ name: "domain", description: "The website to review.", required: false }] }];
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -29,6 +34,9 @@ type RpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: 
 type SiteDoc = { domain: string; name?: string; organizationId?: unknown; ownerId?: string; lastAudit?: Record<string, unknown>; primaryKeywords?: unknown; [key: string]: unknown };
 
 const TOOLS = [
+  { name: "get_full_seo_review", description: "START HERE. Lists everything saved for a website: what is available, what is missing, how old it is, and the first rows of each area (audits, issues, tasks, pages, Search Console, Analytics, PageSpeed, health history, GEO readiness, AI answers, backlinks, uploaded research, competitors).", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." } }, required: ["domain"], additionalProperties: false } },
+  { name: "get_site_data", description: "Read all rows of one data area, one page at a time. Keep requesting the next page while hasMore is true.", inputSchema: { type: "object", properties: { domain: { type: "string" }, area: { type: "string", enum: AREA_IDS }, page: { type: "integer", minimum: 1 } }, required: ["domain", "area"], additionalProperties: false } },
+  { name: "run_graded_report", description: "Check up to 10 live pages of the website now and return grades, problems, how to fix them and social profile links. Nothing is saved.", inputSchema: { type: "object", properties: { domain: { type: "string" }, pages: { type: "integer", minimum: 1, maximum: 10 } }, required: ["domain"], additionalProperties: false } },
   { name: "list_websites", description: "List websites this account can read. The list reflects current workspace membership and permissions.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "get_site_snapshot", description: "Read the latest saved audit summary, Search Console query data, and crawled page examples for one accessible website.", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_keyword_opportunities", description: "Read evidence-based keyword quick wins and content gaps from the website's saved Search Console and crawl data. Does not invent search volume.", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." } }, required: ["domain"], additionalProperties: false } },
@@ -81,7 +89,7 @@ async function listWebsites(db: Db, userId: string) {
 }
 
 async function runTool(db: Db, userId: string, scopes: string[], name: string, args: Record<string, unknown>) {
-  if (["suggest_keyword_ideas", "discover_competitors"].includes(name) && !scopes.includes("seo:research")) throw new Error("This AI client was not approved for SEO research. Reconnect and grant the research scope.");
+  if (RESEARCH_TOOLS.includes(name) && !scopes.includes("seo:research")) throw new Error("This AI client was not approved for SEO research. Reconnect and grant the research scope.");
   if (name === "list_websites") return { websites: await listWebsites(db, userId) };
   const domain = cleanDomain(args.domain);
   if (!domain) throw new Error("Pass a valid domain returned by list_websites.");
@@ -118,6 +126,18 @@ async function runTool(db: Db, userId: string, scopes: string[], name: string, a
     const loaded = await loadKeywordStrategy(db, site);
     if (!loaded) return { domain, available: false, note: "Connect Search Console and run a query report to generate keyword opportunities from real impressions and positions." };
     return { domain, source: "Google Search Console plus saved crawl pages", generatedAt: loaded.generatedAt, totals: loaded.strategy.totals, quickWins: loaded.strategy.quickWins, contentGaps: loaded.strategy.contentGaps, note: "Search volumes and difficulty are not inferred from Search Console." };
+  }
+
+  if (name === "get_full_seo_review") return fullReview(db, site);
+  if (name === "get_site_data") return areaPage(db, site, String(args.area || ""), Number(args.page) || 1);
+
+  if (name === "run_graded_report") {
+    const { website: researchSite } = await findAccessibleWebsite(db, userId, domain, "research.run");
+    if (!researchSite) throw new Error("This account does not have permission to run research for that website.");
+    const limit = await consumeRateLimit(db, "website-grade", userId, 15, 10 * 60_000);
+    if (!limit.allowed) throw new Error(`Report limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    const report = await gradeSite(`https://${domain}`, Math.min(10, Math.max(1, Number(args.pages) || 5)));
+    return { domain, checkedAt: report.checkedAt, pagesChecked: report.pages.length, pagesFound: report.discovered, grade: report.grade, score: report.score, categories: report.categories, social: report.social, brokenPages: report.broken, issues: report.issues.map((issue) => ({ name: issue.name, category: issue.category, impact: issue.impact, why: issue.why, fix: issue.fix, affected: issue.failures.length, examples: issue.failures.slice(0, 5) })), note: "Based on the HTML and server replies of the pages checked." };
   }
 
   if (name === "get_saved_research_imports") {
@@ -264,19 +284,24 @@ export async function POST(request: Request) {
   if (method === "notifications/initialized") return new Response(null, { status: 202, headers: CORS_HEADERS });
   if (method === "server/discover") return rpcResult(rpc.id, {
     protocolVersions: [PROTOCOL_VERSION, ...LEGACY_VERSIONS],
-    capabilities: { tools: { listChanged: false } },
-    instructions: "SEO Studio provides read-only access to saved websites and reports this account can view. Use list_websites, then request only the website data needed. Competitor discovery searches live public Google results and saves a dated report. Data access follows current workspace permissions and the scopes approved by the user.",
+    capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+    instructions: READ_FIRST + " SEO Studio provides read-only access to saved websites and reports this account can view. Use list_websites, then request only the website data needed. Competitor discovery searches live public Google results and saves a dated report. Data access follows current workspace permissions and the scopes approved by the user.",
   }, modern);
   if (method === "initialize") {
     const version = typeof params.protocolVersion === "string" ? params.protocolVersion : LEGACY_VERSION;
     const supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
     const negotiated = supported.includes(version) ? version : LEGACY_VERSION;
-    return rpcResult(rpc.id, { protocolVersion: negotiated, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: "Read-only access to SEO data for websites this account can view. Use list_websites to discover the available domains." }, false);
+    return rpcResult(rpc.id, { protocolVersion: negotiated, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: READ_FIRST + " Read-only access to SEO data for websites this account can view. Use list_websites to discover the available domains." }, false);
   }
   if (method === "ping") return rpcResult(rpc.id, {}, modern);
   if (method === "tools/list") {
-    const tools = TOOLS.filter((tool) => !["suggest_keyword_ideas", "discover_competitors"].includes(tool.name) || scopes.includes("seo:research"));
+    const tools = TOOLS.filter((tool) => !RESEARCH_TOOLS.includes(tool.name) || scopes.includes("seo:research"));
     return rpcResult(rpc.id, { tools, ...(modern ? { ttlMs: 300_000, cacheScope: "user" } : {}) }, modern);
+  }
+  if (method === "prompts/list") return rpcResult(rpc.id, { prompts: PROMPTS }, modern);
+  if (method === "prompts/get") {
+    if (params.name !== "full_seo_review") return rpcError(rpc.id, -32602, "Unknown prompt.");
+    return rpcResult(rpc.id, { description: PROMPTS[0].description, messages: [{ role: "user", content: { type: "text", text: REVIEW_PROMPT(cleanDomain(argsOf(params).domain)) } }] }, modern);
   }
   if (method !== "tools/call") return rpcError(rpc.id, -32601, "Method not found.", modern ? 404 : 200);
   if (typeof params.name !== "string" || !TOOLS.some((tool) => tool.name === params.name)) return rpcResult(rpc.id, toolError("Unknown tool. Use tools/list to see available read-only tools.", modern), modern);

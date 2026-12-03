@@ -47,6 +47,7 @@ function apps(url: string, key: string): App[] {
 }
 
 const PROMPTS = [
+  "Do a full SEO review of example.com. Read all my SEO data first with get_full_seo_review, then tell me what to do.",
   "List my websites in SEO Studio.",
   "Give me a snapshot of example.com and tell me what to fix first. Say which data is missing.",
   "Which keywords for example.com are closest to page one? Use only the saved data.",
@@ -58,6 +59,7 @@ const PROBLEMS = [
   ["The tools do not appear", "Check the address ends with /api/mcp, then remove the server, add it again and start a new chat."],
   ["“Request limit reached”", "The limit is 120 requests a minute. Wait a moment."],
   ["The AI says there is no data", "Connect Google and run a site audit first. The AI mostly reads reports already saved."],
+  ["The AI answers without reading your data", "Ask: “Run get_full_seo_review first.” If the new tools are missing, remove the server and add it again."],
 ];
 
 export function McpGuide({ endpoint, token }: { endpoint: string; token: string }) {
@@ -86,11 +88,14 @@ export function McpGuide({ endpoint, token }: { endpoint: string; token: string 
     {PROMPTS.map((prompt) => <div key={prompt}>{code(prompt)}</div>)}
 
     <h3>What the AI can use</h3>
+    <p>It is told to read everything first: what is saved, what is missing and how old it is. Then it reads long lists page by page.</p>
     <ul>
+      <li>Audits, open issues, tasks, PageSpeed results, health history, GEO readiness and AI answer checks.</li>
+      <li>A live graded report of up to 10 pages.</li>
       <li>Your list of websites, the latest audit summary, Search Console and Analytics reports, crawled pages and WordPress posts.</li>
       <li>Keyword opportunities, saved backlink checks, uploaded research reports and your site knowledge.</li>
       <li>Google keyword suggestions and competitor discovery, which runs a live search and saves a report.</li>
-      <li>Not included yet: the full issue list, tasks, PageSpeed results, graded reports and AI visibility checks.</li>
+      <li>It cannot see passwords, Google sign-in tokens, other people’s websites or your widget leads.</li>
     </ul>
 
     <h3>Keep it safe</h3>

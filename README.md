@@ -1,4 +1,4 @@
-# SEO Studio
+# SEO Studio.
 
 SEO Studio is a Next.js application backed by MongoDB. The workspace has separate Overview, Websites, SEO tools, Research, Integrations, and Account pages, with shared navigation and organization-aware access. It includes account sign-in, DNS ownership verification, a bounded first-party crawler and SEO audit, historical audit storage, an SEO health score, issue-to-task generation, team task assignment and discussion, provider-backed SEO research, and Google PageSpeed Insights.
 

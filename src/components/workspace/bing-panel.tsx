@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { readJson } from "@/lib/read-json";
+import { useSavedReportAutoRefresh } from "@/lib/use-saved-report-auto-refresh";
 
 type Row = { name: string; clicks: number; impressions: number; position: number | null };
 type Performance = { queries: Row[]; pages: Row[]; traffic: Array<{ date: string; clicks: number; impressions: number }>; generatedAt?: string };
@@ -65,6 +66,8 @@ export function BingPerformance({ domain }: { domain: string }) {
   const total = data?.traffic.reduce((sum, day) => ({ clicks: sum.clicks + day.clicks, impressions: sum.impressions + day.impressions }), { clicks: 0, impressions: 0 });
   async function connect(apiKey: string) { const result = await send<{ connected: boolean; siteUrl: string }>("connect", { apiKey }); if (result) setStatus(result); }
   async function load() { const result = await send<Performance>("performance"); if (result) setData(result); }
+  async function refreshSaved() { if (!data || busy) return; const result = await send<Performance>("performance"); if (result) setData(result); }
+  useSavedReportAutoRefresh(data?.generatedAt, refreshSaved);
   async function disconnect() { if (window.confirm("Disconnect Bing from this website?") && await send("disconnect")) { setData(null); setStatus({ connected: false, siteUrl: null }); } }
   return <section className="workspace-panel gin" aria-label="Bing search performance">
     {error && <p role="alert" className="gin-error">{error}</p>}
@@ -75,7 +78,7 @@ export function BingPerformance({ domain }: { domain: string }) {
       </div>
       {data && total ? <div role="status">
         <div className="gin-grid"><article className="gin-stat"><small>Clicks</small><strong>{n(total.clicks)}</strong></article><article className="gin-stat"><small>Impressions</small><strong>{n(total.impressions)}</strong></article></div>
-        <p className="gin-empty">{data.traffic.length ? `Totals from ${data.traffic[0].date} to ${data.traffic[data.traffic.length - 1].date}.` : "No daily traffic yet."} Bing updates daily totals every day, and searches and pages every week.{data.generatedAt && ` Last loaded ${new Date(data.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`}</p>
+        <p className="gin-empty">{data.traffic.length ? `Totals from ${data.traffic[0].date} to ${data.traffic[data.traffic.length - 1].date}.` : "No daily traffic yet."} Bing updates daily totals every day, and searches and pages every week. This saved report refreshes automatically after 24 hours.{data.generatedAt && ` Last loaded ${new Date(data.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`}</p>
         <Table title="Searches" label="Search" rows={data.queries} /><Table title="Pages" label="Page" rows={data.pages} />
       </div> : <div className="gin-start"><strong>No report loaded</strong><p>Select <b>Load report</b> to read your data from Bing.</p></div>}
     </>}

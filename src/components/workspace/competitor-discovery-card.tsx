@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ExternalLink, LoaderCircle, Search, Sparkles } from "lucide-react";
+import { useSavedReportAutoRefresh, WEEKLY_REPORT_REFRESH_MS } from "@/lib/use-saved-report-auto-refresh";
 
 type Competitor = { domain: string; name: string; reason: string; sharedKeywords: string[]; topPosition: number | null; sources: Array<{ title: string; url: string; keyword: string; position?: number }> };
 type Report = { provider: string; query: string; fetchedAt: string; result: Competitor[] };
@@ -11,13 +12,13 @@ function safeHref(value: string) {
   catch { return ""; }
 }
 
-export function CompetitorDiscoveryCard({ domain, initialReport }: { domain: string; initialReport: Report | null }) {
+export function CompetitorDiscoveryCard({ domain, initialReport, canRun = false }: { domain: string; initialReport: Report | null; canRun?: boolean }) {
   const [report, setReport] = useState(initialReport);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function discover() {
+  async function discover(automatic = false) {
     setLoading(true); setError(""); setNotice("");
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/research`, {
@@ -26,14 +27,16 @@ export function CompetitorDiscoveryCard({ domain, initialReport }: { domain: str
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Competitors could not be discovered.");
       setReport(data.report as Report);
-      setNotice(data.requestNotice || "Search completed.");
+      setNotice(automatic ? "Saved competitor results were automatically refreshed from live Google Search." : data.requestNotice || "Search completed.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Competitors could not be discovered."); }
     finally { setLoading(false); }
   }
 
+  useSavedReportAutoRefresh(canRun ? report?.fetchedAt : null, () => discover(true), WEEKLY_REPORT_REFRESH_MS);
+
   return <section className="workspace-section competitor-discovery" aria-labelledby="competitor-discovery-title">
     <header className="competitor-discovery-header"><span><Search size={17} aria-hidden="true" /></span><div><p className="workspace-eyebrow">LIVE SEARCH</p><h2 id="competitor-discovery-title">Discover competitors</h2><p>Search Google for businesses ranking on the same saved topics as {domain}.</p></div><button type="button" onClick={() => void discover()} disabled={loading}><span>{loading ? <LoaderCircle className="site-spin" size={15} /> : <Sparkles size={15} />}</span>{loading ? "Searching…" : report ? "Search again" : "Find competitors"}</button></header>
-    <p className="competitor-discovery-note">Uses your saved primary keywords, Search Console queries and crawled homepage title. Search results are a dated snapshot; confirm each match before treating it as a direct competitor. Backlink counts require a connected backlink data provider or saved backlink imports.</p>
+    <p className="competitor-discovery-note">Uses your saved primary keywords, Search Console queries and crawled homepage title. After your first search, this snapshot refreshes weekly from Google Search and may use your search provider quota. Confirm each match before treating it as a direct competitor. Backlink counts require a connected backlink data provider or saved backlink imports.</p>
     {error && <p className="competitor-discovery-alert" role="alert">{error}</p>}
     {notice && <p className="competitor-discovery-success" role="status">{notice}</p>}
     {report && <>

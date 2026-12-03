@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readJson } from "@/lib/read-json";
 
-type State = "checking" | "working" | "not-connected" | "no-property" | "failed" | "empty";
+type State = "checking" | "working" | "not-connected" | "no-property" | "failed" | "empty" | "prompt" | "complete";
 
 /**
- * Connecting Google only saves a login. This pulls the first Search Console report for the site, once, then refreshes the page.
- * Rendered where a page has no Search Console data, or where the saved data is old. Does nothing when Search Console is not connected.
+ * An explicit first run saves Search Console data; stale saved reports refresh on return.
+ * Rendered where a page has no Search Console data, or where the saved data is old.
  */
 export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: string; refreshing?: boolean }) {
   const router = useRouter();
-  const [state, setState] = useState<State>("checking");
+  const [state, setState] = useState<State>(refreshing ? "checking" : "prompt");
   const [message, setMessage] = useState("");
   const [others, setOthers] = useState<string[]>([]);
   const started = useRef(false);
@@ -45,6 +45,7 @@ export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: 
         requestReport({ dimension: "date", startDate, endDate, compare: false }),
       ]);
       if (!queryReport?.rowCount && !dailyReport?.rowCount) { setState("empty"); return; }
+      setState("complete");
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load Search Console data."); setState("failed"); }
   }, [base, domain, router]);
@@ -52,17 +53,29 @@ export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    // Keep first-run behavior explicit. Automatic refresh is only for reports
+    // that the user has already asked us to load and save.
+    if (!refreshing) return;
     let tried = false;
     // One automatic attempt per day in each tab, so a failing connection is not retried on every visit.
     const key = `gsc-sync:${domain}:${new Date().toISOString().slice(0, 10)}`;
     try { tried = sessionStorage.getItem(key) === "1"; sessionStorage.setItem(key, "1"); } catch {}
-    if (tried) { setState("failed"); setMessage(refreshing ? "The figures below could not be refreshed today." : "Search Console data has not loaded yet."); return; }
-    void sync();
+    if (tried) {
+      const timer = window.setTimeout(() => {
+        setState("failed");
+        setMessage("The figures below could not be refreshed today.");
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => void sync(), 0);
+    return () => window.clearTimeout(timer);
   }, [domain, refreshing, sync]);
 
   if (state === "checking") return null;
   return <div className="gsc-sync" role="status">
     {state === "working" && <p>{refreshing ? "Getting the latest figures from Search Console…" : "Loading your Search Console data…"}</p>}
+    {state === "prompt" && <><p>No Search Console report has been saved yet. Run it once to save search data for this website.</p><button type="button" onClick={() => void sync()}>Run first Search Console report</button></>}
+    {state === "complete" && <p>Search Console data saved. Refreshing your dashboard…</p>}
     {state === "not-connected" && <p>Search Console is not connected for this site. <Link href="/dashboard/integrations">Connect Google</Link></p>}
     {state === "no-property" && <p>The connected Google account has no Search Console property for {domain}.{others.length > 0 && <> It can see: {others.slice(0, 5).join(", ")}.</>} <Link href="/dashboard/integrations">Reconnect with another account</Link></p>}
     {state === "empty" && <p>Search Console is connected, but Google has no search data for {domain} yet. New or low-traffic sites can take a few days.</p>}

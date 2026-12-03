@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, BarChart3, ChevronDown, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { readJson } from "@/lib/read-json";
 import { GoogleIndexingPanel } from "@/components/workspace/google-indexing-panel";
+import { useSavedReportAutoRefresh } from "@/lib/use-saved-report-auto-refresh";
 
 type Service = { service: string; label: string; status: string; providerEmail?: string | null };
 type Property = { siteUrl: string; permissionLevel?: string };
@@ -14,6 +15,19 @@ type GoogleAccount = { name: string; accountName?: string; title?: string };
 type AnalyticsProperty = { property: string; displayName: string };
 type MerchantResult = { productPerformanceView?: { date?: { year?: number; month?: number; day?: number }; clicks?: string; impressions?: string; clickThroughRate?: number; conversions?: number } };
 type BusinessLocation = { name: string; title?: string; storefrontAddress?: { locality?: string; regionCode?: string } };
+type SearchReportOptions = { property: string; dimension: string; startDate?: string; endDate?: string; country?: string; compare?: boolean };
+type AnalyticsReportOptions = { propertyId: string; startDate?: string; endDate?: string };
+function latestDateRange(startDate?: string, endDate?: string, lagDays = 1) {
+  if (!startDate || !endDate) return {};
+  const from = Date.parse(`${startDate}T00:00:00Z`);
+  const to = Date.parse(`${endDate}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return {};
+  const day = 86_400_000;
+  const span = Math.round((to - from) / day) + 1;
+  const latestEnd = new Date(Date.now() - lagDays * day).toISOString().slice(0, 10);
+  const latestStart = new Date(Date.parse(`${latestEnd}T00:00:00Z`) - (span - 1) * day).toISOString().slice(0, 10);
+  return { startDate: latestStart, endDate: latestEnd };
+}
 export function GoogleDataCard({ domain, canConnect }: { domain: string; canConnect: boolean }) {
   const [services, setServices] = useState<Service[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
@@ -23,21 +37,27 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
   const [dimension, setDimension] = useState("query");
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [searchReportLoaded, setSearchReportLoaded] = useState(false);
+  const [searchGeneratedAt, setSearchGeneratedAt] = useState<string | null>(null);
+  const [searchRefreshOptions, setSearchRefreshOptions] = useState<SearchReportOptions | null>(null);
   const [analyticsPropertyId, setAnalyticsPropertyId] = useState("");
   const [analyticsProperties, setAnalyticsProperties] = useState<AnalyticsProperty[]>([]);
   const [searchComparison, setSearchComparison] = useState<SearchComparison[]>([]);
   const [searchOpportunityCount, setSearchOpportunityCount] = useState(0);
   const [analyticsReport, setAnalyticsReport] = useState<{ rows?: Array<{ dimensionValues?: Array<{ value?: string }>; metricValues?: Array<{ value?: string }> }>; comparison?: Record<string, { current: number; previous: number; changePercent: number | null }>; landingPages?: Array<{ dimensionValues?: Array<{ value?: string }>; metricValues?: Array<{ value?: string }> }>; dateRange?: { startDate: string; endDate: string }; previousDateRange?: { startDate: string; endDate: string } } | null>(null);
   const [analyticsReportLoaded, setAnalyticsReportLoaded] = useState(false);
+  const [analyticsGeneratedAt, setAnalyticsGeneratedAt] = useState<string | null>(null);
+  const [analyticsRefreshOptions, setAnalyticsRefreshOptions] = useState<AnalyticsReportOptions | null>(null);
   const [merchantAccounts, setMerchantAccounts] = useState<GoogleAccount[]>([]);
   const [merchantAccountId, setMerchantAccountId] = useState("");
   const [merchantRows, setMerchantRows] = useState<MerchantResult[]>([]);
   const [merchantReportLoaded, setMerchantReportLoaded] = useState(false);
+  const [merchantGeneratedAt, setMerchantGeneratedAt] = useState<string | null>(null);
   const [businessAccounts, setBusinessAccounts] = useState<GoogleAccount[]>([]);
   const [businessAccount, setBusinessAccount] = useState("");
   const [businessLocations, setBusinessLocations] = useState<BusinessLocation[]>([]);
   const [businessLocation, setBusinessLocation] = useState("");
   const [businessSeries, setBusinessSeries] = useState<Record<string, unknown> | null>(null);
+  const [businessGeneratedAt, setBusinessGeneratedAt] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   // Each report section keeps its own message so one service's error never hides another's.
   const [analyticsMessage, setAnalyticsMessage] = useState("");
@@ -90,6 +110,8 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
             setSearchComparison(saved.comparisonRows || []);
             setSearchOpportunityCount((saved.queryOpportunities || []).length);
             setSearchReportLoaded(true);
+            setSearchGeneratedAt(saved.generatedAt || null);
+            setSearchRefreshOptions({ property: saved.property, dimension: saved.dimension || "query", startDate: saved.startDate, endDate: saved.endDate, country: saved.country, compare: saved.previousDateRange !== null });
             setMessage(`Saved Search Console report restored${saved.generatedAt ? ` · last loaded ${new Date(saved.generatedAt).toLocaleString("en-IN")}` : ""}.`);
           }
         }
@@ -116,6 +138,8 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
           if (saved?.report && savedId === selectedId) {
             setAnalyticsReport(saved.report);
             setAnalyticsReportLoaded(true);
+            setAnalyticsGeneratedAt(saved.generatedAt || null);
+            setAnalyticsRefreshOptions({ propertyId: savedId, startDate: saved.startDate, endDate: saved.endDate });
             setAnalyticsMessage(`Saved GA4 report restored${saved.generatedAt ? ` · last loaded ${new Date(saved.generatedAt).toLocaleString("en-IN")}` : ""}.`);
           }
         }
@@ -128,7 +152,7 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/search-console`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ property, dimension }) });
       const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not load the Search Console report. Check that your property is connected.");
-      setRows(data.report.rows || []); setSearchComparison(data.report.comparisonRows || []); setSearchOpportunityCount((data.report.queryOpportunities || []).length); setSearchReportLoaded(true); setMessage(`${data.report.rowCount} rows from ${data.report.startDate} through ${data.report.endDate}; compared with the previous period.`);
+      setRows(data.report.rows || []); setSearchComparison(data.report.comparisonRows || []); setSearchOpportunityCount((data.report.queryOpportunities || []).length); setSearchReportLoaded(true); setSearchGeneratedAt(data.report.generatedAt || null); setSearchRefreshOptions({ property: data.report.property, dimension: data.report.dimension, startDate: data.report.startDate, endDate: data.report.endDate, country: data.report.country, compare: data.report.previousDateRange !== null }); setMessage(`${data.report.rowCount} rows from ${data.report.startDate} through ${data.report.endDate}; compared with the previous period.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the Search Console report. Check that your property is connected."); } finally { setBusy(false); }
   }
   async function runAnalytics() {
@@ -136,7 +160,7 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/analytics`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ propertyId: analyticsPropertyId }) });
       const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not load the Google Analytics report. Check that your GA4 property is connected.");
-      setAnalyticsReport(data.report); setAnalyticsReportLoaded(true); setAnalyticsMessage(`GA4 Organic Search report loaded for ${data.report.dateRange.startDate} through ${data.report.dateRange.endDate}, compared with the prior period.`);
+      setAnalyticsReport(data.report); setAnalyticsReportLoaded(true); setAnalyticsGeneratedAt(data.generatedAt || null); setAnalyticsRefreshOptions({ propertyId: data.propertyId, startDate: data.startDate, endDate: data.endDate }); setAnalyticsMessage(`GA4 Organic Search report loaded for ${data.report.dateRange.startDate} through ${data.report.dateRange.endDate}, compared with the prior period.`);
     } catch (error) { setAnalyticsMessage(error instanceof Error ? error.message : "Could not load the Google Analytics report. Check that your GA4 property is connected."); } finally { setBusy(false); }
   }
   async function loadMerchantAccounts() {
@@ -161,7 +185,7 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
   }
   async function runMerchantReport() {
     setBusy(true); setMerchantMessage("");
-    try { const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/merchant-center`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: merchantAccountId }) }); const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not load the Merchant Center report. Check your account connection and try again."); setMerchantRows(data.report.results || []); setMerchantReportLoaded(true); setMessage(`Merchant report loaded for ${data.startDate} through ${data.endDate}.`); }
+    try { const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/merchant-center`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: merchantAccountId }) }); const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not load the Merchant Center report. Check your account connection and try again."); setMerchantRows(data.report.results || []); setMerchantReportLoaded(true); setMerchantGeneratedAt(data.generatedAt || null); setMessage(`Merchant report loaded for ${data.startDate} through ${data.endDate}.`); }
     catch (error) { setMerchantMessage(error instanceof Error ? error.message : "Could not load the Merchant Center report. Check your account connection and try again."); } finally { setBusy(false); }
   }
   async function loadBusinessAccounts() {
@@ -177,14 +201,14 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
   }
   async function runBusinessReport() {
     setBusy(true); setMessage("");
-    try { const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/business-profile`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locationName: businessLocation }) }); const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not load the Business Profile report. Check your location selection and try again."); setBusinessSeries(data.report); setMessage(`Business Profile report loaded through ${data.endDate.year}-${data.endDate.month}-${data.endDate.day}.`); }
+    try { const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/business-profile`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locationName: businessLocation }) }); const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not load the Business Profile report. Check your location selection and try again."); setBusinessSeries(data.report); setBusinessGeneratedAt(data.generatedAt || null); setMessage(`Business Profile report loaded through ${data.endDate.year}-${data.endDate.month}-${data.endDate.day}.`); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the Business Profile report. Check your location selection and try again."); } finally { setBusy(false); }
   }
   useEffect(() => {
     if (!services.some((item) => item.service === "merchant_center" && item.status === "connected")) return;
     let active = true;
     fetch(`/api/sites/${encodeURIComponent(domain)}/merchant-center?savedReport=1`, { cache: "no-store" })
-      .then(async (response) => { const data = await readJson(response); if (active && response.ok && data.latestReport) { setMerchantRows(data.latestReport.report?.results || []); setMerchantAccountId(String(data.latestReport.accountId || "")); setMerchantReportLoaded(true); setMerchantMessage(`Saved report restored${data.latestReport.generatedAt ? ` · last loaded ${new Date(data.latestReport.generatedAt).toLocaleString("en-IN")}` : ""}.`); } })
+      .then(async (response) => { const data = await readJson(response); if (active && response.ok && data.latestReport) { setMerchantRows(data.latestReport.report?.results || []); setMerchantAccountId(String(data.latestReport.accountId || "")); setMerchantReportLoaded(true); setMerchantGeneratedAt(data.latestReport.generatedAt || null); setMerchantMessage(`Saved report restored${data.latestReport.generatedAt ? ` · last loaded ${new Date(data.latestReport.generatedAt).toLocaleString("en-IN")}` : ""}.`); } })
       .catch(() => undefined);
     return () => { active = false; };
   }, [domain, services]);
@@ -192,14 +216,77 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
     if (!services.some((item) => item.service === "business_profile" && item.status === "connected")) return;
     let active = true;
     fetch(`/api/sites/${encodeURIComponent(domain)}/business-profile?savedReport=1`, { cache: "no-store" })
-      .then(async (response) => { const data = await readJson(response); if (active && response.ok && data.latestReport) { setBusinessSeries(data.latestReport.report); setBusinessLocation(String(data.latestReport.locationName || "")); setMessage(`Saved Business Profile report restored${data.latestReport.generatedAt ? ` · last loaded ${new Date(data.latestReport.generatedAt).toLocaleString("en-IN")}` : ""}.`); } })
+      .then(async (response) => { const data = await readJson(response); if (active && response.ok && data.latestReport) { setBusinessSeries(data.latestReport.report); setBusinessLocation(String(data.latestReport.locationName || "")); setBusinessGeneratedAt(data.latestReport.generatedAt || null); setMessage(`Saved Business Profile report restored${data.latestReport.generatedAt ? ` · last loaded ${new Date(data.latestReport.generatedAt).toLocaleString("en-IN")}` : ""}.`); } })
       .catch(() => undefined);
     return () => { active = false; };
   }, [domain, services]);
+
+  async function autoRefreshSearchConsole() {
+    if (!searchRefreshOptions) return;
+    try {
+      const options = { ...searchRefreshOptions, ...latestDateRange(searchRefreshOptions.startDate, searchRefreshOptions.endDate, 3) };
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/search-console`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(options) });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Search Console refresh failed.");
+      setRows(data.report.rows || []); setSearchComparison(data.report.comparisonRows || []); setSearchOpportunityCount((data.report.queryOpportunities || []).length);
+      setProperty(data.report.property); setDimension(data.report.dimension); setSearchGeneratedAt(data.report.generatedAt || null);
+      setSearchRefreshOptions({ property: data.report.property, dimension: data.report.dimension, startDate: data.report.startDate, endDate: data.report.endDate, country: data.report.country, compare: data.report.previousDateRange !== null });
+      setMessage(`Search Console report automatically updated · ${new Date().toLocaleString("en-IN")}.`);
+    } catch (error) {
+      setMessage(`Automatic Search Console refresh failed; showing the saved report. ${error instanceof Error ? error.message : "Try refreshing manually."}`);
+    }
+  }
+
+  async function autoRefreshAnalytics() {
+    if (!analyticsRefreshOptions) return;
+    try {
+      const options = { ...analyticsRefreshOptions, ...latestDateRange(analyticsRefreshOptions.startDate, analyticsRefreshOptions.endDate, 1) };
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/analytics`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(options) });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Analytics refresh failed.");
+      setAnalyticsReport(data.report); setAnalyticsGeneratedAt(data.generatedAt || null);
+      setAnalyticsRefreshOptions({ propertyId: data.propertyId, startDate: data.startDate, endDate: data.endDate });
+      setAnalyticsMessage(`GA4 report automatically updated · ${new Date().toLocaleString("en-IN")}.`);
+    } catch (error) {
+      setAnalyticsMessage(`Automatic GA4 refresh failed; showing the saved report. ${error instanceof Error ? error.message : "Try refreshing manually."}`);
+    }
+  }
+
+  async function autoRefreshMerchant() {
+    if (!merchantAccountId) return;
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/merchant-center`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: merchantAccountId }) });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Merchant Center refresh failed.");
+      setMerchantRows(data.report.results || []); setMerchantGeneratedAt(data.generatedAt || null);
+      setMerchantMessage(`Merchant Center report automatically updated · ${new Date().toLocaleString("en-IN")}.`);
+    } catch (error) {
+      setMerchantMessage(`Automatic Merchant Center refresh failed; showing the saved report. ${error instanceof Error ? error.message : "Try refreshing manually."}`);
+    }
+  }
+
+  async function autoRefreshBusinessProfile() {
+    if (!businessLocation) return;
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/business-profile`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ locationName: businessLocation }) });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Business Profile refresh failed.");
+      setBusinessSeries(data.report); setBusinessGeneratedAt(data.generatedAt || null);
+      setMessage(`Business Profile report automatically updated · ${new Date().toLocaleString("en-IN")}.`);
+    } catch (error) {
+      setMessage(`Automatic Business Profile refresh failed; showing the saved report. ${error instanceof Error ? error.message : "Try refreshing manually."}`);
+    }
+  }
+
+  useSavedReportAutoRefresh(searchGeneratedAt, autoRefreshSearchConsole);
+  useSavedReportAutoRefresh(analyticsGeneratedAt, autoRefreshAnalytics);
+  useSavedReportAutoRefresh(merchantGeneratedAt, autoRefreshMerchant);
+  useSavedReportAutoRefresh(businessGeneratedAt, autoRefreshBusinessProfile);
+
   const connectedCount = services.filter((item) => item.status === "connected").length + (bing?.connected ? 1 : 0);
   const bingStatus = !bing ? "Checking…" : bing.failed ? "Could not check the connection" : bing.connected ? `Connected${bing.siteUrl ? ` to ${bing.siteUrl}` : ""}` : "Not connected";
   return <details className="google-data-card"><summary><span className="google-card-icon"><BarChart3 size={17} /></span><span className="google-card-title"><strong>Google &amp; Bing integrations</strong><small>Search Console, Analytics, Merchant Center, Business Profile and Bing</small></span><span className="google-card-status" data-connected={connectedCount > 0}>{connectedCount > 0 ? `${connectedCount} connected` : "Not connected"}</span><ChevronDown className="google-card-chevron" size={16} aria-hidden="true" /></summary>
-    <div className="google-data-content"><p>Connect Google and Bing data for this website. Google access is approved on Google&apos;s consent screen; Bing uses your Bing Webmaster Tools API key.</p>
+    <div className="google-data-content"><p>Connect Google and Bing data for this website. Google access is approved on Google&apos;s consent screen; Bing uses your Bing Webmaster Tools API key. Saved reports refresh automatically once a day after the first run; Google may delay newly reported data.</p>
       <div className="google-service-list">{services.map((item) => <article key={item.service}><div><strong>{item.label}</strong><small>{item.status === "connected" ? `Connected${item.providerEmail ? ` as ${item.providerEmail}` : ""}` : "Not connected"}</small></div>{canConnect ? <a href={`/api/integrations/google/${item.service}/authorize?domain=${encodeURIComponent(domain)}`}>{item.status === "connected" ? "Reconnect" : "Connect"} <ExternalLink size={12} /></a> : <small>{item.status === "connected" ? "Available" : "Admin access required"}</small>}</article>)}<article><div><strong>Bing Webmaster Tools</strong><small>{bingStatus}</small></div>{canConnect || bing?.connected ? <Link href={`/dashboard/bing?site=${encodeURIComponent(domain)}`}>{bing?.connected ? "Manage" : "Connect"} <ArrowRight size={12} aria-hidden="true" /></Link> : <small>Admin access required</small>}</article></div>
       {services.some((item) => item.service === "search_console" && item.status === "connected") && <div className="google-search-report"><div className="google-report-controls"><label>Property<select value={property} onChange={(event) => setProperty(event.target.value)}>{properties.map((item) => <option value={item.siteUrl} key={item.siteUrl}>{item.siteUrl}</option>)}</select></label><label>Group by<select value={dimension} onChange={(event) => setDimension(event.target.value)}>{["query", "page", "country", "device", "date"].map((item) => <option key={item}>{item}</option>)}</select></label><button type="button" disabled={busy || !property} onClick={runReport}>{busy ? <LoaderCircle className="site-spin" size={13} /> : <RefreshCw size={13} />} {searchReportLoaded ? "Refresh Search Console report" : "Run Search Console report"}</button></div>
         {propertiesLoaded && !properties.length && <p className="google-data-message">No Search Console property for <strong>{domain}</strong> was found in the connected Google account.{otherProperties.length ? ` This account can see: ${otherProperties.join(", ")}.` : " This account has no verified Search Console properties."} Add and verify {domain} in Google Search Console (or ask its owner to add this account as a user), then reload this page.</p>}

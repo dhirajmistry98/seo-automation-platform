@@ -5,11 +5,12 @@ import { CheckCircle2, FileSearch, Gauge, ListTodo, LoaderCircle } from "lucide-
 import { CrawlProgressPanel } from "@/components/workspace/crawl-progress-panel";
 import { readJson } from "@/lib/read-json";
 import { VerificationBox, type Verification, type VerificationMethod } from "@/components/workspace/verification-box";
+import { useSavedReportAutoRefresh, WEEKLY_REPORT_REFRESH_MS } from "@/lib/use-saved-report-auto-refresh";
 
 export type AuditSummary = { auditId: string; score: number; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string };
 type SeoTask = { _id: string; title: string; description: string; severity: string; status: "todo" | "in_progress" | "done"; pageUrl: string; assigneeId: string; dueDate: string; comments: Array<{ userId: string; text: string; createdAt: string }> };
 type TaskMember = { id: string; label: string };
-type PageSpeedResult = { categories: Record<string, number | null>; strategy: string; url: string; labMetrics: Record<string, { displayValue: string | null }>; fieldMetrics: Record<string, { category?: string; percentile?: number }> | null; fieldDataStatus: string; opportunities: Array<{ id: string; title: string; displayValue: string | null; savingsMs: number | null }> };
+type PageSpeedResult = { categories: Record<string, number | null>; strategy: string; url: string; retrievedAt?: string | Date; labMetrics: Record<string, { displayValue: string | null }>; fieldMetrics: Record<string, { category?: string; percentile?: number }> | null; fieldDataStatus: string; opportunities: Array<{ id: string; title: string; displayValue: string | null; savingsMs: number | null }> };
 export type CrawlJob = { jobId: string; auditId: string; status: string; createdAt?: string | Date; lastAttemptAt?: string | Date; nextAttemptAt?: string | Date; attemptCount?: number; error?: string; progress?: { pagesScanned: number; pagesAttempted: number; pagesQueued: number; failedPages: number; maxPages: number }; summary?: AuditSummary | null };
 
 export type ToolSection = "all" | "audit" | "pagespeed" | "plan";
@@ -174,6 +175,24 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     finally { setBusy(null); }
   }
 
+  async function refreshSavedPageSpeed(strategy: "mobile" | "desktop") {
+    const saved = speedResults[strategy];
+    if (!saved || busy || !canRunAudit) return;
+    setBusy("pagespeed");
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/pagespeed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: saved.url, strategy }) });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error ?? "PageSpeed refresh failed.");
+      setSpeedResults((current) => ({ ...current, [strategy]: data }));
+      setMessage(`${strategy === "mobile" ? "Mobile" : "Desktop"} PageSpeed data automatically refreshed from Google.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? `Automatic PageSpeed refresh failed; showing the saved result. ${error.message}` : "Automatic PageSpeed refresh failed; showing the saved result.");
+    } finally { setBusy(null); }
+  }
+
+  useSavedReportAutoRefresh(speedResults.mobile?.retrievedAt, () => refreshSavedPageSpeed("mobile"), WEEKLY_REPORT_REFRESH_MS);
+  useSavedReportAutoRefresh(speedResults.desktop?.retrievedAt, () => refreshSavedPageSpeed("desktop"), WEEKLY_REPORT_REFRESH_MS);
+
   const showAudit = section !== "pagespeed";
   const showSpeed = section === "all" || section === "pagespeed";
   return <div className="site-audit-controls">
@@ -187,7 +206,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     {showAudit && tasksOpen && <div className="site-task-list" aria-label="SEO action plan">{tasks.length ? tasks.map((task) => <article key={task._id}><div className="site-task-main"><strong>{task.title}</strong><p>{task.description}</p><a href={task.pageUrl} target="_blank" rel="noreferrer">{task.pageUrl}</a><div className="site-task-meta"><label>Assignee<select aria-label={`Assignee for ${task.title}`} disabled={!canManageTasks} value={task.assigneeId || ""} onChange={(event) => updateTask(task._id, { assigneeId: event.target.value })}><option value="">Unassigned</option>{taskMembers.map((member) => <option key={member.id} value={member.id}>{member.label}</option>)}</select></label><label>Due date<input aria-label={`Due date for ${task.title}`} type="date" disabled={!canManageTasks} value={task.dueDate || ""} onChange={(event) => updateTask(task._id, { dueDate: event.target.value })} /></label><select aria-label={`Status for ${task.title}`} disabled={!canManageTasks} value={task.status} onChange={(event) => updateTask(task._id, { status: event.target.value as SeoTask["status"] })}><option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option></select></div><details className="site-task-discussion"><summary>Discussion · {task.comments?.length || 0}</summary><div>{(task.comments || []).map((comment, index) => <p key={`${comment.createdAt}-${index}`}><span>{taskMembers.find((member) => member.id === comment.userId)?.label || "Workspace member"} · {new Date(comment.createdAt).toLocaleString()}</span>{comment.text}</p>)}{canManageTasks ? <form onSubmit={(event) => addTaskComment(task._id, event)}><textarea name="comment" aria-label={`Comment on ${task.title}`} maxLength={2000} required placeholder="Add a task comment…" /><button type="submit">Add comment</button></form> : <small>Comments are available to members who can manage tasks.</small>}</div></details></div></article>) : <p>No tasks yet. Generate an action plan from audit findings.</p>}</div>}
     {showAudit && !tasksOpen && <button type="button" className="site-task-toggle" onClick={() => { setTasksOpen(true); loadTasks().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load tasks.")); }}><ListTodo size={13} /> View SEO tasks</button>}
     {showSpeed && !pageSpeed && <p className="site-control-message">No saved {pageSpeedStrategy} result yet. Run PageSpeed to get one.</p>}
-    {showSpeed && pageSpeed && <div className="site-pagespeed-result"><strong>Google PageSpeed · {pageSpeed.strategy}</strong><div>{Object.entries(pageSpeed.categories).map(([key, value]) => <span key={key}>{key.replaceAll("-", " ")} <b>{value === null ? "—" : value}</b></span>)}</div><p>Lab data</p><ul>{Object.entries(pageSpeed.labMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("-", " ")}: {value.displayValue ?? "No display value"}</li>)}</ul><p>Field data: {pageSpeed.fieldDataStatus === "available" ? "Available from the provider" : "Not returned by the provider for this page"}</p>{pageSpeed.fieldMetrics && <ul>{Object.entries(pageSpeed.fieldMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("_", " ")}: {value.percentile ?? "—"} {value.category ? `(${value.category})` : ""}</li>)}</ul>}<strong>Optimization opportunities</strong><ul>{pageSpeed.opportunities.slice(0, 4).map((item) => <li key={item.id}>{item.title}{item.displayValue ? ` · ${item.displayValue}` : ""}</li>)}</ul></div>}
+    {showSpeed && pageSpeed && <div className="site-pagespeed-result"><strong>Google PageSpeed · {pageSpeed.strategy}</strong><div>{Object.entries(pageSpeed.categories).map(([key, value]) => <span key={key}>{key.replaceAll("-", " ")} <b>{value === null ? "—" : value}</b></span>)}</div><p>Lab data</p><ul>{Object.entries(pageSpeed.labMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("-", " ")}: {value.displayValue ?? "No display value"}</li>)}</ul><p>Field data: {pageSpeed.fieldDataStatus === "available" ? "Available from the provider" : "Not returned by the provider for this page"}. Saved results refresh weekly after your first run.</p>{pageSpeed.fieldMetrics && <ul>{Object.entries(pageSpeed.fieldMetrics).map(([key, value]) => <li key={key}>{key.replaceAll("_", " ")}: {value.percentile ?? "—"} {value.category ? `(${value.category})` : ""}</li>)}</ul>}<strong>Optimization opportunities</strong><ul>{pageSpeed.opportunities.slice(0, 4).map((item) => <li key={item.id}>{item.title}{item.displayValue ? ` · ${item.displayValue}` : ""}</li>)}</ul></div>}
     {message && (verified || !canManageSite) && <p className="site-control-message" role="status">{message}</p>}
   </div>;
 }

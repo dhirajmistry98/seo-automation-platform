@@ -4,7 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
-import { findAccessibleWebsite } from "@/lib/organizations";
+import { findAccessibleWebsite, hasOrganizationPermission } from "@/lib/organizations";
 import { AiVisibilityPanel } from "@/components/workspace/ai-visibility-panel";
 import { ResearchImports } from "@/components/workspace/research-imports";
 import { DataInsights } from "@/components/workspace/data-insights";
@@ -23,7 +23,7 @@ export default async function WebsiteResearchPage({ params }: { params: Promise<
   if (!session?.user?.id) redirect("/login");
   const domain = decodeURIComponent((await params).domain).toLowerCase();
   const db = (await clientPromise).db();
-  const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
+  const { website, membership } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
   if (!website) notFound();
   const reports = await db.collection("seo_research_reports").find({ organizationId: website.organizationId, websiteDomain: domain, kind: { $in: KEYWORD_REPORT_KINDS } }, { projection: { organizationId: 0 } }).sort({ fetchedAt: -1 }).limit(20).toArray();
   const competitorRecord = await db.collection("seo_research_reports").findOne({ organizationId: website.organizationId, websiteDomain: domain, kind: "competitors" }, { sort: { fetchedAt: -1 }, projection: { provider: 1, query: 1, fetchedAt: 1, result: 1, _id: 0 } });
@@ -71,7 +71,7 @@ export default async function WebsiteResearchPage({ params }: { params: Promise<
     {history.length > 0 && workbench}
     {authorityHistory.length > 0 && <AuthorityIndexCard domain={domain} initialHistory={authorityHistory} />}
     <AiVisibilityPanel domain={domain} />
-    <CompetitorDiscoveryCard domain={domain} initialReport={initialCompetitorReport} />
+    <CompetitorDiscoveryCard domain={domain} initialReport={initialCompetitorReport} canRun={hasOrganizationPermission(membership?.role, "research.run")} />
     <ResearchImports key={domain} domain={domain} />
     <DataInsights domain={domain} />
     {history.length === 0 && workbench}

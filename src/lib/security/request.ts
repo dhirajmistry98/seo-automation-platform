@@ -57,14 +57,14 @@ export async function readJsonLimited<T>(request: Request, maximumBytes: number)
   }
 }
 
-export async function readTextLimited(response: Response, maximumBytes: number) {
-  const declaredLength = response.headers.get("content-length");
+export async function readTextLimited(message: Request | Response, maximumBytes: number) {
+  const declaredLength = message.headers.get("content-length");
   if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maximumBytes)) {
-    await response.body?.cancel();
-    throw new Error("Response exceeds the configured size limit.");
+    await message.body?.cancel();
+    throw new Error("Body exceeds the configured size limit.");
   }
-  if (!response.body) return "";
-  const reader = response.body.getReader();
+  if (!message.body) return "";
+  const reader = message.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
   while (true) {
@@ -73,7 +73,7 @@ export async function readTextLimited(response: Response, maximumBytes: number) 
     length += value.byteLength;
     if (length > maximumBytes) {
       await reader.cancel();
-      throw new Error("Response exceeds the configured size limit.");
+      throw new Error("Body exceeds the configured size limit.");
     }
     chunks.push(value);
   }

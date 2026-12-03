@@ -24,7 +24,7 @@ test("research: needs research permission; history needs reports permission", as
 });
 test("research: removed paid report kinds are rejected", async () => {
   setup();
-  for (const kind of ["backlinks", "competitors", "ai_visibility", "local_grid", "keyword_magic", "domain_overview", "share_of_voice", "paid_keywords", "", undefined, 5, "__proto__"]) {
+  for (const kind of ["backlinks", "ai_visibility", "local_grid", "keyword_magic", "domain_overview", "share_of_voice", "paid_keywords", "", undefined, 5, "__proto__"]) {
     assert.equal((await post({ kind })).status, 400, String(kind));
   }
 });

@@ -24,6 +24,8 @@
 .gin em.is-up { color: #15803d; } .gin em.is-down { color: #b91c1c; }
 .gin-scroll { overflow-x: auto; }
 .gin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gin-technical-toolkit .gin-table { min-width: 840px; }
+.gin-technical-toolkit .gin-table td:nth-child(2) { min-width: 120px; white-space: nowrap; }
 .gin-table th { background: #faf6f2; padding: 9px 12px; text-align: left; font-weight: 600; white-space: nowrap; }
 .gin-table td { max-width: 420px; border-top: 1px solid #f3ede7; padding: 9px 12px; overflow-wrap: anywhere; }
 .gin-table a { color: #c2410c; }

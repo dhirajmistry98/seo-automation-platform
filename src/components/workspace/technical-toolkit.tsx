@@ -81,7 +81,7 @@ export function TechnicalToolkit({ domain, siteUrl }: { domain: string; siteUrl:
   const button = (label: string, action: () => void) => <button type="button" disabled={busy} onClick={action}>{busy ? "Working…" : label}</button>;
   const data = result?.tool === tool ? result.data : null;
 
-  return <section className="workspace-panel gin" aria-label="Technical SEO tools">
+  return <section className="workspace-panel gin gin-technical-toolkit" aria-label="Technical SEO tools">
     <nav className="gin-tabs is-wrap" aria-label="Choose a tool">{TOOLS.map(([id, label]) => <button type="button" key={id} aria-pressed={tool === id} onClick={() => { setTool(id); setError(""); setNote(""); }}>{label}</button>)}</nav>
     <h3>{current[1]}</h3><p className="gin-empty">{current[2]}</p>
 

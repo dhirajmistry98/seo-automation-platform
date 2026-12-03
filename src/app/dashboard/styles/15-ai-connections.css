@@ -77,3 +77,20 @@
   .competitor-discovery-header { align-items:flex-start; }
   .competitor-discovery-header button { flex:1 1 100%; }
 }
+
+/* How to connect an AI app. */
+.mcp-guide { display:grid; gap:10px; min-width:0; border-top:1px solid #ded8d1; padding-top:14px; font-size:12.5px; line-height:1.65; }
+.mcp-guide h3 { margin:8px 0 0; font-size:14px; }
+.mcp-guide p { margin:0; }
+.mcp-guide ol,.mcp-guide ul { display:grid; gap:7px; margin:0; padding-left:20px; }
+.mcp-guide ol { list-style:decimal; } .mcp-guide ul { list-style:disc; }
+.mcp-guide li { min-width:0; }
+.mcp-guide-apps { display:flex; flex-wrap:wrap; gap:6px; }
+.workspace-shell .integration-mcp-card .mcp-guide-apps button[aria-pressed="true"] { border-color:#ff6a00; background:#fff1e6; color:#9a3f00; }
+.mcp-guide-method { opacity:.75; }
+.mcp-guide-code { display:flex; align-items:flex-start; gap:8px; min-width:0; margin-top:5px; border:1px solid #ded8d1; border-radius:9px; padding:8px 8px 8px 12px; }
+.mcp-guide-code pre { flex:1; min-width:0; margin:0; align-self:center; font:11.5px/1.6 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.workspace-shell .integration-mcp-card .mcp-guide-code button { width:34px; min-height:34px; flex:none; padding:5px; }
+.mcp-guide dl { display:grid; gap:8px; margin:0; } .mcp-guide dt { font-weight:700; } .mcp-guide dd { margin:0; opacity:.8; }
+[data-ws-theme="dark"] .mcp-guide,[data-ws-theme="dark"] .mcp-guide-code { border-color:#38332e; color:#d3ccc4; }
+[data-ws-theme="dark"] .integration-mcp-card .mcp-guide-apps button[aria-pressed="true"] { border-color:#ff6a00; background:#33261c; color:#f1a272; }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, KeyRound, LoaderCircle, RotateCcw, ShieldCheck, Unplug } from "lucide-react";
+import { McpGuide } from "./mcp-guide";
 
 type Status = { active: boolean; oauthConnections: number; tokenPrefix: string | null; createdAt: string | Date | null; lastUsedAt: string | Date | null };
 
@@ -76,5 +77,6 @@ export function McpAccessCard() {
     </div>
     <p className="integration-mcp-help">OAuth-capable AI clients can connect through their approval flow. For clients that accept custom bearer tokens, create a key and add it to the MCP server settings. Replacing the key disconnects clients using that key; revoking all AI access also ends OAuth sessions.</p>
     {message && <p className="integration-mcp-message" role="status">{message}</p>}
+    <McpGuide endpoint={endpoint} token={token} />
   </section>;
 }

@@ -80,7 +80,12 @@ async function searchGoogleGrounded(seeds: string[], site: Site, countryCode: st
   });
   if (!response.ok) throw new Error(`Google Search grounding returned an error (${response.status}).`);
   const data = await response.json() as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> }> }>;
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+      groundingMetadata?: {
+        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+      };
+    }>;
   };
   const candidate = data.candidates?.[0];
   const rawText = candidate?.content?.parts?.map((part) => part.text || "").join("").trim() || "";

@@ -26,6 +26,45 @@
 .aud-themes strong, .aud-themes small { display: block; }
 .aud-themes strong { font-size: 14px; }
 .aud-themes small { margin-top: 2px; color: #8a8178; font-size: 12px; }
+.aud-radar-card { display: grid; gap: 12px; }
+.aud-radar-layout { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(220px, .8fr); align-items: center; gap: 18px; }
+.aud-radar { display: block; width: 100%; max-width: 440px; margin-inline: auto; overflow: visible; }
+.aud-radar-grid { fill: none; stroke: #c9c1d8; stroke-width: 1; stroke-dasharray: 3 4; }
+.aud-radar-label { fill: #786f89; font: 12px var(--font-sans, Arial, sans-serif); }
+.aud-radar-area { fill: rgb(255 106 0 / 16%); stroke: #d85800; stroke-width: 2.5; stroke-linejoin: round; }
+.aud-radar-dot { fill: #ff6a00; stroke: #fff; stroke-width: 1.5; }
+.aud-radar-legend { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aud-radar-legend li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; border-bottom: 1px solid #f1e8df; padding: 0 0 8px; }
+.aud-radar-legend li > span { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+.aud-radar-legend li > span i { width: 8px; height: 8px; border-radius: 50%; background: #ff6a00; }
+.aud-radar-legend li > span i.is-empty { background: #b9aea3; }
+.aud-radar-legend li > strong { font-size: 13px; }
+.aud-radar-legend li > small { grid-column: 1 / -1; color: #8a8178; font-size: 11.5px; }
+.aud-recommendations { display: grid; gap: 12px; }
+.aud-recommendations > header h3 { margin: 2px 0 4px; color: #1d1a17; font-size: 21px; }
+.aud-recommendations > header > p:last-child { margin: 0; color: #8a8178; font-size: 12.5px; }
+.aud-recommendation-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 16px; align-items: start; }
+.aud-rec-list, .aud-geo-recs ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.aud-rec-list > li, .aud-geo-recs li { border-top: 1px solid #f1e8df; padding-top: 10px; }
+.aud-rec-list > li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aud-rec-list > li > div strong { font-size: 13px; }
+.aud-rec-list > li > div small { margin-left: auto; color: #8a8178; font-size: 11.5px; }
+.aud-rec-list > li > p, .aud-geo-recs li p { margin: 6px 0 0; color: #625a53; font-size: 12.5px; line-height: 1.55; }
+.aud-geo-recs { display: grid; gap: 8px; margin-top: 14px; border-top: 1px solid #f1e8df; padding-top: 12px; }
+.aud-geo-recs h4 { margin: 0; font-size: 13px; }
+.aud-geo-recs li strong, .aud-geo-recs li small { display: block; }
+.aud-geo-recs li strong { font-size: 12.5px; }
+.aud-geo-recs li small { margin-top: 3px; color: #8a8178; font-size: 11.5px; }
+.aud-country-list { display: grid; gap: 10px; margin: 14px 0; padding: 0; list-style: none; }
+.aud-country-list li { display: grid; grid-template-columns: minmax(90px, 1fr) 1.1fr 26px; align-items: center; gap: 10px; font-size: 12.5px; }
+.aud-country-list li > span { overflow-wrap: anywhere; }
+.aud-country-list li > i { display: block; height: 8px; overflow: hidden; border-radius: 99px; background: #f1ebe4; }
+.aud-country-list li > i b { display: block; height: 100%; border-radius: inherit; background: #ff6a00; }
+.aud-country-list li > strong { text-align: right; }
+.aud-rec-improvement { margin: 12px 0 0; border-left: 3px solid #d85800; padding: 8px 10px; color: #625a53; font-size: 12.5px; line-height: 1.55; }
+.aud-rec-improvement strong { color: #1d1a17; }
+.aud-rec-link { display: inline-flex; width: max-content; min-height: 36px; align-items: center; margin-top: 12px; border: 1px solid #d8cfc6; border-radius: 8px; padding: 0 12px; color: #9a3f00; font-size: 12px; font-weight: 650; text-decoration: none; }
+.aud-rec-link:hover, .aud-rec-link:focus-visible { border-color: #d85800; background: #fff5eb; }
 .aud-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .aud-stack { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #f1ebe4; }
 .aud-stack i, .aud-legend i { display: inline-block; }
@@ -40,4 +79,4 @@
 .aud-table td { border-top: 1px solid #f3ede7; padding: 10px 12px; }
 .aud-sev { border-radius: 999px; padding: 2px 10px; font-size: 11.5px; font-weight: 700; }
 .aud-sev.is-critical { background: #fee2e2; color: #b91c1c; } .aud-sev.is-warning { background: #ffedd5; color: #c2410c; } .aud-sev.is-notice { background: #dbeafe; color: #1d4ed8; }
-@media (max-width: 900px) { .aud-top, .aud-split { grid-template-columns: 1fr; } .aud-tiles { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .aud-top, .aud-split, .aud-radar-layout, .aud-recommendation-grid { grid-template-columns: 1fr; } .aud-tiles { grid-template-columns: 1fr; } }

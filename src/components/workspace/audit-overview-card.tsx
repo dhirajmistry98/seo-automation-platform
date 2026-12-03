@@ -11,6 +11,34 @@ function Delta({ value }: { value: number | null }) {
   return <small className={`aud-delta ${value < 0 ? "is-better" : "is-worse"}`}>{value > 0 ? "+" : ""}{value} since last crawl</small>;
 }
 
+type RadarMetric = { label: string; score: number | null; source: string };
+function AuditRadar({ metrics }: { metrics: RadarMetric[] }) {
+  const cx = 180, cy = 132, radius = 78;
+  const point = (index: number, ratio: number) => {
+    const angle = Math.PI * 2 * index / metrics.length - Math.PI / 2;
+    return [cx + Math.cos(angle) * radius * ratio, cy + Math.sin(angle) * radius * ratio] as const;
+  };
+  const ringPoints = (ratio: number) => metrics.map((_, index) => point(index, ratio).join(",")).join(" ");
+  const positions = metrics.map((metric, index) => metric.score === null ? null : point(index, Math.max(0, Math.min(100, metric.score)) / 100));
+  const complete = positions.every((position) => position !== null);
+  const labelPoint = (index: number) => {
+    const angle = Math.PI * 2 * index / metrics.length - Math.PI / 2;
+    return [cx + Math.cos(angle) * (radius + 25), cy + Math.sin(angle) * (radius + 25)] as const;
+  };
+  const label = metrics.map((metric) => `${metric.label} ${metric.score === null ? "not available" : `${metric.score} out of 100`}`).join(", ");
+  return <svg className="aud-radar" viewBox="0 0 360 265" role="img" aria-label={`Audit category scores: ${label}`}>
+    {[0.25, 0.5, 0.75, 1].map((ring) => <polygon key={ring} className="aud-radar-grid" points={ringPoints(ring)} />)}
+    {metrics.map((metric, index) => {
+      const [x, y] = point(index, 1);
+      const [tx, ty] = labelPoint(index);
+      const textAnchor = Math.abs(tx - cx) < 12 ? "middle" : tx > cx ? "start" : "end";
+      return <g key={metric.label}><line className="aud-radar-grid" x1={cx} y1={cy} x2={x} y2={y} /><text className="aud-radar-label" x={tx} y={ty + 4} textAnchor={textAnchor}>{metric.label}</text></g>;
+    })}
+    {complete && <polygon className="aud-radar-area" points={positions.map((position) => (position as readonly [number, number]).join(",")).join(" ")} />}
+    {positions.map((position, index) => position && <circle key={metrics[index].label} className="aud-radar-dot" cx={position[0]} cy={position[1]} r="4"><title>{`${metrics[index].label}: ${metrics[index].score}/100`}</title></circle>)}
+  </svg>;
+}
+
 export function AuditOverviewCard({ domain, data }: { domain: string; data: Data }) {
   const { overview, counts, speed } = data;
   const { breakdown, themes, topIssues, deltas, total } = overview;
@@ -19,6 +47,15 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     { label: "Broken", value: breakdown.broken, tone: "bad" }, { label: "Redirects", value: breakdown.redirect, tone: "info" }, { label: "Blocked by robots.txt (not crawled)", value: breakdown.blocked, tone: "muted" },
   ];
   const sum = rows.reduce((acc, row) => acc + row.value, 0) || 1;
+  const radar: RadarMetric[] = [
+    { label: "On-page SEO", score: data.radar.onPage, source: "Latest technical crawl" },
+    { label: "GEO", score: data.radar.geo, source: data.geoCalculatedAt ? "Latest GEO readiness scan" : "Run GEO readiness" },
+    { label: "Links", score: data.radar.links, source: "Internal-link checks in latest crawl" },
+    { label: "Usability", score: data.radar.usability, source: data.radar.usability === null ? "Run mobile PageSpeed" : "Mobile PageSpeed accessibility proxy" },
+    { label: "Performance", score: data.radar.performance, source: data.radar.performance === null ? "Run mobile PageSpeed" : "Mobile PageSpeed" },
+  ];
+  const geography = data.backlinkGeographies;
+  const maxGeography = geography.top[0]?.referringDomains || 1;
   return <section className="aud" aria-label={`Site audit overview for ${domain}`}>
     <header className="aud-head"><div><p className="workspace-eyebrow"><span /> SITE AUDIT</p><h2>{domain}</h2></div>
       <p>Last crawl {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}</p></header>
@@ -45,6 +82,40 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
         <li><RingScore value={speed.desktop} suffix="%" label="Desktop speed" size={58} /><div><strong>Desktop speed</strong><small>{speed.desktop === null ? "Run a PageSpeed check" : "Google PageSpeed score"}</small></div></li>
       </ul>
     </article>
+
+    <article className="aud-card aud-radar-card">
+      <div><h3>SEO health by category</h3><p className="aud-sub">On-page SEO and Links use crawl checks; GEO uses the readiness scan; Usability uses mobile PageSpeed accessibility as a proxy; Performance uses its mobile score. Missing sources stay blank.</p></div>
+      <div className="aud-radar-layout">
+        <AuditRadar metrics={radar} />
+        <ul className="aud-radar-legend">{radar.map((metric) => <li key={metric.label}><span><i className={metric.score === null ? "is-empty" : ""} />{metric.label}</span><strong>{metric.score === null ? "—" : `${metric.score}/100`}</strong><small>{metric.source}</small></li>)}</ul>
+      </div>
+    </article>
+
+    <section className="aud-recommendations" aria-labelledby="aud-recommendations-title">
+      <header><p className="workspace-eyebrow"><span /> RECOMMENDATIONS</p><h3 id="aud-recommendations-title">What to improve next</h3><p>Priorities below are based on the latest saved crawl and connected data.</p></header>
+      <div className="aud-recommendation-grid">
+        <article className="aud-card">
+          <h3>Technical and GEO priorities</h3>
+          {topIssues.length ? <ol className="aud-rec-list">{topIssues.slice(0, 3).map((issue) => <li key={issue.ruleId}><div><span className={`aud-sev is-${issue.severity}`}>{issue.severity === "critical" ? "Error" : issue.severity === "warning" ? "Warning" : "Notice"}</span><strong>{issue.title}</strong><small>{issue.pages} affected page{issue.pages === 1 ? "" : "s"}</small></div><p>{issue.recommendation || "Open this issue in the audit findings below to review its evidence and fix steps."}</p></li>)}</ol> : <p className="aud-sub">No crawl issues were found in the latest report.</p>}
+          {data.geoSignals.length ? <div className="aud-geo-recs"><h4>GEO readiness</h4><ul>{data.geoSignals.map((signal) => <li key={signal.label}><strong>{signal.label}</strong><small>{signal.evidence}</small><p>{signal.recommendation}</p></li>)}</ul></div> : data.geoCalculatedAt ? <p className="aud-sub">The latest GEO readiness report has no improvement items.</p> : <p className="aud-sub">Run GEO readiness to add recommendations about entity signals, authorship and answer structure.</p>}
+        </article>
+        <article className="aud-card aud-geography-card">
+          <h3>Top Referring Domain Geographies</h3>
+          {geography.top.length ? <>
+            <p className="aud-sub">{geography.taggedDomains} of {geography.totalDomains} distinct referring domains in the latest {geography.provider || "imported"} export include country data{geography.observedDate ? ` · observed ${geography.observedDate}` : ""}.</p>
+            <p className="aud-sub">Saved search market: {geography.searchMarket || "not set"}.</p>
+            <ul className="aud-country-list">{geography.top.map((item) => <li key={item.country}><span>{item.country}</span><i><b style={{ width: `${Math.max(4, item.referringDomains / maxGeography * 100)}%` }} /></i><strong>{item.referringDomains}</strong></li>)}</ul>
+            {geography.unknownDomains > 0 && <p className="aud-sub">Country not supplied for {geography.unknownDomains} referring domain{geography.unknownDomains === 1 ? "" : "s"}.</p>}
+            <p className="aud-rec-improvement"><strong>Improvement:</strong> {geography.searchMarket ? `Compare this mix with your saved search market (${geography.searchMarket}). Where relevant coverage is thin, pursue editorial mentions and local resource links from reputable sites; avoid unrelated or paid links.` : "Set your search market in website settings, then compare it with this mix. Where relevant coverage is thin, pursue editorial mentions and local resource links from reputable sites; avoid unrelated or paid links."}</p>
+            {!geography.searchMarket && <Link className="aud-rec-link" href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Set search market</Link>}
+          </> : <>
+            <p className="aud-sub">{geography.importedRows ? `The latest backlink export has ${geography.totalDomains} distinct referring domains, but no source-country values.` : geography.savedChecks ? `${geography.savedChecks} saved backlink checks do not include source-country data.` : "No backlink export with referring-domain country data is saved yet."}</p>
+            <p className="aud-rec-improvement"><strong>Next step:</strong> Import a backlink CSV with a <code>Source country</code> column. Site Audit will group distinct referring domains by the supplied country; it will not guess location from a domain ending.</p>
+            <Link className="aud-rec-link" href={`/dashboard/research/${encodeURIComponent(domain)}#research-imports`}>Import backlink data</Link>
+          </>}
+        </article>
+      </div>
+    </section>
 
     <div className="aud-split">
       <article className="aud-card">

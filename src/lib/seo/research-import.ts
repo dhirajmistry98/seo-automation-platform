@@ -9,7 +9,7 @@ export const IMPORT_LABELS: Record<ImportKind, string> = {
 export const IMPORT_HEADERS: Record<ImportKind, string[]> = {
   import_keywords: ["Keyword", "Position", "Search Volume", "Keyword Difficulty", "CPC", "URL"],
   import_positions: ["Keyword", "Position", "URL"],
-  import_backlinks: ["Source URL", "Target URL", "Anchor", "Nofollow", "Status", "First Seen", "Last Seen"],
+  import_backlinks: ["Source URL", "Target URL", "Anchor", "Source country", "Nofollow", "Status", "First Seen", "Last Seen"],
   import_maps: ["Keyword", "Latitude", "Longitude", "Position"],
   import_overview: ["Date", "Organic Traffic", "Organic Keywords", "Referring Domains", "AI Visibility", "Mentions"],
 };
@@ -19,7 +19,7 @@ const aliases: Record<string, string[]> = {
   keyword: ["keyword", "query", "searchterm"], position: ["position", "rank", "currentposition"],
   volume: ["searchvolume", "volume"], difficulty: ["keyworddifficulty", "difficulty", "kd"], cpc: ["cpc", "cpcusd"],
   url: ["url", "landingpage", "rankingurl"], sourceUrl: ["sourceurl", "sourcepageurl"], targetUrl: ["targeturl", "targetpageurl"],
-  anchor: ["anchor", "anchortext"], nofollow: ["nofollow", "isnofollow"], status: ["status", "linkstatus"],
+  anchor: ["anchor", "anchortext"], sourceCountry: ["sourcecountry", "referringdomaincountry", "referringpagecountry", "referringpageipcountry", "domaincountry", "country"], nofollow: ["nofollow", "isnofollow"], status: ["status", "linkstatus"],
   firstSeen: ["firstseen", "firstseenat"], lastSeen: ["lastseen", "lastseenat"],
   latitude: ["latitude", "lat"], longitude: ["longitude", "lon", "lng"],
   date: ["date", "month"], organicTraffic: ["organictraffic", "traffic"], organicKeywords: ["organickeywords", "keywords"], referringDomains: ["referringdomains", "refdomains"], aiVisibility: ["aivisibility"], mentions: ["mentions"],
@@ -86,12 +86,14 @@ export function parseResearchImport(kind: ImportKind, csv: string, targetDomain:
       } else if (kind === "import_backlinks") {
         const targetUrl = safeUrl(v("targetUrl"), true); const host = new URL(targetUrl).hostname.replace(/^www\./, "").toLowerCase();
         if (host !== targetDomain && !host.endsWith("." + targetDomain)) throw new ImportError("Target URL must belong to the selected domain.");
+        const sourceCountry = v("sourceCountry").trim();
+        if (sourceCountry.length > 80 || /[\x00-\x1f\x7f]/.test(sourceCountry)) throw new ImportError("Source country must be a country name or code, up to 80 characters.");
         const status = v("status").toLowerCase();
         if (status && !["live", "active", "new", "lost", "missing"].includes(status)) throw new ImportError("Link status must be live, active, new, lost or missing.");
         const nofollow = v("nofollow").toLowerCase();
         if (nofollow && !["true", "false", "1", "0", "yes", "no"].includes(nofollow)) throw new ImportError("Nofollow must be true or false.");
         for (const name of ["firstSeen", "lastSeen"]) if (v(name) && !Number.isFinite(Date.parse(v(name)))) throw new ImportError("First Seen and Last Seen must be valid dates.");
-        result = { sourceUrl: safeUrl(v("sourceUrl"), true), targetUrl, anchor: v("anchor"), nofollow: nofollow ? ["true", "1", "yes"].includes(nofollow) ? "yes" : "no" : "unknown", status: ["lost", "missing"].includes(status) ? "lost" : status === "new" ? "new" : status ? "live" : "unknown", firstSeen: v("firstSeen"), lastSeen: v("lastSeen") };
+        result = { sourceUrl: safeUrl(v("sourceUrl"), true), targetUrl, anchor: v("anchor"), ...(sourceCountry ? { sourceCountry } : {}), nofollow: nofollow ? ["true", "1", "yes"].includes(nofollow) ? "yes" : "no" : "unknown", status: ["lost", "missing"].includes(status) ? "lost" : status === "new" ? "new" : status ? "live" : "unknown", firstSeen: v("firstSeen"), lastSeen: v("lastSeen") };
       } else {
         if (!v("keyword") || v("keyword").length > 255) throw new ImportError("Keyword must contain between 1 and 255 characters.");
         result = { keyword: v("keyword"), position: position(v("position")) };

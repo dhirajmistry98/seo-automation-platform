@@ -48,6 +48,7 @@
 .date-range-presets button,.gtrend-note button{min-height:34px;border:1px solid var(--panel-line);border-radius:999px;background:var(--panel-soft);color:var(--panel-ink);padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
 .date-range-presets button[aria-pressed="true"]{border-color:#ff6a00;background:#fff1e6;color:#9a3f00}
 .date-range-fields{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--panel-line);border-radius:8px;padding:2px 12px;color:var(--panel-muted)}
+.date-range-note{flex:1 0 100%;margin:0;color:var(--panel-muted);font-size:12px;line-height:1.45}
 .date-range-fields input{min-height:36px;border:0;background:transparent;color:var(--panel-ink);font:inherit;font-size:12.5px}
 .gtrend{display:grid;gap:14px;min-width:0}
 .gtrend-property{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--panel-muted)}

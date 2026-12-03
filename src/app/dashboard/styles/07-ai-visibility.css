@@ -1,5 +1,5 @@
 /* ── AI search visibility panel ── */
-.aiv { margin-bottom: 18px; }
+.aiv { width: 100%; min-width: 0; margin-bottom: 18px; }
 .aiv h2 { margin: 4px 0 6px; }
 .aiv > p { color: #5c544c; max-width: 760px; }
 .aiv-engines { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0 10px; padding: 0; list-style: none; }
@@ -20,11 +20,16 @@
 .aiv-actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0; border-radius: 999px; background: #ff6a00; padding: 0 22px; color: #fff; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 6px 16px rgba(255,106,0,.25); }
 .aiv-actions button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 .aiv-reasons { margin: 8px 0 0; padding-left: 18px; color: #a1371c; font-size: 13px; }
-.aiv-results { margin-top: 18px; border-top: 1px solid #ece6df; padding-top: 16px; }
-.aiv-headline { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 15px; }
-.aiv-headline svg { color: #15803d; }
-.aiv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.aiv-card { border: 1px solid #efe5db; border-radius: 14px; background: #fff; padding: 14px 16px; }
+.aiv-results { display: flex; width: 100%; min-width: 0; flex-direction: column; margin-top: 18px; border-top: 1px solid #ece6df; padding-top: 16px; }
+.aiv-results > * { width: 100%; min-width: 0; }
+.aiv-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.aiv-results-heading h3 { min-width: 0; margin: 0; font-size: 17px; line-height: 1.35; }
+.aiv-results-heading small { max-width: 100%; color: #8a8178; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.aiv-headline { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 0 0 14px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.aiv-headline svg { flex: none; margin-top: 2px; color: #15803d; }
+.aiv-headline > span { flex: 1 1 240px; min-width: 0; }
+.aiv-grid { display: grid; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+.aiv-card { min-width: 0; border: 1px solid #efe5db; border-radius: 14px; background: #fff; padding: 14px 16px; }
 .aiv-card h3 { margin: 0 0 10px; font-size: 15px; }
 .aiv-card dl { display: grid; gap: 10px; margin: 0; }
 .aiv-card dl > div { position: relative; display: flex; justify-content: space-between; gap: 8px; padding-bottom: 8px; font-size: 13px; }

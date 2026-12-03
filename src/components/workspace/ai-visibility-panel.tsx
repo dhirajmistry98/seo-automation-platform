@@ -103,8 +103,8 @@ export function AiVisibilityPanel({ domain }: { domain: string }) {
     {reasons.length > 0 && <ul className="aiv-reasons">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
 
     {run && totals && <div ref={results} className="aiv-results" role="status">
-      <h3>Latest results <small>checked {new Date(run.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</small></h3>
-      <p className="aiv-headline"><BadgeCheck size={16} aria-hidden="true" /> Mentioned in <strong>{totals.mentioned}</strong> of {totals.answered} answers · cited as a source in <strong>{totals.cited}</strong>.</p>
+      <div className="aiv-results-heading"><h3>Latest results</h3><small>checked {new Date(run.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</small></div>
+      <p className="aiv-headline"><BadgeCheck size={16} aria-hidden="true" /><span>Mentioned in <strong>{totals.mentioned}</strong> of {totals.answered} answers · cited as a source in <strong>{totals.cited}</strong>.</span></p>
       <div className="aiv-grid">
         {run.summary.map((item) => <article key={item.engine} className="aiv-card">
           <h3>{item.label}</h3>

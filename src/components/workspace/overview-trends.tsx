@@ -11,7 +11,7 @@ import { importedTrendTab } from "@/lib/seo/import-trends";
 import type { TrendSnapshot } from "@/lib/seo/overview-trends";
 
 const QUICK = [["US", "US"], ["GB", "UK"], ["IN", "IN"]] as const;
-const PRESETS = [7, 28, 90, 365] as const;
+const PRESETS = [1, 7, 28, 90, 365] as const;
 const SOURCES = [["analytics", "Google Analytics"], ["search", "Search Console"], ["imported", "Imported data"], ["scores", "Scores"]] as const;
 type Source = (typeof SOURCES)[number][0];
 
@@ -46,12 +46,13 @@ export function OverviewTrends({ domain, imports, scores, today, gaProperty }: {
     </div>}
     <div className="trend-tabs" role="group" aria-label="Data source">{SOURCES.map(([value, text]) => <button type="button" key={value} aria-pressed={source === value} className={source === value ? "is-current" : ""} onClick={() => setSource(value)}>{text}</button>)}</div>
     {live && <div className="date-range">
-      <div className="date-range-presets" role="group" aria-label="Quick date ranges">{PRESETS.map((value) => <button type="button" key={value} aria-pressed={!picked && days === value} onClick={() => { setDays(value); setPicked(null); }}>{value === 365 ? "12 months" : `${value} days`}</button>)}</div>
+      <div className="date-range-presets" role="group" aria-label="Quick date ranges">{PRESETS.map((value) => <button type="button" key={value} aria-pressed={!picked && days === value} onClick={() => { setDays(value); setPicked(null); }}>{value === 1 ? "24 hours" : value === 365 ? "12 months" : `${value} days`}</button>)}</div>
       <div className="date-range-fields"><CalendarDays size={15} aria-hidden="true" />
         <input type="date" aria-label="Start date" value={startDate} max={endDate} onChange={(event) => choose(event.target.value, endDate)} />
         <span aria-hidden="true">–</span>
         <input type="date" aria-label="End date" value={endDate} max={latest} onChange={(event) => choose(event.target.value < startDate ? event.target.value : startDate, event.target.value)} />
       </div>
+      {!picked && days === 1 && <p className="date-range-note">This shows one complete reporting day ending {endDate}; these Google reports do not return hourly data.</p>}
     </div>}
     {live && <GoogleTrends key={source} domain={domain} source={source} country={country} startDate={startDate} endDate={endDate} defaultProperty={source === "analytics" ? gaProperty : undefined} />}
     {source === "imported" && <>

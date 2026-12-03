@@ -6,8 +6,9 @@ import { Check, Copy, KeyRound, LoaderCircle, RotateCcw, ShieldCheck, Unplug } f
 type Status = { active: boolean; oauthConnections: number; tokenPrefix: string | null; createdAt: string | Date | null; lastUsedAt: string | Date | null };
 
 export function McpAccessCard() {
+  const publicBaseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "";
+  const endpoint = publicBaseUrl ? `${publicBaseUrl.replace(/\/$/, "")}/api/mcp` : "";
   const [status, setStatus] = useState<Status>({ active: false, oauthConnections: 0, tokenPrefix: null, createdAt: null, lastUsedAt: null });
-  const [endpoint, setEndpoint] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -15,7 +16,6 @@ export function McpAccessCard() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setEndpoint(`${(process.env.NEXT_PUBLIC_APP_URL || window.location.origin).replace(/\/$/, "")}/api/mcp`);
     let active = true;
     fetch("/api/mcp/access", { cache: "no-store" })
       .then(async (response) => {
@@ -66,7 +66,7 @@ export function McpAccessCard() {
     </header>
     <p className="integration-mcp-copy">Use the remote MCP server to let a supported AI client read saved SEO reports, search your site knowledge and discover competitors from live Google results.</p>
     <p className="integration-mcp-scope"><ShieldCheck size={15} aria-hidden="true" /> Access follows your current website permissions. The AI can’t change site content or integration settings. Running competitor discovery saves its dated report.</p>
-    <div className="integration-mcp-endpoint"><span><small>Remote MCP URL</small><code>{endpoint || "Loading…"}</code></span><button type="button" onClick={() => void copy(endpoint, "MCP URL")} disabled={!endpoint} aria-label="Copy MCP URL">{copied === "MCP URL" ? <Check size={15} /> : <Copy size={15} />}</button></div>
+    <div className="integration-mcp-endpoint"><span><small>Remote MCP URL</small><code>{endpoint || "Set NEXT_PUBLIC_APP_URL to show this URL"}</code></span><button type="button" onClick={() => void copy(endpoint, "MCP URL")} disabled={!endpoint} aria-label="Copy MCP URL">{copied === "MCP URL" ? <Check size={15} /> : <Copy size={15} />}</button></div>
     {status.active && !token && <p className="integration-mcp-key-note">Active key: <code>{status.tokenPrefix}…</code>{status.lastUsedAt ? ` · Last used ${new Date(status.lastUsedAt).toLocaleString()}` : " · Not used yet"}</p>}
     {status.oauthConnections > 0 && <p className="integration-mcp-key-note">Active OAuth connections: {status.oauthConnections}</p>}
     {token && <div className="integration-mcp-token"><label htmlFor="mcp-new-token">Copy your new bearer key now</label><div><input id="mcp-new-token" type="text" value={token} readOnly autoComplete="off" /><button type="button" onClick={() => void copy(token, "Bearer key")}>{copied === "Bearer key" ? <Check size={15} /> : <Copy size={15} />}<span>{copied === "Bearer key" ? "Copied" : "Copy key"}</span></button></div><small>Save it in your AI client. It will not be shown again after you leave this page.</small></div>}

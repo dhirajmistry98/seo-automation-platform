@@ -13,6 +13,7 @@ const description = "Analyze, optimize and automate your website SEO with one co
 export const metadata: Metadata = {
   title,
   description,
+  authors: [{ name: "SEO Studio Editorial Team" }],
   // Website ownership verification for this site inside SEO Studio.
   other: { "seo-studio-verification": "157aeaa37e5328168417064c54729deba29a0f5ca8255bbe" },
   ...(siteUrl ? {
@@ -36,7 +37,8 @@ export default async function HomePage() {
       <main id="main-content">
         <HomePageContent />
       </main>
-      <SiteFooter />
+      {/* Change this date when the homepage content changes. */}
+      <SiteFooter updated="2026-12-04" />
       {/* Identifies the organization and site for search engines and AI assistants (GEO). */}
       {siteUrl && <JsonLd data={[
         { "@context": "https://schema.org", "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SEO STUDIO", url: siteUrl, description, publisher: { "@id": `${siteUrl}/#organization` } },

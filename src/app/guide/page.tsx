@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, BarChart3, Blocks, Check, Globe2, Info, MapPin, Search, SearchCheck, ShieldCheck, UsersRound, Waypoints } from "lucide-react";
-import { auth } from "@/auth";
 import { SiteFooter } from "@/components/marketing/homepage-sections";
-import { SiteHeader } from "@/components/marketing/site-header";
+import { BlogHeader } from "@/components/blog/blog-chrome";
 
 export const metadata: Metadata = {
   title: "Practical Guide | SEO STUDIO",
   alternates: { canonical: "/guide" },
   description: "A clear first-time guide to SEO Studio: website audits, search visibility, local SEO, AI search readiness, WordPress and creator collaborations.",
 };
-
-export const instant = false;
 
 const guideContents = [
   ["how-it-works", "How SEO Studio works"],
@@ -79,14 +75,13 @@ function GuideChapter({
   );
 }
 
-export default async function GuidePage() {
-  await connection();
-  const session = await auth();
+// The guide is the same for everyone, so it is prebuilt. Only the signed-in header is added per visit.
+export default function GuidePage() {
 
   return (
     <>
       <a href="#guide-main" className="skip-link">Skip to guide</a>
-      <SiteHeader currentUser={session?.user ? { name: session.user.name, email: session.user.email } : null} />
+      <BlogHeader />
       <main id="guide-main" className="marketing-guide">
         <section className="marketing-guide-hero">
           <div className="mx-auto max-w-7xl px-5 sm:px-8">

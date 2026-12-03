@@ -449,7 +449,7 @@ export function FinalCTA() {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ updated }: { updated?: string } = {}) {
   const groups = [
     { title: "Explore", links: [["Home", "/#home"], ["Features", "/#features"], ["Marketplace", "/#marketplace"], ["Integrations", "/#integrations"], ["FAQ", "/#faq"]] },
     { title: "Products", links: [["SEO Application", "/#application"], ["WordPress Plugin", "/#wordpress"], ["Influencer Marketing", "/#marketplace"], ["Expert Services", "/#marketplace"]] },
@@ -483,6 +483,7 @@ export function SiteFooter() {
         <div className="landing-footer-bottom">
           <span>© 2026 {BRAND.name}. All rights reserved.</span>
           <span>Evidence first. Your approval always.</span>
+          {updated && <span>By the SEO Studio Editorial Team · Updated <time dateTime={updated}>{new Date(`${updated}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time></span>}
         </div>
         <div className="landing-footer-wordmark" aria-hidden="true">SEO STUDIO</div>
       </div>

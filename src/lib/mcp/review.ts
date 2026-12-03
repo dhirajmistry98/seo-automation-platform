@@ -70,6 +70,13 @@ const AREAS: Area[] = [
   searchRows("search_queries", "Search Console queries", "query"),
   searchRows("search_daily", "Search Console daily totals", "date"),
   documents("analytics", "Google Analytics reports", "Connect Google Analytics and run a report.", "google_analytics_reports", "generatedAt", ["propertyId", "startDate", "endDate", "report.comparison", "report.landingPages", "generatedAt"]),
+  documents("bing", "Bing performance (saved)", "Connect Bing Webmaster Tools and open Bing Search.", "seo_bing_performance_reports", "generatedAt", ["report", "generatedAt"]),
+  documents("position_tracking", "Position tracking reports", "Run a report under Position tracking.", "seo_search_insights_reports", "generatedAt", ["filters", "report.totals", "report.previousTotals", "report.distribution", "report.tracked", "report.movements", "report.decay", "report.lowCtr", "report.brand", "report.period", "generatedAt"]),
+  documents("field_speed", "Real-visitor speed (field data)", "Load field speed under Position tracking.", "seo_field_data_reports", "generatedAt", ["formFactor", "result", "generatedAt"]),
+  documents("local_listings", "Local listing checks", "Check listings under Local SEO.", "seo_local_listings", "checkedAt", null),
+  documents("keyword_lists", "Saved keyword lists", "Save keywords under Keyword lists.", "seo_keyword_lists", "createdAt", ["keyword", "tags", "note", "createdAt"]),
+  documents("merchant", "Merchant Center reports", "Connect Merchant Center and run a report.", "google_merchant_reports", "generatedAt", null),
+  documents("business_profile", "Business Profile reports", "Connect Business Profile and run a report.", "google_business_profile_reports", "generatedAt", null),
   documents("pagespeed", "PageSpeed results", "Run PageSpeed under PageSpeed reports.", "pagespeed_results", "retrievedAt", null),
   documents("health_history", "Health score history", "Run a site audit under Site audit.", "seo_scores", "scoredAt", ["score", "components", "confidence", "scoredAt"]),
   documents("ai_readiness", "GEO, AEO and LLMO readiness", "Create a report under GEO, AEO & LLMO readiness.", "seo_visibility_reports", "calculatedAt", null),
@@ -77,7 +84,7 @@ const AREAS: Area[] = [
   documents("ai_answers", "AI answer checks", "Run a check under AI visibility.", "ai_answer_reports", "createdAt", ["brand", "summary", "createdAt"]),
   documents("backlinks", "Saved backlink checks", "Check backlinks under Backlinks.", "seo_backlinks", "checkedAt", null),
   importedRows,
-  documents("competitors", "Competitor searches", "Use the discover_competitors tool.", "seo_research_reports", "fetchedAt", ["query", "countryCode", "provider", "result", "fetchedAt"], { kind: "competitors" }),
+  documents("competitors", "Competitor searches", "Ask your connected AI to find your competitors.", "seo_research_reports", "fetchedAt", ["query", "countryCode", "provider", "result", "fetchedAt"], { kind: "competitors" }),
 ];
 export const AREA_IDS = AREAS.map((area) => area.id);
 
@@ -119,8 +126,8 @@ export async function areaPage(db: Db, site: ReviewSite, id: string, page: numbe
 }
 
 export const REVIEW_PROMPT = (domain: string) => `Do a full SEO review of ${domain || "my website (ask me which one, using list_websites)"} with SEO Studio.
-1. Call get_full_seo_review first.
+1. Call get_live_seo_data for live Search Console, Analytics and Bing figures, then get_full_seo_review for saved reports.
 2. For every area with more=true, call get_site_data page by page until hasMore is false.
 3. Call run_graded_report for a live check of the pages.
-4. Only then give: what to fix first, keyword opportunities, backlink ideas, competitors and GEO improvements.
+4. Only then give a plan to rank higher: the searches already close to the top and the page to improve for each (with new title, description and content points), pages seen but rarely clicked, technical fixes in order, keyword and backlink ideas, competitors and GEO improvements.
 Use only the data returned. List every area that was missing or unreadable, say how old the data is, and never invent search volume, backlinks or traffic.`;

@@ -54,3 +54,7 @@ test("health: every kind of audit finding lowers the score", () => {
     assert.ok(getPageHealthScore({ issues: [{ ruleId, severity: "warning" }] }).score < 100, ruleId);
   }
 });
+test("countries: names that differ between servers and browsers are fixed", () => {
+  const name = (code) => COUNTRIES.find((item) => item.countryCode === code).name;
+  assert.deepEqual([name("HK"), name("MO"), name("PS")], ["Hong Kong", "Macao", "Palestine"]);
+});

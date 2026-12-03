@@ -29,15 +29,22 @@ export async function retrieveContext(
   if (!query.trim()) return "";
 
   // MongoDB text search over ingested documents for this user + domain.
-  const results = await db
-    .collection<RagDocument>("ai_documents")
-    .find(
-      { userId, domain, $text: { $search: query } },
-      { projection: { score: { $meta: "textScore" }, content: 1, type: 1 } },
-    )
-    .sort({ score: { $meta: "textScore" } })
-    .limit(5)
-    .toArray();
+  let results;
+  try {
+    results = await db
+      .collection<RagDocument>("ai_documents")
+      .find(
+        { userId, domain, $text: { $search: query } },
+        { projection: { score: { $meta: "textScore" }, content: 1, type: 1 } },
+      )
+      .sort({ score: { $meta: "textScore" } })
+      .limit(5)
+      .toArray();
+  } catch (error) {
+    // 27 = no text index yet, which means nothing has ever been added to the knowledge base.
+    if ((error as { code?: number }).code === 27) return "";
+    throw error;
+  }
 
   if (!results.length) return "";
 

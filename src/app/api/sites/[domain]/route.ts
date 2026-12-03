@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
+import { EXTRA_SITE_COLLECTIONS } from "@/lib/seo/site-data-collections";
 
 type Context = { params: Promise<{ domain: string }> };
 type DeleteBody = { confirmation?: unknown };
@@ -54,7 +55,9 @@ export async function DELETE(request: Request, context: Context) {
     ? { $or: [{ organizationId: website.organizationId }, { organizationId: { $exists: false }, ownerId }] }
     : { ownerId };
   const removed: Record<string, number> = {};
-  for (const name of siteCollections) {
+  // Redirect rules and knowledge-base pages are kept per person and website.
+  for (const name of ["website_redirects", "ai_documents"]) removed[name] = (await db.collection(name).deleteMany({ domain, userId: ownerId })).deletedCount;
+  for (const name of [...siteCollections, ...EXTRA_SITE_COLLECTIONS]) {
     const key = name === "google_connections" || name === "google_oauth_states" ? "domain" : "websiteDomain";
     const result = await db.collection(name).deleteMany({ [key]: domain, ...ownership });
     removed[name] = result.deletedCount;

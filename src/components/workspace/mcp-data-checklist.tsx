@@ -7,7 +7,7 @@ import { readJson } from "@/lib/read-json";
 import type { ChecklistItem } from "@/lib/mcp/checklist";
 
 const STATUS = { ready: "Ready", old: "Old", missing: "Missing", unknown: "Could not check" } as const;
-export const reviewPrompt = (domain: string) => `Do a full SEO review of ${domain}. Read all my SEO data first with get_full_seo_review, then tell me what to do. List what data was missing.`;
+export const reviewPrompt = (domain: string) => `Do a full SEO review of ${domain}. Read my live Google Search Console, Analytics and Bing data with get_live_seo_data and my saved reports with get_full_seo_review. Then give me a step-by-step plan to rank higher, with the exact changes for each page. List what was not connected or missing.`;
 
 /** Shows what the AI will find for the chosen website, and the prompt to send it. */
 export function McpDataChecklist({ websites, domain, onChoose }: { websites: string[]; domain: string; onChoose: (domain: string) => void }) {

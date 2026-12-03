@@ -7,6 +7,13 @@ const audit = (domain: string) => `/dashboard/tools/audit?site=${encodeURICompon
 const LINKS: Record<string, (domain: string) => string> = {
   audits: audit, issues: audit, pages: audit, health_history: audit,
   tasks: () => "/dashboard/tools/action-plan",
+  bing: () => "/dashboard/bing",
+  position_tracking: (domain) => `/dashboard/search-insights?site=${encodeURIComponent(domain)}`,
+  field_speed: (domain) => `/dashboard/search-insights?site=${encodeURIComponent(domain)}`,
+  local_listings: () => "/dashboard/local-seo/listings",
+  keyword_lists: () => "/dashboard/keyword-lists",
+  merchant: () => "/dashboard/integrations",
+  business_profile: () => "/dashboard/integrations",
   wordpress: () => "/dashboard/wordpress",
   search_queries: () => "/dashboard/integrations",
   search_daily: () => "/dashboard/seo-overview",

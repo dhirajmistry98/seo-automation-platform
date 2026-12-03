@@ -249,3 +249,11 @@
 .diagnose-finding-body p { font-size:11px; color:#49423b; line-height:1.5; margin:0; }
 .diagnose-empty { color:#70675e; font-size:11px; text-align:center; padding:20px 0; }
 .diagnose-footer { display:flex; gap:16px; margin-top:24px; padding-top:16px; border-top:1px solid #ded8d1; flex-wrap:wrap; }
+
+/* Schema generator on a phone: one column, two type buttons across. */
+@media (max-width: 600px) {
+  .schema-gen-layout { grid-template-columns: minmax(0, 1fr); }
+  .schema-gen-form { min-width: 0; }
+  .schema-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schema-type-btn { min-width: 0; overflow-wrap: anywhere; }
+}

@@ -210,7 +210,8 @@ export default function SchemaGeneratorPage() {
   const schema = buildSchema(type, fields);
   // Remove undefined values for clean output
   const clean = JSON.parse(JSON.stringify(schema));
-  const output = JSON.stringify(clean, null, 2);
+  // "<" is escaped so a value such as "</script>" cannot end the tag early on the user's website.
+  const output = JSON.stringify(clean, null, 2).replace(/</g, "\\u003c");
   const snippet = `<script type="application/ld+json">\n${output}\n</script>`;
 
   const copy = async () => {

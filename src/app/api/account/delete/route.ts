@@ -7,6 +7,7 @@ import { getOrganizationMemberships } from "@/lib/organizations";
 import { decryptGoogleSecret } from "@/lib/integrations/google";
 import { emailKey, EMAIL_OTP_COLLECTION, EMAIL_OTP_RATE_COLLECTION } from "@/lib/email-otp";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
+import { EXTRA_SITE_COLLECTIONS } from "@/lib/seo/site-data-collections";
 
 type ServiceRequestAttachmentRecord = { _id: ObjectId; attachments?: Array<{ id?: string }> };
 const scopedCollections = ["websites", "seo_audits", "seo_pages", "seo_issues", "seo_issue_history", "seo_scores", "seo_authority_scores", "seo_visibility_reports", "seo_tasks", "seo_task_history", "seo_research_reports", "ai_visibility_runs", "seo_client_reports", "seo_backlinks", "pagespeed_results", "integration_status", "google_connections", "google_oauth_states", "google_search_console_reports", "google_analytics_reports", "google_merchant_reports", "google_business_profile_reports", "wordpress_content", "wordpress_sync_history", "notifications", "audit_logs", "organization_activity", "organization_invitations"];
@@ -92,7 +93,7 @@ export async function DELETE(request: Request) {
     } else failedGoogleRevocations++;
   }
   for (const organizationId of deleteIds) {
-    for (const collectionName of scopedCollections) await db.collection(collectionName).deleteMany({ organizationId });
+    for (const collectionName of [...scopedCollections, ...EXTRA_SITE_COLLECTIONS]) await db.collection(collectionName).deleteMany({ organizationId });
     await db.collection("organization_memberships").deleteMany({ organizationId });
     await db.collection("organizations").deleteOne({ _id: organizationId });
   }
@@ -116,6 +117,8 @@ export async function DELETE(request: Request) {
     db.collection("user_mfa").deleteOne({ userId: session.user.id }),
     db.collection("google_oauth_states").deleteMany({ userId: session.user.id }),
     db.collection("google_connections").deleteMany({ createdBy: session.user.id }),
+    // Records kept per person rather than per workspace.
+    ...["website_redirects", "keyword_targets", "ai_documents", "ai_config", "ai_usage"].map((name) => db.collection(name).deleteMany({ userId: session.user.id })),
     db.collection("mcp_access_tokens").deleteMany({ ownerId: session.user.id }),
     db.collection("mcp_oauth_tokens").deleteMany({ userId: session.user.id }),
     db.collection("mcp_oauth_refresh_tokens").deleteMany({ userId: session.user.id }),

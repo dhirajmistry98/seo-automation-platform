@@ -47,7 +47,7 @@ function apps(url: string, key: string): App[] {
 }
 
 const PROMPTS = [
-  "Do a full SEO review of example.com. Read all my SEO data first with get_full_seo_review, then tell me what to do.",
+  "Do a full SEO review of example.com. Read my live Google Search Console, Analytics and Bing data with get_live_seo_data and my saved reports with get_full_seo_review. Then give me a plan to rank higher.",
   "List my websites in SEO Studio.",
   "Give me a snapshot of example.com and tell me what to fix first. Say which data is missing.",
   "Which keywords for example.com are closest to page one? Use only the saved data.",
@@ -91,6 +91,7 @@ export function McpGuide({ endpoint, token, domain }: { endpoint: string; token:
     <p>It is told to read everything first: what is saved, what is missing and how old it is. Then it reads long lists page by page.</p>
     <ul>
       <li>Audits, open issues, tasks, PageSpeed results, health history, GEO readiness and AI answer checks.</li>
+      <li>Live Search Console, Analytics and Bing figures, for the sources you have connected.</li>
       <li>A live graded report of up to 10 pages.</li>
       <li>Your list of websites, the latest audit summary, Search Console and Analytics reports, crawled pages and WordPress posts.</li>
       <li>Keyword opportunities, saved backlink checks, uploaded research reports and your site knowledge.</li>

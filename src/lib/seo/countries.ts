@@ -57,6 +57,8 @@ export type CountryOption = { alpha3: string; locationCode: number; countryCode:
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+/** Servers and browsers name these differently, which breaks React hydration, so the names are fixed here. */
+const FIXED_NAMES: Record<string, string> = { HK: "Hong Kong", MO: "Macao", PS: "Palestine" };
 
 export const COUNTRIES: CountryOption[] = DATA.trim().split(/\s+/).map((entry) => {
   const [countryCode, numeric, languages] = entry.split(":");
@@ -64,7 +66,7 @@ export const COUNTRIES: CountryOption[] = DATA.trim().split(/\s+/).map((entry) =
     alpha3: ALPHA3.get(countryCode) ?? "",
     locationCode: 2000 + Number(numeric),
     countryCode,
-    name: regionNames.of(countryCode) || countryCode,
+    name: FIXED_NAMES[countryCode] ?? (regionNames.of(countryCode) || countryCode),
     // English is offered everywhere, after the local languages.
     languages: [...new Set([...languages.split(","), "en"])].map((code) => ({ code, name: code === "tl" ? "Filipino" : languageNames.of(code) || code })),
   };

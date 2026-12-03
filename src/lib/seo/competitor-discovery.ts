@@ -96,7 +96,9 @@ async function searchGoogleGrounded(seeds: string[], site: Site, countryCode: st
   const grounded = (candidate?.groundingMetadata?.groundingChunks || []).flatMap((chunk) => {
     const url = chunk.web?.uri;
     if (!url) return [];
-    try { const parsedUrl = new URL(url); return parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:" ? [{ title: chunk.web?.title || parsedUrl.hostname, url: parsedUrl.toString(), host: hostOf(url) }] : []; }
+    // Gemini's source links are Google redirect addresses; the source's own domain is given as the title.
+    const titleHost = hostOf(chunk.web?.title || "");
+    try { const parsedUrl = new URL(url); return parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:" ? [{ title: chunk.web?.title || parsedUrl.hostname, url: parsedUrl.toString(), host: isValidHost(titleHost) ? titleHost : hostOf(url) }] : []; }
     catch { return []; }
   });
   const ownHost = hostOf(domain);

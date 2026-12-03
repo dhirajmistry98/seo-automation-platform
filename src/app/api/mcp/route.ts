@@ -12,13 +12,14 @@ import type { Db } from "mongodb";
 import { hashOAuthValue, mcpOrigin, mcpResourceUrl } from "@/lib/mcp/oauth";
 import { AREA_IDS, REVIEW_PROMPT, areaPage, fullReview } from "@/lib/mcp/review";
 import { gradeSite } from "@/lib/seo/grade-server";
+import { liveData } from "@/lib/mcp/live";
 
 export const maxDuration = 60;
 const PROTOCOL_VERSION = "2026-07-28";
 const LEGACY_VERSION = "2025-11-25";
 const LEGACY_VERSIONS = [LEGACY_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "SEO Studio", version: "1.1.0" };
-const READ_FIRST = "Before giving any advice about a website, call get_full_seo_review, then read every area marked more=true with get_site_data. Say which data is missing.";
+const READ_FIRST = "Before giving any advice about a website, call get_live_seo_data (live Search Console, Analytics and Bing) and get_full_seo_review (everything saved), then read every area marked more=true with get_site_data. Say which sources are not connected, failed or missing, and never invent figures or promise a ranking.";
 const RESEARCH_TOOLS = ["suggest_keyword_ideas", "discover_competitors", "run_graded_report"];
 const PROMPTS = [{ name: "full_seo_review", title: "Full SEO review", description: "Read all saved SEO data for a website first, then advise.", arguments: [{ name: "domain", description: "The website to review.", required: false }] }];
 const CORS_HEADERS = {
@@ -34,6 +35,7 @@ type RpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: 
 type SiteDoc = { domain: string; name?: string; organizationId?: unknown; ownerId?: string; lastAudit?: Record<string, unknown>; primaryKeywords?: unknown; [key: string]: unknown };
 
 const TOOLS = [
+  { name: "get_live_seo_data", description: "Fetch LIVE figures now from the website's connected Google Search Console (top searches, pages, countries, devices, daily trend, ranking opportunities), Google Analytics (channels, landing pages, sources, countries) and Bing Webmaster Tools. Each source reports ok, not_connected or failed.", inputSchema: { type: "object", properties: { domain: { type: "string" }, days: { type: "integer", enum: [7, 28, 90, 365] }, analyticsPropertyId: { type: "string", description: "Only when a previous answer asked you to choose." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_full_seo_review", description: "START HERE. Lists everything saved for a website: what is available, what is missing, how old it is, and the first rows of each area (audits, issues, tasks, pages, Search Console, Analytics, PageSpeed, health history, GEO readiness, AI answers, backlinks, uploaded research, competitors).", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_site_data", description: "Read all rows of one data area, one page at a time. Keep requesting the next page while hasMore is true.", inputSchema: { type: "object", properties: { domain: { type: "string" }, area: { type: "string", enum: AREA_IDS }, page: { type: "integer", minimum: 1 } }, required: ["domain", "area"], additionalProperties: false } },
   { name: "run_graded_report", description: "Check up to 10 live pages of the website now and return grades, problems, how to fix them and social profile links. Nothing is saved.", inputSchema: { type: "object", properties: { domain: { type: "string" }, pages: { type: "integer", minimum: 1, maximum: 10 } }, required: ["domain"], additionalProperties: false } },
@@ -128,6 +130,12 @@ async function runTool(db: Db, userId: string, scopes: string[], name: string, a
     return { domain, source: "Google Search Console plus saved crawl pages", generatedAt: loaded.generatedAt, totals: loaded.strategy.totals, quickWins: loaded.strategy.quickWins, contentGaps: loaded.strategy.contentGaps, note: "Search volumes and difficulty are not inferred from Search Console." };
   }
 
+  if (name === "get_live_seo_data") {
+    // Each call costs requests at Google and Bing, so it is limited per website.
+    const limit = await consumeRateLimit(db, "mcp-live", `${String(site.organizationId)}:${domain}`, 30, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Live data limit reached. Try again in ${limit.retryAfterSeconds} seconds, or use get_full_seo_review for saved reports.`);
+    return liveData(db, site, { days: Number(args.days) || 28, analyticsPropertyId: typeof args.analyticsPropertyId === "string" ? args.analyticsPropertyId : "" });
+  }
   if (name === "get_full_seo_review") return fullReview(db, site);
   if (name === "get_site_data") return areaPage(db, site, String(args.area || ""), Number(args.page) || 1);
 

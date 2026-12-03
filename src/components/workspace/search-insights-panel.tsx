@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { movements } from "@/lib/seo/search-insights";
 import { COUNTRIES } from "@/lib/seo/countries";
 import { LineChart, RingScore } from "@/components/workspace/charts";
@@ -8,6 +8,7 @@ import { LineChart, RingScore } from "@/components/workspace/charts";
 type Totals = { clicks: number; impressions: number; position: number | null; keywords: number; visibility: number | null };
 type Period = { startDate: string; endDate: string };
 type Data = {
+  generatedAt?: string;
   period: Period; previousPeriod: Period; filters: { days: number; device: string; country: string };
   countries: string[]; totals: Totals; previousTotals: Totals;
   distribution: Array<{ label: string; count: number }>; previousDistribution: Array<{ label: string; count: number }>;
@@ -20,7 +21,7 @@ type Data = {
   landing: Array<{ page: string; clicks: number; impressions: number; position: number; analytics: { sessions: number; engagementRate: number; conversions: number } | null }>;
   analyticsRange: { startDate: string; endDate: string } | null;
 };
-type Vitals = { origin: string; formFactor: string; message?: string; metrics: Array<{ id: string; label: string; unit: string; latest: number | null; rating: string | null; points: Array<{ date: string; value: number }> }> };
+type Vitals = { origin: string; formFactor: string; generatedAt?: string; message?: string; metrics: Array<{ id: string; label: string; unit: string; latest: number | null; rating: string | null; points: Array<{ date: string; value: number }> }> };
 
 const TABS = ["Positions", "Winners & losers", "Content decay", "Low CTR", "Brand split", "Landing pages", "Field speed"] as const;
 const n = (value: number) => value.toLocaleString("en-IN");
@@ -55,11 +56,31 @@ function FieldSpeed({ domain }: { domain: string }) {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  async function load(factor: string) {
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/sites/${encodeURIComponent(domain)}/field-data`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Saved field data could not be loaded.");
+        if (payload.result) setVitals(payload.result as Vitals);
+      })
+      .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Saved field data could not be loaded."); });
+    return () => controller.abort();
+  }, [domain]);
+
+  async function load(factor: string, refresh = false) {
     if (loading) return;
     setLoading(factor);
     setError("");
     try {
+      if (!refresh) {
+        const cached = await fetch(`/api/sites/${encodeURIComponent(domain)}/field-data?formFactor=${factor}`, { cache: "no-store" });
+        const saved = await cached.json();
+        if (cached.ok && saved.result) {
+          setVitals(saved.result as Vitals);
+          return;
+        }
+      }
       setVitals(await post<Vitals>(domain, "field-data", { formFactor: factor }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not load field data.");
@@ -72,12 +93,12 @@ function FieldSpeed({ domain }: { domain: string }) {
     <p className="gin-empty">Weekly 75th-percentile measurements from real Chrome visitors.</p>
     <div className="gin-tabs gin-devices" role="group" aria-label="Field speed device">
       {(["PHONE", "DESKTOP"] as const).map((factor) => <button type="button" key={factor}
-        aria-pressed={vitals?.formFactor === factor} disabled={!!loading} onClick={() => void load(factor)}>
-        {loading === factor ? "Loading…" : factor === "PHONE" ? "Load phone data" : "Load desktop data"}
+        aria-pressed={vitals?.formFactor === factor} disabled={!!loading} onClick={() => void load(factor, vitals?.formFactor === factor)}>
+        {loading === factor ? "Loading…" : vitals?.formFactor === factor ? factor === "PHONE" ? "Refresh phone data" : "Refresh desktop data" : vitals ? factor === "PHONE" ? "Phone" : "Desktop" : factor === "PHONE" ? "Load phone data" : "Load desktop data"}
       </button>)}
     </div>
     {error && <p role="alert" className="gin-error">{error}</p>}
-    {vitals && <p role="status" className="gin-empty">{vitals.formFactor === "PHONE" ? "Phone" : "Desktop"} · {vitals.origin}{vitals.message && ` · ${vitals.message}`}</p>}
+    {vitals && <p role="status" className="gin-empty">{vitals.formFactor === "PHONE" ? "Phone" : "Desktop"} · {vitals.origin}{vitals.generatedAt && ` · Last loaded ${new Date(vitals.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`}{vitals.message && ` · ${vitals.message}`}</p>}
     <div className="gin-grid">{vitals?.metrics.map((metric) => <article key={metric.id} className="gin-card"><h3>{metric.label}</h3><p><strong>{metric.latest === null ? "—" : `${metric.latest}${metric.unit}`}</strong> {metric.rating && <em className={metric.rating === "good" ? "is-up" : "is-down"}>{metric.rating}</em>}</p><LineChart points={metric.points.map((p) => ({ label: p.date.slice(5), value: p.value }))} label={metric.label} unit={metric.unit} /></article>)}</div>
   </>;
 }
@@ -97,6 +118,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
   const [device, setDevice] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Positions");
   const [data, setData] = useState<Data | null>(null);
+  const [restoring, setRestoring] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isFieldSpeed = tab === "Field speed";
@@ -106,11 +128,39 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
   const countries = [...new Set([...countryOptions, ...(country ? [country] : [])])];
   const pendingChanges = data && (data.filters.days !== days || data.filters.device !== device || data.filters.country !== country);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/sites/${encodeURIComponent(domain)}/search-insights`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Saved position data could not be loaded.");
+        const saved = payload.report as Data | null;
+        if (saved) {
+          setData(saved);
+          setDays(saved.filters.days);
+          setCountry(saved.filters.country);
+          setDevice(saved.filters.device);
+        }
+      })
+      .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Saved position data could not be loaded."); })
+      .finally(() => { if (!controller.signal.aborted) setRestoring(false); });
+    return () => controller.abort();
+  }, [domain]);
+
   async function load() {
-    if (busy) return;
+    if (busy || restoring) return;
     setBusy(true);
     setError("");
     try {
+      if (pendingChanges) {
+        const query = new URLSearchParams({ days: String(days), country, device });
+        const cachedResponse = await fetch(`/api/sites/${encodeURIComponent(domain)}/search-insights?${query}`, { cache: "no-store" });
+        const cachedPayload = await cachedResponse.json();
+        if (cachedResponse.ok && cachedPayload.report) {
+          setData(cachedPayload.report as Data);
+          return;
+        }
+      }
       setData(await post<Data>(domain, "search-insights", { days, country, device }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not reach the server.");
@@ -138,17 +188,18 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
         <label>Country<select value={country} onChange={(e) => setCountry(e.target.value)}>
           <option value="">All countries</option>{countries.map((code) => <option key={code} value={code}>{COUNTRY_NAMES.get(code.toUpperCase()) ?? code.toUpperCase()}</option>)}
         </select></label>
-        <button type="submit" disabled={busy}>{busy ? "Loading…" : data ? "Update report" : "Run report"}</button>
+        <button type="submit" disabled={busy || restoring}>{busy || restoring ? "Loading…" : data ? pendingChanges ? "Show report" : "Refresh report" : "Run report"}</button>
       </form>}
     </div>
-    <div hidden={!isFieldSpeed}><FieldSpeed domain={domain} /></div>
+    {isFieldSpeed && <FieldSpeed domain={domain} />}
     {!isFieldSpeed && <>
       {error && <p role="alert" className="gin-error">{error}</p>}
-      {!data ? <div className="gin-start"><strong>No report yet</strong><p>Choose a country or All countries, then run a report to load Search Console data.</p></div> : <>
+      {restoring && !data ? <p className="gin-empty" role="status">Loading your saved position report…</p> : !data ? <div className="gin-start"><strong>No report saved yet</strong><p>Run this report once. Your latest filters and results will be saved for your next visit.</p></div> : <>
         <p className="gin-empty" role="status">
           {data.period.startDate} to {data.period.endDate} · {DEVICES[data.filters.device]} · {data.filters.country.toUpperCase() || "All countries"}<br />
           Compared with {data.previousPeriod.startDate} to {data.previousPeriod.endDate}.
-          {pendingChanges && " Select Update report to apply your filter changes."}
+          {data.generatedAt && ` Last loaded ${new Date(data.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`}
+          {pendingChanges && " Select Show report to load saved data for these filters or run it once if none is saved."}
         </p>
         {tab === "Positions" && <>
           <div className="gin-grid">

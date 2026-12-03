@@ -30,7 +30,11 @@ export async function GET(_request: Request, context: { params: Promise<{ domain
       pageToken = data.nextPageToken || "";
       if (!pageToken) break;
     }
-    return NextResponse.json({ properties }, { headers: { "Cache-Control": "no-store" } });
+    const latestReport = await db.collection("google_analytics_reports").findOne(
+      { organizationId: website.organizationId, websiteDomain: domain },
+      { sort: { generatedAt: -1 }, projection: { propertyId: 1, report: 1, generatedAt: 1, startDate: 1, endDate: 1, _id: 0 } },
+    );
+    return NextResponse.json({ properties, latestReport }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Analytics properties are unavailable." }, { status: 503 }); }
 }
 

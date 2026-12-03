@@ -36,7 +36,11 @@ export async function GET(_request: Request, context: Context) {
     const properties = entries.filter((item) => siteHost(item.siteUrl) === domain.replace(/^www\./, "")).map((item) => ({ siteUrl: item.siteUrl, permissionLevel: item.permissionLevel }));
     // When nothing matches, list what the connected account can see so the user knows why.
     const otherProperties = properties.length ? [] : entries.slice(0, 20).map((item) => item.siteUrl);
-    return NextResponse.json({ properties, otherProperties }, { headers: { "Cache-Control": "no-store" } });
+    const latestReport = await db.collection("google_search_console_reports").findOne(
+      { organizationId: website.organizationId, websiteDomain: domain },
+      { sort: { generatedAt: -1 }, projection: { property: 1, dimension: 1, rows: 1, comparisonRows: 1, queryOpportunities: 1, startDate: 1, endDate: 1, rowCount: 1, generatedAt: 1, _id: 0 } },
+    );
+    return NextResponse.json({ properties, otherProperties, latestReport }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return responseError(error instanceof Error ? error.message : "Search Console is unavailable.", 503); }
 }
 

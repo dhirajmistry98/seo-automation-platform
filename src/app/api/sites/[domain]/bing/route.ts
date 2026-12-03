@@ -20,6 +20,11 @@ export async function GET(_request: Request, context: Context) {
   const db = (await clientPromise).db();
   const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
   if (!website) return failure("Website not found.", 404);
+  if (new URL(_request.url).searchParams.get("action") === "performance") {
+    await ensureSeoIndexes(db);
+    const saved = await db.collection("seo_bing_performance_reports").findOne({ organizationId: website.organizationId, websiteDomain: domain }, { projection: { report: 1, _id: 0 } });
+    return ok({ report: saved?.report ?? null });
+  }
   const saved = await db.collection(COLLECTION).findOne({ organizationId: website.organizationId, websiteDomain: domain });
   return ok({ connected: Boolean(saved), siteUrl: saved?.siteUrl ?? null });
 }
@@ -54,7 +59,15 @@ export async function POST(request: Request, context: Context) {
     const query = { siteUrl };
     if (action === "performance") {
       const [queries, pages, daily] = await Promise.all([bingCall("GetQueryStats", key, { query }), bingCall("GetPageStats", key, { query }), bingCall("GetRankAndTrafficStats", key, { query })]);
-      return ok({ queries: summarize(queries), pages: summarize(pages), traffic: traffic(daily) });
+      await ensureSeoIndexes(db);
+      const generatedAt = new Date();
+      const report = { queries: summarize(queries), pages: summarize(pages), traffic: traffic(daily), generatedAt: generatedAt.toISOString() };
+      await db.collection("seo_bing_performance_reports").updateOne(
+        scope,
+        { $set: { ...scope, report, generatedAt } },
+        { upsert: true },
+      );
+      return ok(report);
     }
     if (action === "sitemaps") {
       const [list, quota] = await Promise.all([bingCall("GetFeeds", key, { query }), bingCall("GetUrlSubmissionQuota", key, { query })]);

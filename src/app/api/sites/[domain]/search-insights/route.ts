@@ -1,6 +1,10 @@
+import { auth } from "@/auth";
+import clientPromise from "@/lib/mongodb";
+import { findAccessibleWebsite } from "@/lib/organizations";
 import { guardSitePost, failure, noStore } from "@/lib/security/site-request";
 import { searchConsoleLookup } from "@/lib/integrations/free-research";
 import { googleApiError } from "@/lib/integrations/google";
+import { ensureSeoIndexes } from "@/lib/seo/indexes";
 import { brandSplit, contentDecay, dailyTrend, distribution, landingPages, lowCtr, movements, toMetrics, totals, trackedKeywords, type GscRow } from "@/lib/seo/search-insights";
 
 export const maxDuration = 60;
@@ -9,10 +13,30 @@ const DEVICES = ["DESKTOP", "MOBILE", "TABLET"];
 const DAY = 86_400_000;
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
 
+export async function GET(request: Request, context: Context) {
+  const session = await auth();
+  if (!session?.user?.id) return failure("Authentication required.", 401);
+  const domain = decodeURIComponent((await context.params).domain).toLowerCase();
+  const db = (await clientPromise).db();
+  const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
+  if (!website) return failure("Website not found.", 404);
+  await ensureSeoIndexes(db);
+
+  const params = new URL(request.url).searchParams;
+  const days = Number(params.get("days"));
+  const country = params.get("country") || "";
+  const device = params.get("device") || "";
+  const exact = [7, 28, 90].includes(days) && (!country || /^[a-z]{3}$/i.test(country)) && (!device || DEVICES.includes(device));
+  const filter = { organizationId: website.organizationId, websiteDomain: domain, ...(exact ? { filterKey: `${days}:${country.toLowerCase() || "all"}:${device || "all"}` } : {}) };
+  const saved = await db.collection("seo_search_insights_reports").findOne(filter, { sort: { generatedAt: -1 }, projection: { report: 1, generatedAt: 1, _id: 0 } });
+  return Response.json({ report: saved?.report ?? null }, { headers: noStore });
+}
+
 export async function POST(request: Request, context: Context) {
   const guard = await guardSitePost<{ days?: unknown; country?: unknown; device?: unknown }>(request, context.params, { permission: "reports.read", bucket: "search-insights", limit: 20 });
   if (guard.response) return guard.response;
   const { db, domain, website, body } = guard;
+  await ensureSeoIndexes(db);
   const days = [7, 28, 90].includes(Number(body.days)) ? Number(body.days) : 28;
   const country = typeof body.country === "string" && /^[a-z]{3}$/i.test(body.country) ? body.country.toLowerCase() : "";
   const device = typeof body.device === "string" && DEVICES.includes(body.device) ? body.device : "";
@@ -44,7 +68,8 @@ export async function POST(request: Request, context: Context) {
     const ga4 = await db.collection("google_analytics_reports").findOne({ organizationId: website.organizationId, websiteDomain: domain }, { sort: { generatedAt: -1 }, projection: { "report.landingPages": 1, "report.dateRange": 1 } }).catch(() => null);
     const ga4Rows = Array.isArray(ga4?.report?.landingPages) ? (ga4.report.landingPages as unknown[]) : [];
     const keywords = Array.isArray(website.primaryKeywords) ? website.primaryKeywords.filter((item: unknown): item is string => typeof item === "string").slice(0, 30) : [];
-    return Response.json({
+    const generatedAt = new Date();
+    const report = {
       period: current, previousPeriod: previous, filters: { country, device, days },
       countries: toMetrics(countries).sort((a, b) => b.impressions - a.impressions).map((row) => row.key),
       totals: totals(now), previousTotals: totals(before),
@@ -54,7 +79,15 @@ export async function POST(request: Request, context: Context) {
       decay: contentDecay(pageNow, pageBefore), lowCtr: lowCtr(now),
       brand: brandSplit(now, domain, typeof website.name === "string" ? website.name : undefined),
       landing: landingPages(pageNow, ga4Rows), analyticsRange: ga4Rows.length ? ga4?.report?.dateRange ?? null : null,
-    }, { headers: noStore });
+      generatedAt: generatedAt.toISOString(),
+    };
+    const filterKey = `${days}:${country || "all"}:${device || "all"}`;
+    await db.collection("seo_search_insights_reports").updateOne(
+      { organizationId: website.organizationId, websiteDomain: domain, filterKey },
+      { $set: { organizationId: website.organizationId, websiteDomain: domain, filterKey, filters: report.filters, report, generatedAt } },
+      { upsert: true },
+    );
+    return Response.json(report, { headers: noStore });
   } catch (error) {
     return failure(error instanceof Error ? error.message : "Search Console is unavailable.", 502);
   }

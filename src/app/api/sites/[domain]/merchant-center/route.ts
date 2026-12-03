@@ -19,6 +19,13 @@ async function getSite(request: Request, context: Context, permission: "websites
 
 export async function GET(request: Request, context: Context) {
   const site = await getSite(request, context, "reports.read"); if ("error" in site) return site.error;
+  if (new URL(request.url).searchParams.get("savedReport") === "1") {
+    const latestReport = await site.db.collection("google_merchant_reports").findOne(
+      { organizationId: site.website.organizationId, websiteDomain: site.domain },
+      { sort: { generatedAt: -1 }, projection: { accountId: 1, startDate: 1, endDate: 1, report: 1, generatedAt: 1, _id: 0 } },
+    );
+    return NextResponse.json({ latestReport }, { headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const accessToken = await getGoogleAccessToken(site.db, site.website.organizationId, site.domain, "merchant_center");
     const response = await fetch("https://merchantapi.googleapis.com/accounts/v1/accounts?pageSize=100", { redirect: "manual", headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) });

@@ -18,6 +18,13 @@ async function getSite(context: Context) {
 
 export async function GET(request: Request, context: Context) {
   const site = await getSite(context); if ("error" in site) return site.error;
+  if (new URL(request.url).searchParams.get("savedReport") === "1") {
+    const latestReport = await site.db.collection("google_business_profile_reports").findOne(
+      { organizationId: site.website.organizationId, websiteDomain: site.domain },
+      { sort: { generatedAt: -1 }, projection: { locationName: 1, startDate: 1, endDate: 1, report: 1, generatedAt: 1, _id: 0 } },
+    );
+    return NextResponse.json({ latestReport }, { headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const accessToken = await getGoogleAccessToken(site.db, site.website.organizationId, site.domain, "business_profile");
     const account = new URL(request.url).searchParams.get("account");

@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { readJson } from "@/lib/read-json";
 
 type Row = { name: string; clicks: number; impressions: number; position: number | null };
-type Performance = { queries: Row[]; pages: Row[]; traffic: Array<{ date: string; clicks: number; impressions: number }> };
+type Performance = { queries: Row[]; pages: Row[]; traffic: Array<{ date: string; clicks: number; impressions: number }>; generatedAt?: string };
 type Sitemaps = { sitemaps: Array<{ url: string; status: string; urls: number; crawled: string | null }>; quota: { daily: number | null; monthly: number | null } };
 const n = (value: number) => value.toLocaleString("en");
 
@@ -51,6 +51,17 @@ function Table({ title, label, rows }: { title: string; label: string; rows: Row
 export function BingPerformance({ domain }: { domain: string }) {
   const { status, setStatus, busy, error, send } = useBing(domain);
   const [data, setData] = useState<Performance | null>(null);
+  useEffect(() => {
+    if (!status?.connected) return;
+    let active = true;
+    fetch(`/api/sites/${encodeURIComponent(domain)}/bing?action=performance`, { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await readJson(response);
+        if (response.ok && active && payload.report) setData(payload.report as Performance);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [domain, status?.connected]);
   const total = data?.traffic.reduce((sum, day) => ({ clicks: sum.clicks + day.clicks, impressions: sum.impressions + day.impressions }), { clicks: 0, impressions: 0 });
   async function connect(apiKey: string) { const result = await send<{ connected: boolean; siteUrl: string }>("connect", { apiKey }); if (result) setStatus(result); }
   async function load() { const result = await send<Performance>("performance"); if (result) setData(result); }
@@ -59,12 +70,12 @@ export function BingPerformance({ domain }: { domain: string }) {
     {error && <p role="alert" className="gin-error">{error}</p>}
     {!status ? !error && <p className="gin-empty">Checking the connection…</p> : !status.connected ? <Connect domain={domain} busy={busy} onConnect={(apiKey) => void connect(apiKey)} /> : <>
       <div className="gin-filters"><p className="gin-empty">Connected to <strong>{status.siteUrl}</strong></p>
-        <button type="button" disabled={busy} onClick={() => void load()}>{busy ? "Loading…" : data ? "Refresh" : "Load report"}</button>
+        <button type="button" disabled={busy} onClick={() => void load()}>{busy ? "Loading…" : data ? "Refresh report" : "Load report"}</button>
         <button type="button" disabled={busy} onClick={() => void disconnect()}>Disconnect</button>
       </div>
       {data && total ? <div role="status">
         <div className="gin-grid"><article className="gin-stat"><small>Clicks</small><strong>{n(total.clicks)}</strong></article><article className="gin-stat"><small>Impressions</small><strong>{n(total.impressions)}</strong></article></div>
-        <p className="gin-empty">{data.traffic.length ? `Totals from ${data.traffic[0].date} to ${data.traffic[data.traffic.length - 1].date}.` : "No daily traffic yet."} Bing updates daily totals every day, and searches and pages every week.</p>
+        <p className="gin-empty">{data.traffic.length ? `Totals from ${data.traffic[0].date} to ${data.traffic[data.traffic.length - 1].date}.` : "No daily traffic yet."} Bing updates daily totals every day, and searches and pages every week.{data.generatedAt && ` Last loaded ${new Date(data.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`}</p>
         <Table title="Searches" label="Search" rows={data.queries} /><Table title="Pages" label="Page" rows={data.pages} />
       </div> : <div className="gin-start"><strong>No report loaded</strong><p>Select <b>Load report</b> to read your data from Bing.</p></div>}
     </>}

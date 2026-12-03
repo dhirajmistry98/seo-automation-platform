@@ -25,7 +25,8 @@ export async function langchainGenerate(req: AiGenRequest, ragContext = ""): Pro
   const task = req.task;
 
   const rawPrompt = buildPrompt(task, req.context);
-  const augmentedPrompt = ragContext ? withRagContext(rawPrompt, ragContext) : rawPrompt;
+  const workspaceContext = [req.context.siteData, ragContext].filter((item): item is string => typeof item === "string" && Boolean(item.trim())).join("\n\n");
+  const augmentedPrompt = workspaceContext ? withRagContext(rawPrompt, workspaceContext) : rawPrompt;
 
   const promptTemplate = ChatPromptTemplate.fromMessages([
     ["system", SYSTEM_PROMPT],

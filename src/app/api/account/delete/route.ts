@@ -116,6 +116,11 @@ export async function DELETE(request: Request) {
     db.collection("user_mfa").deleteOne({ userId: session.user.id }),
     db.collection("google_oauth_states").deleteMany({ userId: session.user.id }),
     db.collection("google_connections").deleteMany({ createdBy: session.user.id }),
+    db.collection("mcp_access_tokens").deleteMany({ ownerId: session.user.id }),
+    db.collection("mcp_oauth_tokens").deleteMany({ userId: session.user.id }),
+    db.collection("mcp_oauth_refresh_tokens").deleteMany({ userId: session.user.id }),
+    db.collection("mcp_oauth_codes").deleteMany({ userId: session.user.id }),
+    db.collection("mcp_oauth_consents").deleteMany({ userId: session.user.id }),
     ...(session.user.email ? [db.collection("auth_user_repair_archive").deleteMany({ email: session.user.email.toLowerCase() })] : []),
     ...(session.user.email ? [
       db.collection(EMAIL_OTP_COLLECTION).deleteMany({ emailHash: emailKey(session.user.email) }),

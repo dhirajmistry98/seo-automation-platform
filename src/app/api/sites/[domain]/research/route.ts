@@ -8,16 +8,17 @@ import { keywordMetrics, usableKeywords, type MetricsMode } from "@/lib/integrat
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
+import { discoverCompetitors } from "@/lib/seo/competitor-discovery";
 
 /**
  * Free research from Google autocomplete and the website's own Search Console data.
  * Keyword ideas can add paid DataForSEO figures when DATAFORSEO_MODE is set.
  */
 type Context = { params: Promise<{ domain: string }> };
-type ResearchKind = "keywords" | "questions" | "rank" | "quick_wins" | "cannibalization";
-const KINDS: ResearchKind[] = ["keywords", "questions", "rank", "quick_wins", "cannibalization"];
-/** Reports that only look up search terms or the site's own Search Console data. */
-const UNVERIFIED_OK: ResearchKind[] = ["keywords", "questions", "cannibalization", "quick_wins"];
+type ResearchKind = "keywords" | "questions" | "rank" | "quick_wins" | "cannibalization" | "competitors";
+const KINDS: ResearchKind[] = ["keywords", "questions", "rank", "quick_wins", "cannibalization", "competitors"];
+/** Public keyword and competitor research plus reports based on the site's own Search Console data. */
+const UNVERIFIED_OK: ResearchKind[] = ["keywords", "questions", "cannibalization", "quick_wins", "competitors"];
 const noStore = { "Cache-Control": "no-store" };
 function error(message: string, status = 400) { return NextResponse.json({ error: message }, { status, headers: noStore }); }
 function safeDomain(value: string) { return value.toLowerCase().replace(/^www\./, "").replace(/\.$/, ""); }
@@ -52,7 +53,8 @@ export async function POST(request: Request, context: Context) {
 
   const countryCode = typeof body.countryCode === "string" && /^[a-z]{2}$/i.test(body.countryCode) ? body.countryCode.toUpperCase() : String(website.rankTrackingCountryCode || "IN").toUpperCase();
   const countryName = typeof body.countryName === "string" && body.countryName.trim().length <= 120 ? body.countryName.trim() : String(website.rankTrackingCountryName || countryCode);
-  const languageCode = typeof body.languageCode === "string" && /^[a-z]{2,3}$/.test(body.languageCode) ? body.languageCode : String(website.rankTrackingLanguageCode || "en");
+  const savedLanguage = String(website.rankTrackingLanguageCode || "en").toLowerCase();
+  const languageCode = typeof body.languageCode === "string" && /^[a-z]{2,3}$/i.test(body.languageCode) ? body.languageCode.toLowerCase() : /^[a-z]{2,3}$/.test(savedLanguage) ? savedLanguage : "en";
   const device = kind === "rank" ? normalizeSearchDevice(body.device) : undefined;
   if (!/^[A-Z]{2}$/.test(countryCode)) return error("Choose a valid country.");
 
@@ -119,7 +121,7 @@ export async function POST(request: Request, context: Context) {
       notice = result.total > 100
         ? `Found ${result.total} keywords near the top 10 — showing the top 100 by opportunity. Each has 10+ impressions in the last 90 days.`
         : `Found ${result.total} keyword${result.total === 1 ? "" : "s"} at positions 4–20 with 10+ impressions in the last 90 days.`;
-    } else {
+    } else if (kind === "cannibalization") {
       const result = await freeCannibalization(db, website.organizationId, domain);
       if (!result) return connectSc("Cannibalization");
       if ("error" in result) return error(result.error, 502);
@@ -127,6 +129,14 @@ export async function POST(request: Request, context: Context) {
       provider = "Google Search Console";
       searchConsoleConnected = true;
       notice = "Cannibalization uses your Search Console data for the last 28 days: searches where two or more of your pages each get at least 10% of the impressions.";
+    } else {
+      const result = await discoverCompetitors(db, website, countryCode, languageCode);
+      items = result.items as unknown as Array<Record<string, unknown>>;
+      provider = result.provider;
+      query = result.seeds.join(", ").slice(0, 2_000);
+      notice = result.items.length
+        ? `Searched live Google results for ${result.seeds.length} saved topic${result.seeds.length === 1 ? "" : "s"}. Competitor matches are a dated snapshot; review the source pages before acting.`
+        : "No direct competitors appeared in the available search evidence. Add more primary keywords or try another market.";
     }
 
     const fetchedAt = new Date();

@@ -34,6 +34,7 @@ export interface AiGenContext {
   wordCountTarget?: string;
   competitors?: string;
   pageType?: string;
+  siteData?: string;
 }
 
 export interface AiGenRequest {

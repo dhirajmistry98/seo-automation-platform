@@ -5,7 +5,8 @@ import { getAiConfig, recordUsage, ensureAiIndexes, safeTask, safeMode, zeroUsag
 import { isValidModel } from "@/lib/ai/models";
 import { geminiGenerate } from "@/lib/ai/gemini";
 import { langchainGenerate } from "@/lib/ai/langchain";
-import { retrieveContext } from "@/lib/ai/rag";
+import { findAccessibleWebsite } from "@/lib/organizations";
+import { retrieveWorkspaceContext } from "@/lib/ai/workspace-context";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import type { AiGenRequest } from "@/lib/ai/types";
@@ -34,21 +35,24 @@ export async function POST(request: Request) {
   const config = await getAiConfig(db, session.user.id);
   const mode = safeMode(parsed.value.mode) ?? config.mode;
   const model = isValidModel(parsed.value.model) ? parsed.value.model : config.model;
-  const context = (typeof parsed.value.context === "object" && parsed.value.context !== null ? parsed.value.context : {}) as AiGenRequest["context"];
+  const submittedContext = (typeof parsed.value.context === "object" && parsed.value.context !== null ? parsed.value.context : {}) as AiGenRequest["context"];
+  const domain = typeof submittedContext.domain === "string" ? submittedContext.domain.trim().toLowerCase().slice(0, 253) : "";
+  const context: AiGenRequest["context"] = { ...submittedContext, ...(domain ? { domain } : {}) };
 
   const req: AiGenRequest = { task, mode, model, context };
 
-  // RAG: inject relevant stored documents when a domain is provided.
-  let ragContext = "";
-  if (mode === "langchain" && context.domain) {
+  // Ground generation in current connected reports and the website knowledge base.
+  if (domain) {
+    const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
+    if (!website) return fail("Website not found or this account does not have report access.", 404);
     const query = context.keyword || context.title || context.description || task;
-    ragContext = await retrieveContext(db, session.user.id, context.domain, query).catch(() => "");
+    context.siteData = await retrieveWorkspaceContext(db, session.user.id, website, query).catch(() => "");
   }
 
   let response;
   try {
     response = mode === "langchain"
-      ? await langchainGenerate(req, ragContext)
+      ? await langchainGenerate(req)
       : await geminiGenerate(req);
   } catch (err) {
     const error = err instanceof Error ? err.message : "AI generation failed.";

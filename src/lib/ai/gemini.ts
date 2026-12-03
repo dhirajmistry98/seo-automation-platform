@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { estimateCost, DEFAULT_MODEL, FALLBACK_MODEL } from "./models";
 import { buildPrompt, SYSTEM_PROMPT, taskOutputTokens, taskTemperature } from "./prompts";
+import { withRagContext } from "./rag";
 import type { AiGenRequest, AiGenResponse, AiUsageMeta } from "./types";
 
 /** Temporary Google overload (503). Checked before the generic "fetch" network message, which it also contains. */
@@ -58,7 +59,8 @@ async function geminiGenerateOnce(req: AiGenRequest): Promise<AiGenResponse> {
     },
   });
 
-  const prompt = buildPrompt(task, ctx);
+  const basePrompt = buildPrompt(task, ctx);
+  const prompt = ctx.siteData ? withRagContext(basePrompt, ctx.siteData) : basePrompt;
 
   if (task === "chat" && ctx.history?.length) {
     const chat = model.startChat({

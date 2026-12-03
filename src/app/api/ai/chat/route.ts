@@ -5,7 +5,9 @@ import { getAiConfig, recordUsage, ensureAiIndexes, safeMode, zeroUsage } from "
 import { isValidModel } from "@/lib/ai/models";
 import { geminiGenerate } from "@/lib/ai/gemini";
 import { langchainChat } from "@/lib/ai/langchain";
-import { retrieveContext, withRagContext } from "@/lib/ai/rag";
+import { withRagContext } from "@/lib/ai/rag";
+import { findAccessibleWebsite } from "@/lib/organizations";
+import { retrieveWorkspaceContext } from "@/lib/ai/workspace-context";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import type { AiGenRequest } from "@/lib/ai/types";
@@ -39,12 +41,14 @@ export async function POST(request: Request) {
   const config = await getAiConfig(db, session.user.id);
   const mode = safeMode(parsed.value.mode) ?? config.mode;
   const model = isValidModel(parsed.value.model) ? parsed.value.model : config.model;
-  const domain = typeof parsed.value.domain === "string" ? parsed.value.domain : undefined;
+  const domain = typeof parsed.value.domain === "string" ? parsed.value.domain.trim().toLowerCase().slice(0, 253) || undefined : undefined;
 
   // RAG: pull relevant site data to ground the assistant's answer for both modes.
   let ragContext = "";
   if (domain) {
-    ragContext = await retrieveContext(db, session.user.id, domain, question).catch(() => "");
+    const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
+    if (!website) return fail("Website not found or this account does not have report access.", 404);
+    ragContext = await retrieveWorkspaceContext(db, session.user.id, website, question).catch(() => "");
   }
 
   // For raw mode, inject the RAG context into the question so geminiGenerate receives it.

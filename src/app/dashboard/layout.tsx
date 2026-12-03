@@ -30,6 +30,7 @@ import "./styles/11-google.css";
 import "./styles/12-tidy.css";
 import "./styles/13-research-reports.css";
 import "./styles/14-fixes.css";
+import "./styles/15-ai-connections.css";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SiteAssistant } from "@/components/workspace/site-assistant";
 

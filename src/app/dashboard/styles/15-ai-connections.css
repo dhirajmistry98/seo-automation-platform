@@ -1,0 +1,79 @@
+.integration-mcp-card { display:grid; gap:13px; border:1px solid #ded8d1; background:#fffdfa; padding:18px; }
+.integration-mcp-card > header { display:flex; align-items:center; gap:12px; min-width:0; }
+.integration-mcp-card > header > div { flex:1; min-width:0; }
+.integration-mcp-card h2 { margin-top:4px; font-size:17px; }
+.integration-mcp-icon { display:grid; width:40px; height:40px; flex:none; place-items:center; border-radius:11px; background:#171310; color:#ff7a1a; }
+.integration-mcp-status { flex:none; border:1px solid #ded8d1; border-radius:999px; padding:5px 9px; color:#70675e; font-size:10px; }
+.integration-mcp-status.is-active { border-color:#b8dec7; background:#eef8f1; color:#246449; }
+.integration-mcp-copy,.integration-mcp-scope,.integration-mcp-help,.integration-mcp-key-note,.integration-mcp-message { margin:0; color:#70675e; font-size:12px; line-height:1.65; }
+.integration-mcp-scope { display:flex; align-items:flex-start; gap:7px; color:#4d6755; }
+.integration-mcp-scope svg { flex:none; margin-top:2px; }
+.integration-mcp-endpoint { display:flex; align-items:center; gap:10px; border:1px solid #ded8d1; border-radius:9px; background:#faf8f5; padding:10px 12px; }
+.integration-mcp-endpoint > span { display:grid; flex:1; min-width:0; gap:5px; }
+.integration-mcp-endpoint small { color:#70675e; font-size:10px; }
+.integration-mcp-endpoint code,.integration-mcp-key-note code { overflow-wrap:anywhere; color:#423b34; font-size:11px; }
+.workspace-shell .integration-mcp-card button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; border:1px solid #d5cdc4; border-radius:8px; background:#fffdfa; padding:7px 10px; color:#423b34; font:inherit; font-size:11px; font-weight:650; cursor:pointer; }
+.integration-mcp-card button:disabled { opacity:.55; cursor:default; }
+.integration-mcp-card button:focus-visible,.integration-mcp-card input:focus-visible { outline:2px solid #ff6a00; outline-offset:2px; }
+.integration-mcp-endpoint button { width:36px; min-height:36px!important; flex:none; padding:6px!important; }
+.integration-mcp-key-note { overflow-wrap:anywhere; }
+.integration-mcp-token { display:grid; gap:7px; border:1px solid #e8c58e; border-radius:9px; background:#fff8e9; padding:12px; }
+.integration-mcp-token label { font-size:11px; font-weight:700; }
+.integration-mcp-token > div { display:flex; min-width:0; flex-wrap:wrap; gap:8px; }
+.integration-mcp-token input { min-width:0; min-height:38px; flex:1 1 260px; border:1px solid #ded8d1; border-radius:7px; background:#fffdfa; padding:8px; color:#423b34; font:inherit; font-size:11px; }
+.integration-mcp-token small { color:#70675e; font-size:10px; }
+.integration-mcp-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.workspace-shell .integration-mcp-card .integration-mcp-actions button:first-child { border-color:#ca590e; background:#cb580b; color:white; }
+.workspace-shell .integration-mcp-card .integration-mcp-actions button.is-danger { color:#8a3322; }
+.integration-mcp-help { font-size:10.5px; }
+.integration-mcp-message { color:#246449; }
+
+.competitor-discovery { display:grid; gap:13px; }
+.competitor-discovery-header { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.competitor-discovery-header > span { display:grid; width:38px; height:38px; flex:none; place-items:center; border-radius:10px; background:#fff1e6; color:#a84616; }
+.competitor-discovery-header > div { flex:1 1 320px; min-width:0; }
+.competitor-discovery-header h2 { margin-top:3px; font-size:17px; }
+.competitor-discovery-header p:last-child { margin-top:4px; color:#70675e; font-size:11px; line-height:1.55; }
+.workspace-shell .competitor-discovery-header button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; border:1px solid #c95400; border-radius:8px; background:#c95400; padding:7px 11px; color:white; font:inherit; font-size:11px; font-weight:650; cursor:pointer; }
+.competitor-discovery-header button:disabled { opacity:.6; cursor:wait; }
+.competitor-discovery-note,.competitor-discovery-query,.competitor-discovery-empty,.competitor-discovery-success,.competitor-discovery-alert { margin:0; color:#70675e; font-size:11px; line-height:1.6; }
+.competitor-discovery-success { color:#246449; }
+.competitor-discovery-alert { color:#8a3322; }
+.competitor-discovery-summary { display:flex; flex-wrap:wrap; gap:8px 18px; border-top:1px solid #e7e1da; padding-top:11px; color:#70675e; font-size:10px; }
+.competitor-discovery-summary span:first-child { color:#211e1a; font-weight:700; }
+.competitor-discovery-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:10px; }
+.competitor-discovery-list article { display:grid; align-content:start; gap:8px; min-width:0; border:1px solid #e4ded7; border-radius:10px; background:#faf8f5; padding:13px; }
+.competitor-discovery-identity { display:grid; gap:4px; min-width:0; }
+.competitor-discovery-identity strong { overflow-wrap:anywhere; font-size:13px; }
+.competitor-discovery-identity a,.competitor-discovery-sources a { display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:5px; overflow-wrap:anywhere; color:#a84616; font-size:10px; text-decoration:none; }
+.competitor-discovery-identity a:hover,.competitor-discovery-sources a:hover { text-decoration:underline; }
+.competitor-discovery-list article > p { margin:0; color:#70675e; font-size:10.5px; line-height:1.55; }
+.competitor-discovery-metrics { display:grid; gap:4px; color:#423b34; font-size:10px; line-height:1.5; }
+.competitor-discovery-sources { display:grid; gap:5px; border-top:1px solid #e4ded7; padding-top:8px; }
+.competitor-discovery-sources small { color:#70675e; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+.competitor-discovery-sources a { width:100%; justify-content:space-between; }
+.competitor-discovery-query { overflow-wrap:anywhere; border-top:1px solid #e7e1da; padding-top:9px; }
+.integration-mcp-card :is(button,input):focus-visible,.competitor-discovery-header button:focus-visible { outline:2px solid #ff6a00; outline-offset:2px; }
+
+[data-ws-theme="dark"] .integration-mcp-card { border-color:#38332e; background:#1c1a18; }
+[data-ws-theme="dark"] .integration-mcp-icon { background:#e4e1de; color:#ad4c12; }
+[data-ws-theme="dark"] .integration-mcp-status { border-color:#4a433b; color:#b5afa9; }
+[data-ws-theme="dark"] .integration-mcp-status.is-active { border-color:#2f6446; background:#1d3024; color:#9dd2ad; }
+[data-ws-theme="dark"] :is(.integration-mcp-copy,.integration-mcp-help,.integration-mcp-key-note,.integration-mcp-message,.integration-mcp-endpoint small,.integration-mcp-token small,.competitor-discovery-header p:last-child,.competitor-discovery-note,.competitor-discovery-query,.competitor-discovery-empty,.competitor-discovery-summary,.competitor-discovery-list article>p,.competitor-discovery-sources small) { color:#aca59e; }
+[data-ws-theme="dark"] .integration-mcp-scope,.integration-mcp-scope { color:#66856e; }
+[data-ws-theme="dark"] .integration-mcp-endpoint,[data-ws-theme="dark"] .competitor-discovery-list article { border-color:#38332e; background:#24211e; }
+[data-ws-theme="dark"] .integration-mcp-endpoint code,[data-ws-theme="dark"] .integration-mcp-key-note code,[data-ws-theme="dark"] .competitor-discovery-metrics { color:#d3ccc4; }
+[data-ws-theme="dark"] .integration-mcp-card button { border-color:#4a433b; background:#24211e; color:#e8e3dd; }
+[data-ws-theme="dark"] .integration-mcp-token { border-color:#6d4d28; background:#2a241b; }
+[data-ws-theme="dark"] .integration-mcp-token input { border-color:#4a433b; background:#171513; color:#e8e3dd; }
+[data-ws-theme="dark"] .competitor-discovery-header>span { background:#30251d; color:#f1a272; }
+[data-ws-theme="dark"] .competitor-discovery-summary,[data-ws-theme="dark"] .competitor-discovery-query,[data-ws-theme="dark"] .competitor-discovery-sources { border-color:#38332e; }
+[data-ws-theme="dark"] .competitor-discovery-summary span:first-child { color:#e8e3dd; }
+
+@media(max-width:600px) {
+  .integration-mcp-card { padding:14px; }
+  .integration-mcp-card>header { flex-wrap:wrap; }
+  .integration-mcp-status { margin-left:52px; }
+  .competitor-discovery-header { align-items:flex-start; }
+  .competitor-discovery-header button { flex:1 1 100%; }
+}

@@ -5,7 +5,12 @@ import clientPromise from "@/lib/mongodb";
 import { isAllowedBodySize, readTextLimited } from "@/lib/security/request";
 
 type AuthorizationInput = { clientId: string; redirectUri: string; challenge: string; scope: string[]; state: string; resource: string };
-const headers = { "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+/**
+ * "same-origin", not "no-referrer": with no-referrer browsers send `Origin: null` when the approval form is
+ * submitted, and the same-origin check below then rejects the real user. Nothing is sent to other sites either way.
+ * `form-action` also covers the redirect after submitting, so the AI client's return address must be listed.
+ */
+const pageHeaders = (returnOrigin?: string) => ({ "Cache-Control": "no-store", "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${returnOrigin ? ` ${returnOrigin}` : ""}; base-uri 'none'; frame-ancestors 'none'`, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" });
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]!);
 
 function parseInput(params: URLSearchParams, origin: string): AuthorizationInput | null {
@@ -21,9 +26,9 @@ function parseInput(params: URLSearchParams, origin: string): AuthorizationInput
   return { clientId, redirectUri, challenge, scope, state, resource };
 }
 
-function htmlPage(title: string, inner: string, status = 200) {
+function htmlPage(title: string, inner: string, status = 200, returnOrigin?: string) {
   const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} · SEO Studio</title><style>body{margin:0;background:#f4f1ed;color:#211e1a;font:16px/1.6 system-ui,-apple-system,sans-serif}.card{width:min(100% - 32px,560px);box-sizing:border-box;margin:8vh auto;background:#fffdfa;border:1px solid #ded8d1;border-radius:18px;padding:clamp(22px,5vw,36px);box-shadow:0 18px 55px #211e1a12}.brand{font-size:12px;font-weight:800;letter-spacing:.12em;color:#a84616}.eyebrow{margin:25px 0 5px;color:#70675e;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}h1{margin:0;font-size:27px;line-height:1.2}p{color:#625a53}.scope{border:1px solid #e4ded7;border-radius:10px;background:#faf8f5;padding:14px}.scope li{margin:5px 0}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}button{min-height:44px;border:1px solid #c95400;border-radius:9px;background:#c95400;color:white;padding:9px 15px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.deny{border-color:#ded8d1;background:white;color:#423b34}small{display:block;color:#70675e;margin-top:14px}code{overflow-wrap:anywhere}</style></head><body><main class="card"><div class="brand">SEO STUDIO · SECURE ACCESS</div>${inner}</main></body></html>`;
-  return new Response(body, { status, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+  return new Response(body, { status, headers: { ...pageHeaders(returnOrigin), "Content-Type": "text/html; charset=utf-8" } });
 }
 
 function errorPage(message: string, status = 400) {
@@ -55,7 +60,8 @@ export async function GET(request: Request) {
   const returnHost = escapeHtml(new URL(input.redirectUri).host);
   const scopeItems = input.scope.map((scope) => scope === "seo:read" ? "Read saved SEO reports for websites you can access" : "Run Google keyword suggestions and live competitor research").map((label) => `<li>${escapeHtml(label)}</li>`).join("");
   const html = `<p class="eyebrow">CONNECT AI APP</p><h1>Allow ${name} to access SEO Studio?</h1><p>Signed in as <strong>${account}</strong>. This connection will use your current website and report permissions.</p><div class="scope"><strong>Requested access</strong><ul>${scopeItems}</ul><small>Return address: <code>${returnHost}</code></small></div><p>You can revoke this client later from Integrations. SEO Studio never gives it your Google or WordPress credentials.</p><form method="post" action="/api/mcp/oauth/authorize"><input type="hidden" name="client_id" value="${escapeHtml(input.clientId)}"><input type="hidden" name="redirect_uri" value="${escapeHtml(input.redirectUri)}"><input type="hidden" name="response_type" value="code"><input type="hidden" name="code_challenge" value="${escapeHtml(input.challenge)}"><input type="hidden" name="code_challenge_method" value="S256"><input type="hidden" name="scope" value="${escapeHtml(input.scope.join(" "))}"><input type="hidden" name="state" value="${escapeHtml(input.state)}"><input type="hidden" name="resource" value="${escapeHtml(input.resource)}"><div class="actions"><button type="submit" name="decision" value="allow">Allow access</button><button class="deny" type="submit" name="decision" value="deny">Cancel</button></div></form><small>Access tokens expire after one hour. Reconnect in your AI client when asked.</small>`;
-  return htmlPage("Approve AI access", html);
+  // Only a registered return address reaches this point.
+  return htmlPage("Approve AI access", html, 200, new URL(input.redirectUri).origin);
 }
 
 export async function POST(request: Request) {

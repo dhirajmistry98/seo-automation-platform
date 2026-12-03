@@ -94,3 +94,22 @@
 .mcp-guide dl { display:grid; gap:8px; margin:0; } .mcp-guide dt { font-weight:700; } .mcp-guide dd { margin:0; opacity:.8; }
 [data-ws-theme="dark"] .mcp-guide,[data-ws-theme="dark"] .mcp-guide-code { border-color:#38332e; color:#d3ccc4; }
 [data-ws-theme="dark"] .integration-mcp-card .mcp-guide-apps button[aria-pressed="true"] { border-color:#ff6a00; background:#33261c; color:#f1a272; }
+
+/* Connected apps, data checklist and developer tools. */
+.mcp-step { display:grid; gap:8px; min-width:0; font-size:12.5px; line-height:1.6; }
+.mcp-step h3 { margin:4px 0 0; font-size:14px; } .mcp-step p,.mcp-note { margin:0; } .mcp-note { opacity:.75; font-size:12px; }
+.mcp-step a { color:#c2410c; }
+.mcp-apps,.mcp-checklist { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.mcp-apps li,.mcp-checklist li { display:flex; align-items:center; gap:10px; min-width:0; border:1px solid #ded8d1; border-radius:9px; padding:8px 12px; }
+.mcp-apps li>div,.mcp-checklist li>div { display:grid; flex:1; min-width:0; overflow-wrap:anywhere; }
+.mcp-apps small,.mcp-checklist small { opacity:.75; }
+.mcp-checklist { grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); }
+.mcp-state { flex:none; min-width:62px; border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700; text-align:center; background:#eee9e3; color:#5f574e; }
+.mcp-state[data-status="ready"] { background:#e3f4e9; color:#1f6b43; } .mcp-state[data-status="old"] { background:#fdf0d2; color:#8a5300; } .mcp-state[data-status="missing"] { background:#fde4e4; color:#991b1b; }
+.mcp-site { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-weight:600; }
+.mcp-site select { min-height:36px; max-width:100%; border:1px solid #d5cdc4; border-radius:8px; background:transparent; color:inherit; padding:0 10px; font:inherit; }
+.mcp-developer { display:grid; border:1px solid #ded8d1; border-radius:9px; padding:10px 12px; font-size:12.5px; }
+.mcp-developer summary { cursor:pointer; font-weight:700; }
+.mcp-developer>*:not(summary) { margin-top:10px; }
+[data-ws-theme="dark"] :is(.mcp-apps li,.mcp-checklist li,.mcp-developer,.mcp-site select) { border-color:#38332e; }
+[data-ws-theme="dark"] .mcp-step { color:#d3ccc4; }

@@ -26,7 +26,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   return <>
     <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> AUTHORIZED DATA</p><h1>Integrations</h1><p>Connect reporting services per website. Only data your connected accounts can access will appear.</p></div></header>
     <section className="workspace-section workspace-integrations-intro"><span><LockKeyhole size={19} /></span><div><p className="workspace-eyebrow">YOUR CONNECTIONS</p><h2>Control data access by website</h2><p>Google OAuth grants reporting access to Search Console, GA4, Merchant Center, or Business Profile. WordPress uses its own website token and plugin.</p></div><Link href="/dashboard/websites">Manage websites</Link></section>
-    <McpAccessCard />
+    <McpAccessCard websites={websites.map((site) => String(site.domain))} />
     <div className="workspace-quick-links is-single"><Link href="/dashboard/bing"><span><Search size={17} aria-hidden="true" /></span><strong>Bing Webmaster Tools</strong><small>Connect your sites to see Bing search reports and submit sitemaps and pages.</small><ArrowRight size={15} aria-hidden="true" /></Link></div>
     {statusMessage && <div className={`workspace-alert${query.integration === "connected" ? " is-success" : ""}`} role="status">{statusMessage}</div>}
     {!workspace.available && <div className="workspace-alert" role="status">We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support.</div>}

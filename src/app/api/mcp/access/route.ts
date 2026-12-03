@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 import { createMcpToken, ensureMcpAccessIndexes, hashMcpToken } from "@/lib/mcp/access-token";
 import { ensureMcpOAuthIndexes } from "@/lib/mcp/oauth";
+import { disconnectClient, listConnections } from "@/lib/mcp/connections";
 import { isSameOriginRequest, sameOriginError } from "@/lib/security/request";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -15,13 +16,8 @@ export async function GET() {
   await ensureMcpAccessIndexes(db);
   await ensureMcpOAuthIndexes(db);
   const record = await db.collection("mcp_access_tokens").findOne({ ownerId: session.user.id }, { projection: { tokenPrefix: 1, createdAt: 1, lastUsedAt: 1, _id: 0 } });
-  const now = new Date();
-  const [activeClients, refreshClients] = await Promise.all([
-    db.collection("mcp_oauth_tokens").distinct("clientId", { userId: session.user.id, expiresAt: { $gt: now } }),
-    db.collection("mcp_oauth_refresh_tokens").distinct("clientId", { userId: session.user.id, expiresAt: { $gt: now } }),
-  ]);
-  const oauthConnections = new Set([...activeClients, ...refreshClients]).size;
-  return NextResponse.json({ active: Boolean(record), oauthConnections, tokenPrefix: record?.tokenPrefix || null, createdAt: record?.createdAt || null, lastUsedAt: record?.lastUsedAt || null }, { headers: noStore });
+  const connections = await listConnections(db, session.user.id);
+  return NextResponse.json({ active: Boolean(record), connections, oauthConnections: connections.length, tokenPrefix: record?.tokenPrefix || null, createdAt: record?.createdAt || null, lastUsedAt: record?.lastUsedAt || null }, { headers: noStore });
 }
 
 export async function POST(request: Request) {
@@ -47,7 +43,16 @@ export async function DELETE(request: Request) {
   const db = (await clientPromise).db();
   await ensureMcpAccessIndexes(db);
   await ensureMcpOAuthIndexes(db);
+  // One app, only the access key, or (with neither) everything.
+  const query = new URL(request.url).searchParams;
+  const client = query.get("client");
+  if (client !== null) {
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(client)) return failure("Choose a connected app.", 400);
+    await disconnectClient(db, session.user.id, client);
+    return NextResponse.json({ ok: true }, { headers: noStore });
+  }
   await db.collection("mcp_access_tokens").deleteOne({ ownerId: session.user.id });
+  if (query.get("target") === "key") return NextResponse.json({ ok: true }, { headers: noStore });
   await db.collection("mcp_oauth_tokens").deleteMany({ userId: session.user.id });
   await db.collection("mcp_oauth_refresh_tokens").deleteMany({ userId: session.user.id });
   await db.collection("mcp_oauth_codes").deleteMany({ userId: session.user.id });

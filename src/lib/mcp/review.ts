@@ -73,6 +73,7 @@ const AREAS: Area[] = [
   documents("pagespeed", "PageSpeed results", "Run PageSpeed under PageSpeed reports.", "pagespeed_results", "retrievedAt", null),
   documents("health_history", "Health score history", "Run a site audit under Site audit.", "seo_scores", "scoredAt", ["score", "components", "confidence", "scoredAt"]),
   documents("ai_readiness", "GEO, AEO and LLMO readiness", "Create a report under GEO, AEO & LLMO readiness.", "seo_visibility_reports", "calculatedAt", null),
+  documents("ai_engine_results", "AI engine answers", "Run a check under AI visibility.", "ai_visibility_runs", "createdAt", ["questionCount", "summary", "results", "createdAt"]),
   documents("ai_answers", "AI answer checks", "Run a check under AI visibility.", "ai_answer_reports", "createdAt", ["brand", "summary", "createdAt"]),
   documents("backlinks", "Saved backlink checks", "Check backlinks under Backlinks.", "seo_backlinks", "checkedAt", null),
   importedRows,

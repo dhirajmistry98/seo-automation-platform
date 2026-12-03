@@ -62,7 +62,7 @@ const PROBLEMS = [
   ["The AI answers without reading your data", "Ask: “Run get_full_seo_review first.” If the new tools are missing, remove the server and add it again."],
 ];
 
-export function McpGuide({ endpoint, token }: { endpoint: string; token: string }) {
+export function McpGuide({ endpoint, token, domain }: { endpoint: string; token: string; domain?: string }) {
   const [selected, setSelected] = useState("claude");
   const [copied, setCopied] = useState("");
   const url = endpoint || "https://YOUR-SITE/api/mcp";
@@ -84,8 +84,8 @@ export function McpGuide({ endpoint, token }: { endpoint: string; token: string 
     {app.signIn === "Access key" && !token && <p className="mcp-guide-method">Replace {PLACEHOLDER} with your key. A key is shown only when you create it.</p>}
 
     <h3>Check that it works</h3>
-    <p>Ask these one at a time, using your own domain instead of example.com.</p>
-    {PROMPTS.map((prompt) => <div key={prompt}>{code(prompt)}</div>)}
+    <p>{domain ? "Ask these one at a time." : "Ask these one at a time, using your own domain instead of example.com."}</p>
+    {PROMPTS.map((prompt) => <div key={prompt}>{code(domain ? prompt.replaceAll("example.com", domain) : prompt)}</div>)}
 
     <h3>What the AI can use</h3>
     <p>It is told to read everything first: what is saved, what is missing and how old it is. Then it reads long lists page by page.</p>

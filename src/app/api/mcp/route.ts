@@ -278,7 +278,10 @@ export async function POST(request: Request) {
   const rate = await consumeRateLimit(db, "mcp", identity, 120, 60_000);
   if (!rate.allowed) return response({ error: "MCP request limit reached. Wait a moment and try again." }, 429);
   if (personalToken) await db.collection("mcp_access_tokens").updateOne({ _id: personalToken._id }, { $set: { lastUsedAt: new Date() } });
-  else if (oauthToken) await db.collection("mcp_oauth_tokens").updateOne({ _id: oauthToken._id }, { $set: { lastUsedAt: new Date() } });
+  else if (oauthToken) {
+    const used = { $set: { lastUsedAt: new Date() } };
+    await Promise.all([db.collection("mcp_oauth_tokens").updateOne({ _id: oauthToken._id }, used), db.collection("mcp_oauth_consents").updateMany({ userId, clientId: oauthToken.clientId }, used)]);
+  }
 
   const method = rpc.method;
   if (method === "notifications/initialized") return new Response(null, { status: 202, headers: CORS_HEADERS });

@@ -3,17 +3,29 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { auth } from "@/auth";
-import { getWorkspaceData } from "@/lib/workspace-data";
+import { getWorkspaceData, websiteRole } from "@/lib/workspace-data";
+import { hasOrganizationPermission } from "@/lib/organizations";
+import { KEYWORD_REPORT_KINDS, researchLanding } from "@/lib/seo/research-landing";
 
 export const instant = false;
 
 export const metadata = { title: "Keyword research | SEO STUDIO" };
 
-export default async function ResearchSitesPage() {
+export default async function ResearchSitesPage({ searchParams }: { searchParams?: Promise<{ all?: string }> }) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const workspace = await getWorkspaceData(session.user.id);
+  // Open the saved results straight away. "All websites" (?all=1) still shows the list.
+  if (!(await searchParams)?.all && workspace.db) {
+    const readable = workspace.websites.filter((site) => hasOrganizationPermission(websiteRole(workspace.memberships, site), "reports.read"));
+    const newest = readable.length ? await workspace.db.collection("seo_research_reports").findOne(
+      { kind: { $in: KEYWORD_REPORT_KINDS }, $or: readable.map((site) => ({ organizationId: site.organizationId, websiteDomain: site.domain })) },
+      { sort: { fetchedAt: -1 }, projection: { websiteDomain: 1 } },
+    ).catch(() => null) : null;
+    const landing = researchLanding(readable, newest ? String(newest.websiteDomain) : null);
+    if (landing) redirect(landing);
+  }
   return <>
     <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> SEARCH INTELLIGENCE</p><h1>Keyword research</h1><p>Find keyword ideas and questions, then use Search Console to review average positions and opportunities.</p></div></header>
     {!workspace.available && <div className="workspace-alert" role="status">We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support.</div>}

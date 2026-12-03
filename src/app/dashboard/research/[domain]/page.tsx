@@ -12,6 +12,7 @@ import { ResearchWorkbench, type ResearchHistoryReport } from "@/components/work
 import { AuthorityIndexCard, type AuthoritySnapshot } from "@/components/workspace/authority-index-card";
 import { CompetitorDiscoveryCard } from "@/components/workspace/competitor-discovery-card";
 import { getWebsiteSeoTarget } from "@/lib/seo/target";
+import { KEYWORD_REPORT_KINDS } from "@/lib/seo/research-landing";
 
 export const instant = false;
 export const metadata = { title: "Website research | SEO STUDIO" };
@@ -24,7 +25,7 @@ export default async function WebsiteResearchPage({ params }: { params: Promise<
   const db = (await clientPromise).db();
   const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
   if (!website) notFound();
-  const reports = await db.collection("seo_research_reports").find({ organizationId: website.organizationId, websiteDomain: domain, kind: { $in: ["keywords", "questions", "rank", "quick_wins", "cannibalization"] } }, { projection: { organizationId: 0 } }).sort({ fetchedAt: -1 }).limit(20).toArray();
+  const reports = await db.collection("seo_research_reports").find({ organizationId: website.organizationId, websiteDomain: domain, kind: { $in: KEYWORD_REPORT_KINDS } }, { projection: { organizationId: 0 } }).sort({ fetchedAt: -1 }).limit(20).toArray();
   const competitorRecord = await db.collection("seo_research_reports").findOne({ organizationId: website.organizationId, websiteDomain: domain, kind: "competitors" }, { sort: { fetchedAt: -1 }, projection: { provider: 1, query: 1, fetchedAt: 1, result: 1, _id: 0 } });
   const authorityRecords = await db.collection("seo_authority_scores")
     .find({ organizationId: website.organizationId, websiteDomain: domain })
@@ -63,13 +64,16 @@ export default async function WebsiteResearchPage({ params }: { params: Promise<
     fetchedAt: competitorRecord.fetchedAt instanceof Date ? competitorRecord.fetchedAt.toISOString() : String(competitorRecord.fetchedAt || ""),
     result: Array.isArray(competitorRecord.result) ? competitorRecord.result as Array<{ domain: string; name: string; reason: string; sharedKeywords: string[]; topPosition: number | null; sources: Array<{ title: string; url: string; keyword: string; position?: number }> }> : [],
   } : null;
+  const workbench = <ResearchWorkbench domain={domain} verified={Boolean(website.verifiedAt)} initialHistory={history} initialTarget={getWebsiteSeoTarget(website as unknown as Parameters<typeof getWebsiteSeoTarget>[0])} />;
   return <>
-    <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> SEARCH INTELLIGENCE</p><h1>{website.name || domain}</h1><p>Keyword ideas, search questions and Search Console performance for {domain}.</p></div><Link href="/dashboard/research" className="workspace-outline-link"><ArrowLeft size={15} /> All websites</Link></header>
+    <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> SEARCH INTELLIGENCE</p><h1>{website.name || domain}</h1><p>Keyword ideas, search questions and Search Console performance for {domain}.</p></div><Link href="/dashboard/research?all=1" className="workspace-outline-link"><ArrowLeft size={15} /> All websites</Link></header>
+    {/* Saved keyword results come first; with none yet, the tool stays below the other panels. */}
+    {history.length > 0 && workbench}
     {authorityHistory.length > 0 && <AuthorityIndexCard domain={domain} initialHistory={authorityHistory} />}
     <AiVisibilityPanel domain={domain} />
     <CompetitorDiscoveryCard domain={domain} initialReport={initialCompetitorReport} />
     <ResearchImports key={domain} domain={domain} />
     <DataInsights domain={domain} />
-    <ResearchWorkbench domain={domain} verified={Boolean(website.verifiedAt)} initialHistory={history} initialTarget={getWebsiteSeoTarget(website as unknown as Parameters<typeof getWebsiteSeoTarget>[0])} />
+    {history.length === 0 && workbench}
   </>;
 }

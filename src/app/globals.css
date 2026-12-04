@@ -1146,8 +1146,11 @@ h1, h2, h3 {
   justify-content: center;
   overflow: hidden;
   padding: clamp(112px, 14vh, 154px) 0 clamp(78px, 10vh, 112px);
-  background: #080706 url('/shadergradient-bg.svg') center / cover no-repeat;
+  background: #080706 url('/red-drift.gif') center / cover no-repeat;
 }
+
+/* A GIF cannot be paused, so visitors who ask for less motion get the still gradient instead. */
+@media (prefers-reduced-motion: reduce) { .landing-hero { background-image: url('/shadergradient-bg.svg'); } }
 
 .landing-hero-inner {
   position: relative;

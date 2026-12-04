@@ -7,4 +7,5 @@ export const EXTRA_SITE_COLLECTIONS = [
   "seo_bing_connections", "seo_bing_performance_reports", "seo_crawl_jobs", "seo_crawl_job_events",
   "keyword_targets", "ai_answer_reports", "gemini_visibility_reports",
   "google_business_profile_review_reports", "google_business_profile_reviews",
+  "google_business_profile_directory_cache",
 ];

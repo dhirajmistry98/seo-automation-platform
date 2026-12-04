@@ -15,7 +15,10 @@ export async function runPageSpeed(url: string, strategy: PageSpeedStrategy) {
   endpoint.searchParams.set("strategy", strategy);
   for (const category of ["performance", "accessibility", "best-practices", "seo"]) endpoint.searchParams.append("category", category);
   if (process.env.GOOGLE_PAGESPEED_API_KEY) endpoint.searchParams.set("key", process.env.GOOGLE_PAGESPEED_API_KEY);
-  const response = await fetch(endpoint, { redirect: "manual", signal: AbortSignal.timeout(80_000), cache: "no-store" });
+  const response = await fetch(endpoint, { redirect: "manual", signal: AbortSignal.timeout(80_000), cache: "no-store" }).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "TimeoutError") throw new Error("Google PageSpeed did not finish testing this page in time. Pages with large images or video take longest. Try again in a minute.");
+    throw new Error("Google PageSpeed could not be reached. Try again in a minute.");
+  });
   const text = await readTextLimited(response, 8_000_000);
   let data: PageSpeedResponse;
   try { data = JSON.parse(text) as PageSpeedResponse; } catch { throw new Error("Google PageSpeed returned an invalid response."); }

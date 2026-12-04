@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import type { Document, WithId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { ensureGoogleIntegrationIndexes, getGoogleAccessToken, googlePayloadError } from "@/lib/integrations/google";
@@ -40,17 +41,73 @@ export async function GET(request: Request, context: Context) {
     );
     return NextResponse.json({ latestReport }, { headers: { "Cache-Control": "no-store" } });
   }
+  const account = params.get("account");
+  if (account && !/^accounts\/\d{1,30}$/.test(account)) return NextResponse.json({ error: "Choose a valid Business Profile account." }, { status: 400 });
+  const cacheKey = account ? `locations:${account}` : "accounts";
+  const cacheFilter = { organizationId: site.website.organizationId, websiteDomain: site.domain, cacheKey };
+  const kind = account ? "locations" : "accounts";
+  let cached: WithId<Document> | null = null;
   try {
+    await ensureGoogleIntegrationIndexes(site.db);
+    const cacheCollection = site.db.collection("google_business_profile_directory_cache");
+    cached = await cacheCollection.findOne(cacheFilter);
+    const cachedAt = cached?.fetchedAt instanceof Date ? cached.fetchedAt : new Date(String(cached?.fetchedAt ?? 0));
+    const hasCachedData = !!cached?.data && typeof cached.data === "object";
+    const cacheIsFresh = hasCachedData && Date.now() - cachedAt.getTime() < 10 * 60_000;
+    const retryAfterAt = cached?.retryAfterAt instanceof Date ? cached.retryAfterAt : new Date(String(cached?.retryAfterAt ?? 0));
+    const isCoolingDown = Number.isFinite(retryAfterAt.getTime()) && retryAfterAt.getTime() > Date.now();
+    const returnCache = (warning?: string) => NextResponse.json({
+      ...(cached?.data as Record<string, unknown>),
+      kind,
+      cached: true,
+      stale: !cacheIsFresh,
+      cacheFetchedAt: cachedAt,
+      ...(warning ? { cacheWarning: warning } : {}),
+    }, { headers: { "Cache-Control": "no-store" } });
+    if (cacheIsFresh) return returnCache();
+    if (isCoolingDown) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((retryAfterAt.getTime() - Date.now()) / 1000));
+      if (hasCachedData) return returnCache(typeof cached?.lastError === "string" ? cached.lastError : "Google Business Profile is rate limiting directory requests.");
+      return NextResponse.json({ error: typeof cached?.lastError === "string" ? cached.lastError : "Google Business Profile is rate limiting directory requests." }, {
+        status: 429,
+        headers: { "Cache-Control": "no-store", "Retry-After": String(retryAfterSeconds) },
+      });
+    }
+
     const accessToken = await getGoogleAccessToken(site.db, site.website.organizationId, site.domain, "business_profile");
-    const account = params.get("account");
-    const endpoint = account && /^accounts\/\d{1,30}$/.test(account)
+    const endpoint = account
       ? `https://mybusinessbusinessinformation.googleapis.com/v1/${account}/locations?readMask=name,title,storefrontAddress,websiteUri,primaryCategory&pageSize=100`
       : "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
     const response = await fetch(endpoint, { redirect: "manual", headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
     const data = await response.json() as Record<string, unknown>;
-    if (!response.ok) return NextResponse.json({ error: googlePayloadError(data, "Business Profile data could not be listed.") }, { status: 502 });
-    return NextResponse.json({ ...data, kind: account ? "locations" : "accounts" }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Business Profile is unavailable." }, { status: 503 }); }
+    if (!response.ok) {
+      const message = googlePayloadError(data, "Business Profile data could not be listed.");
+      const googleError = data.error && typeof data.error === "object" ? data.error as Record<string, unknown> : {};
+      if (response.status === 429 || googleError.status === "RESOURCE_EXHAUSTED") {
+        const retryHeader = response.headers.get("retry-after");
+        const parsedRetry = retryHeader ? Number(retryHeader) : NaN;
+        const retryAfterMs = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry * 1000 : 60_000;
+        const retryAfterAt = new Date(Date.now() + retryAfterMs);
+        await cacheCollection.updateOne(cacheFilter, {
+          $set: { ...cacheFilter, lastError: message, failedAt: new Date(), retryAfterAt },
+        }, { upsert: true });
+        if (hasCachedData) return returnCache(message);
+        return NextResponse.json({ error: message }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(Math.ceil(retryAfterMs / 1000)) } });
+      }
+      if (hasCachedData) return returnCache(message);
+      return NextResponse.json({ error: message }, { status: 502 });
+    }
+    const fetchedAt = new Date();
+    await cacheCollection.updateOne(cacheFilter, { $set: { ...cacheFilter, data, fetchedAt }, $unset: { lastError: "", failedAt: "", retryAfterAt: "" } }, { upsert: true });
+    return NextResponse.json({ ...data, kind, cached: false, stale: false, cacheFetchedAt: fetchedAt }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (cached?.data && typeof cached.data === "object") return NextResponse.json({
+      ...(cached.data as Record<string, unknown>), kind, cached: true, stale: true,
+      cacheFetchedAt: cached.fetchedAt,
+      cacheWarning: error instanceof Error ? error.message : "Business Profile is unavailable.",
+    }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Business Profile is unavailable." }, { status: 503 });
+  }
 }
 
 export async function POST(request: Request, context: Context) {

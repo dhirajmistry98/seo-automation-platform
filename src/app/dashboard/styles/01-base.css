@@ -1132,3 +1132,12 @@ a.workspace-tool-card.is-planned:hover > small { background:#805c16; border-colo
 [data-ws-theme="dark"] .site-plan-actions .site-plan-button.is-primary:disabled { border-color: #2f6446; background: #1d3024; color: #9dd2ad; }
 @media (max-width: 480px) { .workspace-shell .site-plan-actions .site-plan-button { flex: 1 1 100%; } }
 @media (prefers-reduced-motion: reduce) { .site-plan-actions .site-plan-button, .site-plan-chevron { transition: none; } }
+
+/* Mobile and desktop results side by side. */
+.site-pagespeed-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 10px; margin-top: 9px; min-width: 0; }
+.site-pagespeed-pair .site-pagespeed-result { margin-top: 0; min-width: 0; border-radius: 10px; }
+.site-pagespeed-pair .site-pagespeed-result > strong { font-size: 13px; }
+.site-pagespeed-pair h4 { margin: 4px 0 0; font-size: 12px; font-weight: 700; }
+.workspace-shell .site-pagespeed-pair .site-pagespeed-result p { margin: 0; font-size: 11px; line-height: 1.5; font-weight: 500; }
+.site-pagespeed-note { display: flex; align-items: center; gap: 6px; opacity: .75; }
+.site-pagespeed-error { color: #b91c1c; }

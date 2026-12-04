@@ -74,6 +74,7 @@ export function LocalReviewsDashboard({ domain }: { domain: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [directoryNotice, setDirectoryNotice] = useState("");
   const [onlyUnreplied, setOnlyUnreplied] = useState(false);
   const [ratingFilter, setRatingFilter] = useState("all");
   const [visibleReviewCount, setVisibleReviewCount] = useState(50);
@@ -123,23 +124,28 @@ export function LocalReviewsDashboard({ domain }: { domain: string }) {
         const accountData = await readJson(accountResponse);
         if (!accountResponse.ok) throw new Error(accountData.error || "Connect Google Business Profile to load your reviews.");
         const accounts = Array.isArray(accountData.accounts) ? accountData.accounts as Array<{ name?: string; accountName?: string }> : [];
-        const accountLocations = await Promise.all(accounts.filter((account) => account.name).map(async (account) => {
+        let usedCachedDirectory = accountData.stale === true;
+        const accountLocations: BusinessLocation[][] = [];
+        for (const account of accounts.filter((item) => item.name)) {
           const response = await fetch(`${API(domain)}?account=${encodeURIComponent(account.name!)}`, { cache: "no-store" });
           const data = await readJson(response);
           if (!response.ok) throw new Error(data.error || "Could not list your Business Profile locations.");
-          return (Array.isArray(data.locations) ? data.locations : []).flatMap((location: { name?: string; title?: string; storefrontAddress?: { locality?: string; administrativeArea?: string } }) => {
+          usedCachedDirectory ||= data.stale === true;
+          const mapped = (Array.isArray(data.locations) ? data.locations : []).flatMap((location: { name?: string; title?: string; storefrontAddress?: { locality?: string; administrativeArea?: string } }) => {
             const id = location.name?.match(/^locations\/(\d{1,30})$/)?.[1];
             const accountId = account.name?.match(/^accounts\/(\d{1,30})$/)?.[1];
             if (!id || !accountId) return [];
             const address = [location.storefrontAddress?.locality, location.storefrontAddress?.administrativeArea].filter(Boolean).join(", ");
             return [{ name: `accounts/${accountId}/locations/${id}`, label: `${location.title || location.name}${address ? ` · ${address}` : ""}` }];
           });
-        }));
+          accountLocations.push(mapped);
+        }
         const allLocations = accountLocations.flat();
         const savedReport = rawSavedReport && allLocations.some((item) => item.name === rawSavedReport.locationName) ? rawSavedReport : null;
         const chosen = savedReport?.locationName || allLocations[0]?.name || "";
         if (!active) return;
         setLocations(allLocations); setLocationName(chosen);
+        setDirectoryNotice(usedCachedDirectory ? "Google could not refresh the Business Profile directory. Showing the last saved account and location list." : "");
         if (savedReport) {
           setReport(savedReport); setReviews(savedReviews);
           setLoading(false);
@@ -194,6 +200,7 @@ export function LocalReviewsDashboard({ domain }: { domain: string }) {
       {report && <p className="lr-sync-time">Last synced {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(report.generatedAt))}</p>}
     </div>
     {error && <p className="lr-error" role="alert">{error}{/connect|not connected/i.test(error) && <> <Link href={`/dashboard/integrations?site=${encodeURIComponent(domain)}`}>Connect Google Business Profile</Link></>}</p>}
+    {directoryNotice && <p className="lr-directory-note" role="status">{directoryNotice}</p>}
     {loading && <div className="lr-empty" role="status">Loading your Business Profile and saved reviews…</div>}
     {!loading && !report && <div className="lr-empty"><strong>{locations.length ? "Run your first review report" : "No Business Profile locations found"}</strong><p>{locations.length ? "Choose a location and run the report to save your real review count, rating, progress and review list." : "Connect an eligible Google Business Profile with at least one accessible location to view reviews."}</p></div>}
     {report && <>

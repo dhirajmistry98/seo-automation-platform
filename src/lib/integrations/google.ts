@@ -69,6 +69,10 @@ export async function ensureGoogleIntegrationIndexes(db: Db) {
     db.collection("google_connections").createIndex({ organizationId: 1, domain: 1, service: 1 }, { unique: true, name: "google_connection_unique" }),
     db.collection("google_search_console_reports").createIndex({ organizationId: 1, websiteDomain: 1, generatedAt: -1 }, { name: "gsc_report_site_history" }),
     db.collection("google_analytics_reports").createIndex({ organizationId: 1, websiteDomain: 1, generatedAt: -1 }, { name: "ga_report_site_history" }),
+    db.collection("google_business_profile_review_reports").createIndex({ organizationId: 1, websiteDomain: 1, locationName: 1 }, { unique: true, name: "gbp_review_report_location" }),
+    db.collection("google_business_profile_review_reports").createIndex({ organizationId: 1, websiteDomain: 1, generatedAt: -1 }, { name: "gbp_review_report_site_latest" }),
+    db.collection("google_business_profile_reviews").createIndex({ organizationId: 1, websiteDomain: 1, locationName: 1, name: 1 }, { unique: true, name: "gbp_review_location_review" }),
+    db.collection("google_business_profile_reviews").createIndex({ organizationId: 1, websiteDomain: 1, locationName: 1, createTime: -1 }, { name: "gbp_review_site_date" }),
   ]).then(() => undefined).catch((error) => { globalForGoogleIndexes.googleIntegrationIndexesPromise = undefined; throw error; });
   await globalForGoogleIndexes.googleIntegrationIndexesPromise;
 }

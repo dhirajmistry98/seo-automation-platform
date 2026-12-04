@@ -77,6 +77,8 @@ const AREAS: Area[] = [
   documents("keyword_lists", "Saved keyword lists", "Save keywords under Keyword lists.", "seo_keyword_lists", "createdAt", ["keyword", "tags", "note", "createdAt"]),
   documents("merchant", "Merchant Center reports", "Only needed for online shops. Connect Merchant Center and run a report.", "google_merchant_reports", "generatedAt", null),
   documents("business_profile", "Business Profile reports", "Only needed for businesses with a location. Connect Business Profile and run a report.", "google_business_profile_reports", "generatedAt", null),
+  documents("business_profile_reviews", "Google Business Profile reviews", "Connect Business Profile and run the review report under Local SEO → Reviews.", "google_business_profile_review_reports", "generatedAt", ["locationName", "averageRating", "totalReviewCount", "generatedAt", "source"]),
+  documents("business_profile_review_items", "Google Business Profile review details", "Run the review report under Local SEO → Reviews; Google returns reviews in pages of up to 50.", "google_business_profile_reviews", "updateTime", ["locationName", "reviewer.displayName", "starRating", "comment", "createTime", "updateTime", "reviewReply.comment", "reviewReply.updateTime"]),
   documents("pagespeed", "PageSpeed results", "Run PageSpeed under PageSpeed reports.", "pagespeed_results", "retrievedAt", null),
   documents("health_history", "Health score history", "Run a site audit under Site audit.", "seo_scores", "scoredAt", ["score", "components", "confidence", "scoredAt"]),
   documents("ai_readiness", "GEO, AEO and LLMO readiness", "Create a report under GEO, AEO & LLMO readiness.", "seo_visibility_reports", "calculatedAt", null),

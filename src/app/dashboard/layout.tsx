@@ -31,6 +31,7 @@ import "./styles/12-tidy.css";
 import "./styles/13-research-reports.css";
 import "./styles/14-fixes.css";
 import "./styles/15-ai-connections.css";
+import "./styles/16-local-reviews.css";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SiteAssistant } from "@/components/workspace/site-assistant";
 import { SignupEvent } from "@/components/analytics/signup-event";

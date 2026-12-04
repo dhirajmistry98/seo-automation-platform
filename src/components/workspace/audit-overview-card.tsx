@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 import type { loadAuditOverview } from "@/lib/seo/audit-overview-data";
+import { consoleUrl } from "@/lib/google/console";
 
 type Data = NonNullable<Awaited<ReturnType<typeof loadAuditOverview>>>;
 
@@ -115,6 +116,16 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
           </>}
         </article>
       </div>
+      <article className="aud-card aud-expert">
+        <header><p className="workspace-eyebrow"><span /> NEXT STEPS</p><h3>What an expert would still do</h3><p>Keep these follow-ups alongside the crawl fixes and connected-data recommendations above.</p></header>
+        <ol className="aud-expert-list">
+          <li><div><strong>Submit your sitemap and request indexing</strong><p>Send the sitemap in Search Console, then inspect each new or changed page and request indexing.</p></div><span className="aud-expert-links"><a href={consoleUrl("sitemaps", `sc-domain:${domain}`)} target="_blank" rel="noopener noreferrer">Open Sitemaps ↗</a><a href={consoleUrl("inspect", `sc-domain:${domain}`)} target="_blank" rel="noopener noreferrer">Inspect URLs ↗</a></span></li>
+          <li><div><strong>Link new pages from your homepage and blog</strong><p>Add relevant internal links so visitors and crawlers can discover the new pages.</p></div><Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></li>
+          <li><div><strong>Keep building relevant backlinks</strong><p>Your shared report identifies links as the biggest gap. Prioritize useful editorial mentions and links from reputable sites.</p></div><Link href={`/dashboard/research/${encodeURIComponent(domain)}#research-imports`}>Review backlink data</Link></li>
+          <li><div><strong>Recheck this long-tail query after Search Console updates</strong><p>“can i test technical seo audit software on my site before subscribing?” <span className="aud-expert-query">Shared position: 7.3</span></p></div><a href={consoleUrl("performance/search-analytics", `sc-domain:${domain}`)} target="_blank" rel="noopener noreferrer">Open Search Console ↗</a></li>
+          <li><div><strong>Track conversions</strong><p>Measure whether organic visits lead to signups, so you can prioritize pages that bring qualified traffic.</p></div><Link href={`/dashboard/integrations?site=${encodeURIComponent(domain)}`}>Review integrations</Link></li>
+        </ol>
+      </article>
     </section>
 
     <div className="aud-split">

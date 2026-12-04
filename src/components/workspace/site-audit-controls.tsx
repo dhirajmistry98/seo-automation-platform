@@ -176,10 +176,10 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     form.reset(); await loadTasks(); setMessage("Comment added to the task.");
   }
 
-  /** One device. The request is abandoned after 100 seconds so the button can never spin for ever. */
+  /** One device. Leave a little room before the API route's 90-second runtime limit. */
   async function requestPageSpeed(url: string, strategy: Device) {
     try {
-      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/pagespeed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, strategy }), signal: AbortSignal.timeout(100_000) });
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/pagespeed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, strategy }), signal: AbortSignal.timeout(85_000) });
       const data = await readJson(response);
       if (!response.ok) throw new Error(data.error ?? "PageSpeed request failed.");
       setSpeedResults((current) => ({ ...current, [strategy]: data }));

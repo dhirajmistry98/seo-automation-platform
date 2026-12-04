@@ -81,6 +81,7 @@ export function LocalReviewsDashboard({ domain }: { domain: string }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [draftBusy, setDraftBusy] = useState("");
   const [draftError, setDraftError] = useState("");
+  const quotaExceeded = /quota exceeded|resource_exhausted|requests per minute|429 too many requests/i.test(error);
 
   const fetchReviewPage = useCallback(async (location: string, pageToken?: string) => {
     const response = await fetch(API(domain), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reviewLocation: location, pageToken }) });
@@ -199,10 +200,10 @@ export function LocalReviewsDashboard({ domain }: { domain: string }) {
       <button type="button" className="lr-primary" disabled={loading || busy || !locationName} onClick={() => void syncReviews(locationName, true)}>{busy ? "Syncing reviews…" : report ? "Refresh reviews" : "Run review report"}</button>
       {report && <p className="lr-sync-time">Last synced {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(report.generatedAt))}</p>}
     </div>
-    {error && <p className="lr-error" role="alert">{error}{/connect|not connected/i.test(error) && <> <Link href={`/dashboard/integrations?site=${encodeURIComponent(domain)}`}>Connect Google Business Profile</Link></>}</p>}
+    {error && <p className="lr-error" role="alert">{quotaExceeded ? "Google temporarily rate limited Business Profile account lookups for this app’s Cloud project. Switching to another Business Profile account will not change this project quota. Try again after the short cooldown or ask your Cloud project admin to check the quota." : error}{quotaExceeded && <small>Google response: {error}</small>}{/connect|not connected/i.test(error) && <> <Link href={`/dashboard/integrations?site=${encodeURIComponent(domain)}`}>Connect Google Business Profile</Link></>}</p>}
     {directoryNotice && <p className="lr-directory-note" role="status">{directoryNotice}</p>}
     {loading && <div className="lr-empty" role="status">Loading your Business Profile and saved reviews…</div>}
-    {!loading && !report && <div className="lr-empty"><strong>{locations.length ? "Run your first review report" : "No Business Profile locations found"}</strong><p>{locations.length ? "Choose a location and run the report to save your real review count, rating, progress and review list." : "Connect an eligible Google Business Profile with at least one accessible location to view reviews."}</p></div>}
+    {!loading && !report && <div className="lr-empty"><strong>{locations.length ? "Run your first review report" : error ? "Business Profile locations could not be checked" : "No Business Profile locations found"}</strong><p>{locations.length ? "Choose a location and run the report to save your real review count, rating, progress and review list." : error ? quotaExceeded ? "Google did not return the location list, so this does not mean your profile has no locations. Wait for the project quota cooldown, then reload this page." : "We could not confirm whether this account has accessible locations. Check the error above and try again." : "Connect an eligible Google Business Profile with at least one accessible location to view reviews."}</p></div>}
     {report && <>
       <div className="lr-overview">
         <article className="lr-card lr-progress"><header><h2>Review Progress</h2><span>{reviews.length} loaded · last 12 months</span></header>

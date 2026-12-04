@@ -18,6 +18,7 @@ const liveTools: LiveTool[] = [
   { name: "Client-ready reports", description: "Branded PDF report per website: health trend, issues, PageSpeed, Search Console, keywords and AI readiness.", icon: FileBarChart, state: "Open reports", href: "/dashboard/report" },
   { name: "SEO checker", description: "Check any public page live for SEO health, on-page details, issues and AI search readiness.", icon: ScanSearch, state: "Check a page", href: "/dashboard/seo-checker" },
   { name: "Technical site audits", description: "Crawl verified pages for metadata, indexability, schema, errors and internal links, or get a quick graded report with a fix for every problem.", icon: FileSearch, state: "Run audit", href: "/dashboard/tools/audit" },
+  { name: "Duplicate content", description: "Find similar pages and repeated titles or descriptions, with URL-by-URL guidance for redirects, canonicals or unique rewrites.", icon: FileSearch, state: "Review duplicates", href: "/dashboard/technical-tools/duplicates" },
   { name: "PageSpeed reports", description: "Load mobile and desktop Lighthouse scores and performance opportunities.", icon: Gauge, state: "Run PageSpeed", href: "/dashboard/tools/pagespeed" },
   { name: "SEO action plans", description: "Turn audit findings into tasks with an owner and due date, and track them to done.", icon: ListTodo, state: "Open action plan", href: "/dashboard/tools/action-plan" },
   { name: "Search Console & GA4", description: "Review verified search performance and authorized traffic reports.", icon: BarChart3, state: "Connect Google", href: "/dashboard/integrations" },
@@ -41,7 +42,7 @@ const liveTools: LiveTool[] = [
 const TOOL_GROUPS: Array<{ title: string; blurb: string; names: string[] }> = [
   { title: "Performance & reporting", blurb: "Where you stand and what to do next.", names: ["SEO overview", "Client-ready reports", "Search Console & GA4", "SEO Authority Index"] },
   { title: "Keywords & content", blurb: "Find what to rank for and plan the content.", names: ["Keyword strategy", "Keyword ideas & questions", "Keyword positions & quick wins", "Keyword cannibalization", "Rank a page", "Content Brief (AI)", "E-E-A-T Audit (AI)"] },
-  { title: "Technical SEO", blurb: "Crawl, speed and structure.", names: ["Technical site audits", "PageSpeed reports", "SEO action plans", "Internal links", "SEO checker", "Schema Generator", "hreflang Builder", "Redirect Manager"] },
+  { title: "Technical SEO", blurb: "Crawl, speed and structure.", names: ["Technical site audits", "Duplicate content", "PageSpeed reports", "SEO action plans", "Internal links", "SEO checker", "Schema Generator", "hreflang Builder", "Redirect Manager"] },
   { title: "AI search", blurb: "How AI assistants see and cite your site.", names: ["Gemini AI visibility", "GEO, AEO & LLMO readiness"] },
 ];
 

@@ -18,6 +18,11 @@
 .workspace-shell[data-ws-theme="dark"] :is(.aud-stack, .aiv-voice li div, .aiv-card dl > div::after) { background: #38332e; }
 .workspace-shell[data-ws-theme="dark"] .aiv-engine.is-on small { color: #86df9e; }
 .workspace-shell[data-ws-theme="dark"] .gin-serp strong { color: #9db4ff; }
+.workspace-shell[data-ws-theme="dark"] :is(.gin-duplicate-guide, .gin-duplicate-fixes article, .gin-duplicate-pair) { border-color: #38332e; background: #1d1b19; color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] :is(.gin-duplicate-guide > p, .gin-duplicate-fixes span, .gin-duplicate-pair p) { color: #b9b1a9; }
+.workspace-shell[data-ws-theme="dark"] .gin-duplicate-pair p strong { color: #f1ede8; }
+.workspace-shell[data-ws-theme="dark"] .gin-duplicate-pair-heading span { border-color: #57402f; background: #33241a; color: #ffb57a; }
+.workspace-shell[data-ws-theme="dark"] .gin-duplicate-clear { border-color: #3c3631; background: #191715; color: #9cd3b5; }
 /* Every text box and dropdown, whatever form it sits in. */
 .workspace-shell[data-ws-theme="dark"] .ws2-main :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])) { border-color: #4a433c; background-color: #211e1c; color: #f1ede8; }
 .workspace-shell[data-ws-theme="dark"] .ws2-main :is(textarea, input)::placeholder { color: #8f877f; opacity: 1; }

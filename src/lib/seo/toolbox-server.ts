@@ -109,8 +109,32 @@ export async function bulkReport(context: Context, urls: string[]) {
 
 export async function duplicateReport(context: Context) {
   const urls = indexablePages(await latestPages(context)).map((page) => page.url).filter((url) => sameSite(url, context.domain)).slice(0, 40);
-  const { results } = await pooled(urls, context.deadline, async (url) => { const page = await context.get(url).catch(() => null); return page?.response.ok ? { url, text: pageText(page.body) } : null; });
-  return { pages: urls.length, ...duplicatePairs(results.filter((item): item is { url: string; text: string } => item !== null)) };
+  const { results } = await pooled(urls, context.deadline, async (url) => {
+    const page = await context.get(url).catch(() => null);
+    return page?.response.ok ? { url, text: pageText(page.body), meta: pageMeta(page.body) } : null;
+  });
+  type ReadableDuplicatePage = { url: string; text: string; meta: ReturnType<typeof pageMeta> };
+  const readable = results.filter((item): item is ReadableDuplicatePage => item !== null);
+  const repeatedMetadata = (field: "title" | "description") => {
+    const groups = new Map<string, { value: string; urls: string[] }>();
+    for (const page of readable) {
+      const value = page.meta[field].replace(/\s+/g, " ").trim();
+      const key = value.toLowerCase();
+      if (!key) continue;
+      const group = groups.get(key) ?? { value, urls: [] };
+      group.urls.push(page.url);
+      groups.set(key, group);
+    }
+    return [...groups.values()].filter((group) => group.urls.length > 1);
+  };
+  return {
+    pages: urls.length,
+    checked: readable.length,
+    skipped: urls.length - readable.length,
+    ...duplicatePairs(readable.map(({ url, text }) => ({ url, text }))),
+    duplicateTitles: repeatedMetadata("title"),
+    duplicateDescriptions: repeatedMetadata("description"),
+  };
 }
 
 /** Reads raw HTML, without running JavaScript, for the home page plus the given pages or a sample from the sitemap. */

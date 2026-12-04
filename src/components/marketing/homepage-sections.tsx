@@ -66,11 +66,6 @@ function SectionIntro({
 export function HeroSection() {
   return (
     <section id="home" className="landing-hero">
-      <video className="landing-hero-video" autoPlay loop muted playsInline preload="auto" poster="/seo-hero-glow.jpg" aria-hidden="true" tabIndex={-1}>
-        <source src="/seo-studio-hero.mp4" type="video/mp4" />
-      </video>
-      <div className="landing-hero-image" aria-hidden="true" />
-      <div className="landing-hero-grid" aria-hidden="true" />
       <div className="landing-hero-inner mx-auto max-w-7xl px-5 sm:px-8">
         <div className="landing-hero-copy">
           <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> SEO STUDIO · LOCAL SEARCH, CLEARLY</p>

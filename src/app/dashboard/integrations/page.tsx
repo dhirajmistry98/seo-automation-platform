@@ -8,6 +8,7 @@ import { McpAccessCard } from "@/components/workspace/mcp-access-card";
 import { VerifyOwnershipLink } from "@/components/workspace/verify-ownership-link";
 import { getWorkspaceData, websiteRole } from "@/lib/workspace-data";
 import { hasOrganizationPermission } from "@/lib/organizations";
+import { googleConnectMessage } from "@/lib/integrations/google-connect-errors";
 
 export const instant = false;
 
@@ -22,7 +23,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const query = await searchParams;
   const statusMessage = query.integration === "connected"
     ? `${query.service || "Google service"} connected. Open its website below to view available reports.`
-    : query.integration ? `Google connection could not finish (${query.integration.replaceAll("_", " ")}). Review the OAuth setup and try again.` : "";
+    : query.integration ? `${query.service ? `${query.service.replaceAll("_", " ")}: ` : ""}${googleConnectMessage(query.integration)}` : "";
   return <>
     <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> AUTHORIZED DATA</p><h1>Integrations</h1><p>Connect reporting services per website. Only data your connected accounts can access will appear.</p></div></header>
     <section className="workspace-section workspace-integrations-intro"><span><LockKeyhole size={19} /></span><div><p className="workspace-eyebrow">YOUR CONNECTIONS</p><h2>Control data access by website</h2><p>Google OAuth grants reporting access to Search Console, GA4, Merchant Center, or Business Profile. WordPress uses its own website token and plugin.</p></div><Link href="/dashboard/websites">Manage websites</Link></section>

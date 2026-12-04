@@ -8,6 +8,8 @@ function collection(name) {
     find: () => cursor(w().collections[name] ?? []),
     findOne: async () => (w().collections[name] ?? [])[0] ?? null,
     createIndex: async () => "idx",
+    findOneAndUpdate: async () => (w().collections[name] ?? [])[0] ?? null,
+    insertMany: async (docs) => { for (const doc of docs) w().inserts.push({ name, doc }); },
     deleteMany: async (filter) => { (w().deletes ??= []).push({ name, filter }); return { deletedCount: 1 }; },
     updateMany: async (filter, update) => { w().updates.push({ name, filter, update }); return { matchedCount: w().matched }; },
     deleteOne: async (filter) => { (w().deletes ??= []).push({ name, filter }); return { deletedCount: 1 }; },

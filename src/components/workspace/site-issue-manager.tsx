@@ -280,7 +280,7 @@ export function SiteIssueManager({ domain, canManage }: { domain: string; canMan
   const ordered = [...open, ...issues.filter((i) => i.status !== "open")];
 
   return (
-    <details className="site-issue-manager">
+    <details className="site-issue-manager" id="audit-issue-actions">
       <summary>
         <AlertTriangle size={14} /> Audit issues{" "}
         <span>{open.length} open · {issues.filter((i) => i.status === "resolved").length} resolved · {issues.length} total</span>
@@ -300,7 +300,7 @@ export function SiteIssueManager({ domain, canManage }: { domain: string; canMan
                   <strong>{issue.title}</strong>
                   <a href={issue.pageUrl} target="_blank" rel="noreferrer">{issue.pageUrl}</a>
                   {issue.evidence && <p>Evidence: {issue.evidence}</p>}
-                  {issue.recommendation && <p>{issue.recommendation}</p>}
+                  {issue.recommendation && <p><strong>How to fix:</strong> {issue.recommendation}</p>}
                   {issueNote?.id === issue._id && <p className="site-issue-note" role="alert">{issueNote.text}</p>}
                   {issue.status === "open" && canManage && (
                     <WpFixPanel

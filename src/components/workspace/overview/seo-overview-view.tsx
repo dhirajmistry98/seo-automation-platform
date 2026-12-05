@@ -4,6 +4,7 @@ import { SearchConsoleAutoSync } from "@/components/workspace/search-console-aut
 import { type ExplorerTab } from "@/components/workspace/trend-explorer";
 import { OverviewTrends } from "@/components/workspace/overview-trends";
 import { IdeasCard } from "@/components/workspace/overview/ideas-card";
+import { TopKeywordsTable } from "@/components/workspace/top-keywords-table";
 import type { loadOverviewTrends } from "@/lib/seo/overview-trends";
 import type { SiteOverview } from "@/lib/seo/site-overview";
 
@@ -13,13 +14,22 @@ const t = (value: string | Date) => new Date(value).getTime();
 /** Saved Google figures are refreshed once they are a day old. */
 const isOld = (fetchedAt: string | Date | null) => !fetchedAt || Date.now() - new Date(fetchedAt).getTime() > 24 * 3_600_000;
 const label = (value: string | Date) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-function Row({ name, value }: { name: string; value: string | number }) { return <div className="sx-row"><span>{name}</span><b>{value}</b></div>; }
+function Row({ name, value, href }: { name: string; value: string | number; href?: string }) {
+  const content = <><span>{name}</span><b>{value}</b></>;
+  return href ? <Link className="sx-row sx-row-link" href={href}>{content}</Link> : <div className="sx-row">{content}</div>;
+}
 function Card({ title, hint, action, children }: { title: string; hint?: string; action?: { href: string; label: string }; children: React.ReactNode }) {
   return <article className="sx-card"><header><div><h3>{title}</h3>{hint && <small>{hint}</small>}</div>{action && <Link href={action.href}>{action.label}</Link>}</header>{children}</article>;
 }
 
 export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: SiteOverview; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>> }) {
   const s = o.scores, search = o.search, history = o.trends.search;
+  const site = encodeURIComponent(domain);
+  const searchHref = `/dashboard/search-insights?site=${site}`;
+  const visibilityHref = `/dashboard/visibility/${site}`;
+  const auditHref = `/dashboard/tools/audit?site=${site}`;
+  const speedHref = `/dashboard/tools/pagespeed?site=${site}`;
+  const reportHref = `/dashboard/report/${site}`;
   const vis = badge(s.searchVisibility), ai = badge(s.aiVisibility), perf = badge(s.performance), health = badge(s.health);
   const tabs: ExplorerTab[] = [
     { key: "search", label: "Search Console", emptyText: "No Search Console data yet.", emptyHref: "/dashboard/integrations", emptyLabel: "Connect Search Console",
@@ -36,33 +46,45 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
   ];
   const dist = search?.distribution;
   const distRows = dist ? [{ label: "Top 3", value: dist.top3 }, { label: "4–10", value: dist.pos4to10 }, { label: "11–20", value: dist.pos11to20 }, { label: "21–50", value: dist.pos21to50 }, { label: "51–100", value: dist.pos51to100 }] : [];
+  const topTenKeywords = search?.queries.filter((row) => row.position <= 10).length ?? 0;
+  const keywordRows = (search?.queries ?? []).slice().sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10).map((row) => ({ keyword: row.query, clicks: row.clicks, impressions: row.impressions, ctr: row.impressions ? row.clicks / row.impressions : 0, position: row.position }));
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
   return <div className="sx">
     {(!search || !history.length || isOld(search.fetchedAt)) && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} />}
     {search && <p className="sx-hint">Search figures: {search.startDate && search.endDate ? `${label(search.startDate)} to ${label(search.endDate)}` : "saved report"}{search.fetchedAt ? ` · fetched from Google on ${label(search.fetchedAt)}` : ""}. Speed, audit and AI figures show your latest run of each.</p>}
     <section className="sx-kpis" aria-label="Key metrics">
-      <div className="sx-kpi"><span>Search clicks</span><div className="sx-big"><b>{search ? fmt(search.clicks, 0) : "—"}</b></div>{search ? <Row name="Reported queries" value={fmt(search.keywords, 0)} /> : <p className="sx-hint">Connect Search Console</p>}<MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /></div>
-      <div className="sx-kpi"><span>Search visibility</span><div className="sx-big"><b>{s.searchVisibility ?? "—"}</b><i className="sx-badge" data-tone={vis.tone}>{vis.text}</i></div>{search ? <><Row name="Average position" value={fmt(search.averagePosition)} /><Row name="Click-through rate" value={`${search.ctr}%`} /><Row name="Impressions" value={fmt(search.impressions, 0)} /></> : <p className="sx-hint">Needs Search Console data</p>}</div>
-      <div className="sx-kpi"><span>AI visibility</span><div className="sx-big"><b>{s.aiVisibility ?? "—"}</b><i className="sx-badge" data-tone={ai.tone}>{ai.text}</i></div>{o.ai.answers ? <><Row name="Gemini mentions you" value={`${o.ai.answers.mentioned}/${o.ai.answers.answered}`} /><Row name="Cites your site" value={`${o.ai.answers.cited}/${o.ai.answers.answered}`} /></> : <p className="sx-hint">Run a Gemini check</p>}{o.ai.readiness && <Row name="AI readiness" value={s.readiness ?? "—"} />}</div>
-      <div className="sx-kpi"><span>SEO performance</span><div className="sx-big"><b>{s.performance ?? "—"}</b><i className="sx-badge" data-tone={perf.tone}>{perf.text}</i></div><p className="sx-hint">{s.performance === null ? "Run an audit and a speed test" : `${s.performanceCoverage}% of the data is available`}</p></div>
-      <div className="sx-kpi sx-kpi-ring"><span>Site health</span><div className="sx-ring-row"><RingScore value={s.health} suffix="%" label="Website health" size={72} /><div><i className="sx-badge" data-tone={health.tone}>{health.text}</i></div></div>{o.technical && <><Row name="Errors" value={o.technical.counts.critical} /><Row name="Warnings" value={o.technical.counts.warning} /></>}</div>
+      <div className="sx-kpi"><span>Search clicks</span><Link className="sx-big sx-big-link" href={searchHref} aria-label="Open Search Console position tracking"><b>{search ? fmt(search.clicks, 0) : "—"}</b></Link>{search ? <Row name="Reported queries" value={fmt(search.keywords, 0)} href={searchHref} /> : <p className="sx-hint">Connect Search Console</p>}<MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /></div>
+      <div className="sx-kpi"><span>Search visibility</span><Link className="sx-big sx-big-link" href={searchHref} aria-label="Open Search Console visibility report"><b>{s.searchVisibility ?? "—"}</b><i className="sx-badge" data-tone={vis.tone}>{vis.text}</i></Link>{search ? <><Row name="Average position" value={fmt(search.averagePosition)} href={searchHref} /><Row name="Click-through rate" value={`${search.ctr}%`} href={searchHref} /><Row name="Impressions" value={fmt(search.impressions, 0)} href={searchHref} /></> : <p className="sx-hint">Needs Search Console data</p>}</div>
+      <div className="sx-kpi"><span>AI visibility</span><Link className="sx-big sx-big-link" href={visibilityHref} aria-label="Open AI visibility report"><b>{s.aiVisibility ?? "—"}</b><i className="sx-badge" data-tone={ai.tone}>{ai.text}</i></Link>{o.ai.answers ? <><Row name="Gemini mentions you" value={`${o.ai.answers.mentioned}/${o.ai.answers.answered}`} href={visibilityHref} /><Row name="Cites your site" value={`${o.ai.answers.cited}/${o.ai.answers.answered}`} href={visibilityHref} /></> : <p className="sx-hint">Run a Gemini check</p>}{o.ai.readiness && <Row name="AI readiness" value={s.readiness ?? "—"} href={visibilityHref} />}</div>
+      <div className="sx-kpi"><span>SEO performance</span><Link className="sx-big sx-big-link" href={reportHref} aria-label="Open full SEO report"><b>{s.performance ?? "—"}</b><i className="sx-badge" data-tone={perf.tone}>{perf.text}</i></Link><p className="sx-hint">{s.performance === null ? "Run an audit and a speed test" : <Link className="sx-hint-link" href={reportHref}>{s.performanceCoverage}% of the data is available</Link>}</p></div>
+      <div className="sx-kpi sx-kpi-ring"><span>Site health</span><div className="sx-ring-row"><Link className="sx-ring-link" href={auditHref} aria-label="Open site audit"><RingScore value={s.health} suffix="%" label="Website health" size={72} /></Link><div><i className="sx-badge" data-tone={health.tone}>{health.text}</i></div></div>{o.technical && <><Row name="Errors" value={o.technical.counts.critical} href={auditHref} /><Row name="Warnings" value={o.technical.counts.warning} href={auditHref} /></>}</div>
     </section>
 
     <section className="sx-panel"><OverviewTrends domain={domain} imports={trendData?.imports || []} scores={tabs[1]} today={new Date().toISOString().slice(0, 10)} gaProperty={trendData?.gaProperty} /></section>
 
     <h2 className="sx-h">Site performance</h2>
     <div className="sx-pair">
-      <Card title="Page speed" hint="Google Lighthouse" action={{ href: "/dashboard/tools/pagespeed", label: s.speed === null ? "Run PageSpeed" : "Open report" }}>
+      <Card title="Page speed" hint="Google Lighthouse" action={{ href: speedHref, label: s.speed === null ? "Run PageSpeed" : "Open report" }}>
         {s.speed === null ? <p className="sx-empty">No speed test saved yet. Run PageSpeed to see scores and load metrics.</p> : <>
           <div className="sx-rings"><div><RingScore value={o.speed.mobile} label="Mobile performance" size={76} /><small>Mobile</small></div><div><RingScore value={o.speed.desktop} label="Desktop performance" size={76} /><small>Desktop</small></div></div>
           {metricsOf("mobile").length > 0 && <div className="sx-metrics">{metricsOf("mobile").map(([name, value]) => <Row key={name} name={`${name} (mobile)`} value={value} />)}</div>}</>}
       </Card>
-      <Card title="Site audit" hint={o.technical ? `${o.technical.pageCount} pages crawled` : undefined} action={{ href: "/dashboard/tools/audit", label: o.technical ? "Open audit" : "Run audit" }}>
+      <Card title="Site audit" hint={o.technical ? `${o.technical.pageCount} pages crawled` : undefined} action={{ href: auditHref, label: o.technical ? "Open audit" : "Run audit" }}>
         {!o.technical ? <p className="sx-empty">No audit yet. Run one to see errors, warnings and the most common problems.</p> : <>
           <DonutChart label="Open issues by severity" slices={[{ label: "Errors", value: o.technical.counts.critical, tone: "bad" }, { label: "Warnings", value: o.technical.counts.warning, tone: "ok" }, { label: "Notices", value: o.technical.counts.notice, tone: "none" }]} />
           {o.technical.topIssues.length > 0 && <ul className="sx-list">{o.technical.topIssues.slice(0, 5).map((issue) => <li key={issue.title}><i data-severity={issue.severity}>{issue.severity}</i><span>{issue.title}</span><b>{issue.count}</b></li>)}</ul>}</>}
       </Card>
     </div>
+
+    <Card title="Top Keywords" hint={search ? `Google Search Console · ${search.startDate ?? "saved report"}${search.endDate ? ` – ${search.endDate}` : ""}` : "Real queries from Google Search Console"} action={{ href: searchHref, label: "Open Search Console" }}>
+      {search?.queries.length ? <div className="sx-keyword-report">
+        <div className="sx-keyword-summary" aria-label="Keyword summary">
+          <div><span>Search visibility</span><strong>{s.searchVisibility === null ? "—" : `${s.searchVisibility}%`}</strong><MiniArea values={history.map((row) => row.impressions)} label="Search impressions over time" /></div>
+          <div><span>Queries in top 10</span><strong>{topTenKeywords}</strong><small>of {search.queries.length} reported queries</small></div>
+        </div>
+        <TopKeywordsTable domain={domain} rows={keywordRows} />
+      </div> : <p className="sx-empty">No Search Console keyword report is saved yet. Connect Search Console and run a query report to see real rankings.</p>}
+    </Card>
 
     <h2 className="sx-h">Analysis</h2>
     <div className="sx-pair">

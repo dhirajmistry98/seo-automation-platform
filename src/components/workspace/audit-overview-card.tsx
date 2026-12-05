@@ -48,6 +48,12 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     { label: "Broken", value: breakdown.broken, tone: "bad" }, { label: "Redirects", value: breakdown.redirect, tone: "info" }, { label: "Blocked by robots.txt (not crawled)", value: breakdown.blocked, tone: "muted" },
   ];
   const sum = rows.reduce((acc, row) => acc + row.value, 0) || 1;
+  const compareRows = [
+    { label: "Site health", current: data.score, previous: data.previousScore, change: data.previousScore === null ? null : data.score - data.previousScore, unit: " pts", higherIsBetter: true },
+    { label: "Errors", current: counts.critical, previous: deltas ? counts.critical - deltas.critical : null, change: deltas?.critical ?? null, unit: "", higherIsBetter: false },
+    { label: "Warnings", current: counts.warning, previous: deltas ? counts.warning - deltas.warning : null, change: deltas?.warning ?? null, unit: "", higherIsBetter: false },
+    { label: "Notices", current: counts.notice, previous: deltas ? counts.notice - deltas.notice : null, change: deltas?.notice ?? null, unit: "", higherIsBetter: false },
+  ];
   const radar: RadarMetric[] = [
     { label: "On-page SEO", score: data.radar.onPage, source: "Latest technical crawl" },
     { label: "GEO", score: data.radar.geo, source: data.geoCalculatedAt ? "Latest GEO readiness scan" : "Run GEO readiness" },
@@ -57,11 +63,14 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
   ];
   const geography = data.backlinkGeographies;
   const maxGeography = geography.top[0]?.referringDomains || 1;
-  return <section className="aud" aria-label={`Site audit overview for ${domain}`}>
+  return <section className="aud" id="audit-overview" aria-label={`Site audit overview for ${domain}`}>
+    <nav className="aud-nav" aria-label="Audit report sections">
+      <a href="#audit-overview">Overview</a><a href="#audit-issues">Issues</a><a href="#audit-crawled-pages">Crawled Pages</a><a href="#audit-statistics">Statistics</a><a href="#audit-compare">Compare Crawls</a><a href="#audit-progress">Progress</a>
+    </nav>
     <header className="aud-head"><div><p className="workspace-eyebrow"><span /> SITE AUDIT</p><h2>{domain}</h2></div>
       <p>Last crawl {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}</p></header>
 
-    <div className="aud-top">
+    <div className="aud-top" id="audit-statistics">
       <article className="aud-card aud-health">
         <h3>Site health</h3>
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
@@ -129,10 +138,11 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     </section>
 
     <div className="aud-split">
-      <article className="aud-card">
-        <h3>Crawled pages</h3>
+      <article className="aud-card" id="audit-crawled-pages">
+        <h3>Crawled Pages</h3>
+        <div className="aud-crawl-total"><strong>{data.pageCount}</strong><span>pages crawled</span><small>{data.pagesSampled < data.pageCount ? `Status breakdown uses ${data.pagesSampled} stored page details.` : "Latest completed crawl"}</small></div>
         <div className="aud-stack" role="img" aria-label={rows.map((row) => `${row.label} ${row.value}`).join(", ")}>{rows.filter((row) => row.value > 0).map((row) => <i key={row.label} className={`tone-${row.tone}`} style={{ width: `${(row.value / sum) * 100}%` }} />)}</div>
-        <ul className="aud-legend">{rows.map((row) => <li key={row.label}><i className={`tone-${row.tone}`} />{row.label}<b>{row.value}</b></li>)}</ul>
+        <ul className="aud-legend">{rows.map((row) => <li key={row.label}><i className={`tone-${row.tone}`} />{row.label}<small>{Math.round((row.value / sum) * 100)}%</small><b>{row.value}</b></li>)}</ul>
       </article>
       <article className="aud-card">
         <h3>Health over time</h3>
@@ -140,11 +150,25 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
       </article>
     </div>
 
-    <article className="aud-card">
+    <article className="aud-card aud-compare" id="audit-compare">
+      <h3>Compare Crawls</h3>
+      {deltas ? <>
+        <p className="aud-sub">Latest crawl: {when(data.completedAt)} · Previous crawl: {when(data.previousCompletedAt)}</p>
+        <div className="aud-table-wrap"><table className="aud-table"><thead><tr><th>Metric</th><th>Previous</th><th>Latest</th><th>Change</th></tr></thead><tbody>
+          {compareRows.map((row) => {
+            const improved = row.change !== null && (row.higherIsBetter ? row.change >= 0 : row.change <= 0);
+            const change = row.change === null ? "—" : `${row.change > 0 ? "+" : ""}${row.change}${row.unit}`;
+            return <tr key={row.label}><td>{row.label}</td><td>{row.previous ?? "—"}</td><td>{row.current}</td><td><span className={`aud-compare-change${row.change === null ? " is-empty" : improved ? " is-better" : " is-worse"}`}>{change}</span></td></tr>;
+          })}
+        </tbody></table></div>
+      </> : <p className="aud-sub">A crawl comparison will appear after this site has a second completed audit.</p>}
+    </article>
+
+    <article className="aud-card" id="audit-issues">
       <h3>Top issues</h3>
       {topIssues.length === 0 ? <p className="aud-sub">No issues found in this crawl.</p> : <div className="aud-table-wrap"><table className="aud-table">
-        <thead><tr><th>Issue</th><th>Type</th><th>Pages</th></tr></thead>
-        <tbody>{topIssues.map((issue) => <tr key={issue.ruleId}><td>{issue.title}</td><td><span className={`aud-sev is-${issue.severity}`}>{issue.severity === "critical" ? "Error" : issue.severity === "warning" ? "Warning" : "Notice"}</span></td><td>{issue.pages}</td></tr>)}</tbody>
+        <thead><tr><th>Issue</th><th>Type</th><th>Pages</th><th>How to fix</th></tr></thead>
+        <tbody>{topIssues.map((issue) => <tr key={issue.ruleId}><td>{issue.title}</td><td><span className={`aud-sev is-${issue.severity}`}>{issue.severity === "critical" ? "Error" : issue.severity === "warning" ? "Warning" : "Notice"}</span></td><td>{issue.pages}</td><td>{issue.recommendation || "Review the affected pages, correct this issue, then run another crawl to verify the fix."}</td></tr>)}</tbody>
       </table></div>}
       <p className="aud-sub">Open an issue below to see the affected pages and mark it fixed. <Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></p>
     </article>

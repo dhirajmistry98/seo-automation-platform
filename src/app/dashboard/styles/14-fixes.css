@@ -9,6 +9,12 @@
 .workspace-shell[data-ws-theme="dark"] :is(.aud-sev.is-warning) { background: #3a2a16; color: #ffc58a; }
 .workspace-shell[data-ws-theme="dark"] :is(.aud-sev.is-notice) { background: #182a42; color: #a9c8ff; }
 .workspace-shell[data-ws-theme="dark"] .aud-gauge { background: conic-gradient(var(--c) calc(var(--p) * 1%), #38332e 0); }
+.workspace-shell[data-ws-theme="dark"] .aud-nav { border-color: #38332e; }
+.workspace-shell[data-ws-theme="dark"] .aud-nav a { color: #b9b1a9; }
+.workspace-shell[data-ws-theme="dark"] .aud-nav a:hover, .workspace-shell[data-ws-theme="dark"] .aud-nav a:focus-visible { background: #33241a; color: #ffb57a; }
+.workspace-shell[data-ws-theme="dark"] :is(.aud-legend small, .aud-crawl-total small, .aud-compare-change.is-empty) { color: #b9b1a9; }
+.workspace-shell[data-ws-theme="dark"] .aud-crawl-total strong { color: #a9a1ff; }
+.workspace-shell[data-ws-theme="dark"] .aud-compare-change.is-better { color: #86df9e; }
 .workspace-shell[data-ws-theme="dark"] .aud-radar-grid { stroke: #534c5c; }
 .workspace-shell[data-ws-theme="dark"] .aud-radar-label { fill: #c2b7d6; }
 .workspace-shell[data-ws-theme="dark"] .aud-radar-dot { stroke: #1d1b19; }

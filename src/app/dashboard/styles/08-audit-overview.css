@@ -1,5 +1,11 @@
 /* ── Site audit overview ── */
 .aud { display: grid; gap: 16px; margin-bottom: 22px; }
+.aud :is(#audit-overview, #audit-statistics, #audit-crawled-pages, #audit-compare, #audit-issues) { scroll-margin-top: 96px; }
+.site-audit-controls#audit-progress, .site-issue-manager#audit-issue-actions { scroll-margin-top: 96px; }
+.aud-nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #e9e0d8; padding-bottom: 8px; }
+.aud-nav a { border-radius: 7px; padding: 8px 11px; color: #655d55; font-size: 13px; font-weight: 600; text-decoration: none; }
+.aud-nav a:hover, .aud-nav a:focus-visible { background: #fff3e9; color: #8f3900; outline: none; }
+.aud-nav a:focus-visible { box-shadow: 0 0 0 2px #d85800; }
 .aud-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 20px; }
 .aud-head h2 { margin: 2px 0 0; font-size: clamp(22px, 2.4vw, 28px); }
 .aud-head p { margin: 0; color: #6f665e; font-size: 13px; }
@@ -72,6 +78,15 @@
 .aud-legend li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #3a342e; }
 .aud-legend i { width: 10px; height: 10px; border-radius: 50%; }
 .aud-legend b { margin-left: auto; }
+.aud-legend small { min-width: 40px; color: #8a8178; text-align: right; }
+.aud-crawl-total { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; margin: 0 0 12px; }
+.aud-crawl-total strong { grid-row: span 2; color: #4f46c8; font-size: 36px; line-height: 1; }
+.aud-crawl-total span { font-size: 14px; font-weight: 650; }
+.aud-crawl-total small { color: #8a8178; font-size: 11.5px; }
+.aud-compare-change { font-weight: 650; white-space: nowrap; }
+.aud-compare-change.is-better { color: #16834a; }
+.aud-compare-change.is-worse { color: #c2410c; }
+.aud-compare-change.is-empty { color: #8a8178; }
 .tone-good { background: #22c55e; } .tone-warn { background: #f59e0b; } .tone-bad { background: #ef4444; } .tone-info { background: #3b82f6; } .tone-muted { background: #b9aea3; }
 .aud-table-wrap { overflow-x: auto; margin-top: 4px; }
 .aud-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }

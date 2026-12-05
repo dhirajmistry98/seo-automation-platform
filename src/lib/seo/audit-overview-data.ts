@@ -61,7 +61,7 @@ export async function loadAuditOverview(db: Db, site: Site) {
   const geographies = [...domainsByCountry.values()].map(({ country, domains }) => ({ country, referringDomains: domains.size }))
     .sort((a, b) => b.referringDomains - a.referringDomains || a.country.localeCompare(b.country)).slice(0, 5);
   return {
-    score: latest.score, counts: latest.issueCounts, completedAt: latest.completedAt ?? null, pageCount: Number(latest.pageCount) || lite.length,
+    score: latest.score, counts: latest.issueCounts, completedAt: latest.completedAt ?? null, previousCompletedAt: audits[1]?.completedAt ?? null, pageCount: Number(latest.pageCount) || lite.length,
     pagesSampled: lite.length, previousScore: typeof audits[1]?.score === "number" ? audits[1].score : null,
     history: audits.filter((audit) => typeof audit.score === "number" && audit.completedAt).reverse().map((audit) => ({ date: audit.completedAt as Date, score: audit.score as number })),
     speed: { mobile: speed("mobile"), desktop: speed("desktop") },

@@ -8,6 +8,8 @@ import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/sec
 
 type Context = { params: Promise<{ domain: string }> };
 export const maxDuration = 60;
+const directoryRateLimitMessage = "Google temporarily rate limited Business Profile account lookups for this app’s Cloud project. Try again after the short cooldown.";
+const sanitizeDirectoryError = (message: string) => /quota exceeded|resource_exhausted|requests per minute|too many requests|rate limit/i.test(message) ? directoryRateLimitMessage : message;
 async function getSite(context: Context) {
   const session = await auth();
   if (!session?.user?.id) return { error: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
@@ -67,8 +69,10 @@ export async function GET(request: Request, context: Context) {
     if (cacheIsFresh) return returnCache();
     if (isCoolingDown) {
       const retryAfterSeconds = Math.max(1, Math.ceil((retryAfterAt.getTime() - Date.now()) / 1000));
-      if (hasCachedData) return returnCache(typeof cached?.lastError === "string" ? cached.lastError : "Google Business Profile is rate limiting directory requests.");
-      return NextResponse.json({ error: typeof cached?.lastError === "string" ? cached.lastError : "Google Business Profile is rate limiting directory requests." }, {
+      const cachedError = sanitizeDirectoryError(typeof cached?.lastError === "string" ? cached.lastError : directoryRateLimitMessage);
+      if (cached?.lastError !== cachedError) await cacheCollection.updateOne(cacheFilter, { $set: { lastError: cachedError } });
+      if (hasCachedData) return returnCache(cachedError);
+      return NextResponse.json({ error: cachedError }, {
         status: 429,
         headers: { "Cache-Control": "no-store", "Retry-After": String(retryAfterSeconds) },
       });
@@ -81,9 +85,11 @@ export async function GET(request: Request, context: Context) {
     const response = await fetch(endpoint, { redirect: "manual", headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
     const data = await response.json() as Record<string, unknown>;
     if (!response.ok) {
-      const message = googlePayloadError(data, "Business Profile data could not be listed.");
+      const providerMessage = googlePayloadError(data, "Business Profile data could not be listed.");
       const googleError = data.error && typeof data.error === "object" ? data.error as Record<string, unknown> : {};
-      if (response.status === 429 || googleError.status === "RESOURCE_EXHAUSTED") {
+      const rateLimited = response.status === 429 || googleError.status === "RESOURCE_EXHAUSTED" || /quota exceeded|requests per minute|too many requests|rate limit/i.test(providerMessage);
+      const message = rateLimited ? directoryRateLimitMessage : providerMessage;
+      if (rateLimited) {
         const retryHeader = response.headers.get("retry-after");
         const parsedRetry = retryHeader ? Number(retryHeader) : NaN;
         const retryAfterMs = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry * 1000 : 60_000;
@@ -104,9 +110,9 @@ export async function GET(request: Request, context: Context) {
     if (cached?.data && typeof cached.data === "object") return NextResponse.json({
       ...(cached.data as Record<string, unknown>), kind, cached: true, stale: true,
       cacheFetchedAt: cached.fetchedAt,
-      cacheWarning: error instanceof Error ? error.message : "Business Profile is unavailable.",
+      cacheWarning: sanitizeDirectoryError(error instanceof Error ? error.message : "Business Profile is unavailable."),
     }, { headers: { "Cache-Control": "no-store" } });
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Business Profile is unavailable." }, { status: 503 });
+    return NextResponse.json({ error: sanitizeDirectoryError(error instanceof Error ? error.message : "Business Profile is unavailable.") }, { status: 503 });
   }
 }
 

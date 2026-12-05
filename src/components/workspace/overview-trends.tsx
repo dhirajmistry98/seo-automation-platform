@@ -23,7 +23,7 @@ export function OverviewTrends({ domain, imports, scores, today, gaProperty }: {
   // Analytics is complete up to yesterday; Search Console runs about three days behind.
   const latest = addReportDays(today, source === "search" ? -3 : -1);
   const [picked, setPicked] = useState<{ start: string; end: string } | null>(null);
-  const [days, setDays] = useState<number>(28);
+  const [days, setDays] = useState<number>(1);
   const endDate = picked ? (picked.end > latest ? latest : picked.end) : latest;
   const startDate = picked ? (picked.start > endDate ? endDate : picked.start) : addReportDays(endDate, -(days - 1));
   const choose = (start: string, end: string) => {

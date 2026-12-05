@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BarChart3, ChevronDown, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { readJson } from "@/lib/read-json";
@@ -53,6 +53,8 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
   const [merchantReportLoaded, setMerchantReportLoaded] = useState(false);
   const [merchantGeneratedAt, setMerchantGeneratedAt] = useState<string | null>(null);
   const [businessAccounts, setBusinessAccounts] = useState<GoogleAccount[]>([]);
+  const [businessAccountsLoading, setBusinessAccountsLoading] = useState(false);
+  const businessAccountsRequest = useRef(false);
   const [businessAccount, setBusinessAccount] = useState("");
   const [businessLocations, setBusinessLocations] = useState<BusinessLocation[]>([]);
   const [businessLocation, setBusinessLocation] = useState("");
@@ -189,9 +191,13 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
     catch (error) { setMerchantMessage(error instanceof Error ? error.message : "Could not load the Merchant Center report. Check your account connection and try again."); } finally { setBusy(false); }
   }
   async function loadBusinessAccounts() {
-    const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/business-profile`, { cache: "no-store" }); const data = await readJson(response);
-    if (!response.ok) throw new Error(data.error || "Could not load your Business Profile accounts. Check that your Google account is still connected.");
-    const next = data.accounts || []; setBusinessAccounts(next); setBusinessAccount(next[0]?.name || ""); if (next[0]?.name) await loadBusinessLocations(next[0].name);
+    if (businessAccountsRequest.current) return;
+    businessAccountsRequest.current = true; setBusinessAccountsLoading(true);
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/business-profile`, { cache: "no-store" }); const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Could not load your Business Profile accounts. Check that your Google account is still connected.");
+      const next = data.accounts || []; setBusinessAccounts(next); setBusinessAccount(next[0]?.name || ""); if (next[0]?.name) await loadBusinessLocations(next[0].name);
+    } finally { businessAccountsRequest.current = false; setBusinessAccountsLoading(false); }
   }
   async function loadBusinessLocations(account: string) {
     if (!account) return;
@@ -301,7 +307,23 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
         {!!analyticsReport?.landingPages?.length && <div className="google-report-table-wrap"><strong>Organic landing pages</strong><table className="google-report-table"><thead><tr><th>Landing page</th><th>Active users</th><th>Sessions</th><th>Engaged sessions</th><th>Engagement rate</th><th>Conversions</th></tr></thead><tbody>{analyticsReport.landingPages.slice(0, 100).map((row, index) => <tr key={index}><td>{row.dimensionValues?.[0]?.value || "—"}</td>{row.metricValues?.map((value, metricIndex) => <td key={metricIndex}>{metricIndex === 3 && value.value ? `${(Number(value.value) * 100).toFixed(1)}%` : value.value ?? "—"}</td>)}</tr>)}</tbody></table></div>}
       </div>}
       {services.some((item) => item.service === "merchant_center" && item.status === "connected") && <div className="google-search-report"><div className="google-report-controls"><button type="button" onClick={() => loadMerchantAccounts().catch((error) => setMerchantMessage(error.message))}>Load Merchant accounts</button>{merchantNeedsRegistration && <><label>Merchant Center account ID<input inputMode="numeric" value={merchantRegisterId} onChange={(event) => setMerchantRegisterId(event.target.value)} placeholder="1234567890" /></label><button type="button" disabled={busy || !/^\d{1,30}$/.test(merchantRegisterId.trim())} onClick={registerMerchantAccount}>{busy ? "Registering…" : "Register this app"}</button></>}{!!merchantAccounts.length && <><label>Account<select value={merchantAccountId} onChange={(event) => setMerchantAccountId(event.target.value)}>{merchantAccounts.map((item) => <option key={item.name} value={item.name.replace("accounts/", "")}>{item.accountName || item.name}</option>)}</select></label><button type="button" disabled={busy || !merchantAccountId} onClick={runMerchantReport}>{busy ? "Loading…" : merchantReportLoaded ? "Refresh product report" : "Run product report"}</button></>}</div>{merchantNeedsRegistration && <p className="google-data-message">Google requires a one-time link between this app and your Merchant Center account. Enter your account ID (top-right of Merchant Center, next to your business name) and click Register this app. You must be an admin of that account.</p>}{merchantMessage && <p className="google-data-message" role="status">{merchantMessage}</p>}{!!merchantRows.length && <div className="google-report-table-wrap"><table className="google-report-table"><thead><tr><th>Date</th><th>Clicks</th><th>Impressions</th><th>CTR</th><th>Conversions</th></tr></thead><tbody>{merchantRows.map((item, index) => { const row = item.productPerformanceView || {}; const date = row.date; return <tr key={index}><td>{date ? `${date.year}-${date.month}-${date.day}` : "—"}</td><td>{row.clicks ?? "—"}</td><td>{row.impressions ?? "—"}</td><td>{typeof row.clickThroughRate === "number" ? `${(row.clickThroughRate * 100).toFixed(1)}%` : "—"}</td><td>{row.conversions ?? "—"}</td></tr>; })}</tbody></table></div>}</div>}
-      {services.some((item) => item.service === "business_profile" && item.status === "connected") && <div className="google-search-report"><div className="google-report-controls"><button type="button" onClick={() => loadBusinessAccounts().catch((error) => setMessage(error.message))}>Load Business Profile accounts</button>{!!businessAccounts.length && <label>Account<select value={businessAccount} onChange={(event) => { setBusinessAccount(event.target.value); loadBusinessLocations(event.target.value).catch((error) => setMessage(error.message)); }}>{businessAccounts.map((item) => <option key={item.name} value={item.name}>{item.accountName || item.name}</option>)}</select></label>} {!!businessLocations.length && <><label>Location<select value={businessLocation} onChange={(event) => setBusinessLocation(event.target.value)}>{businessLocations.map((item) => <option key={item.name} value={item.name}>{item.title || item.name}</option>)}</select></label><button type="button" disabled={busy || !businessLocation} onClick={runBusinessReport}>{busy ? "Loading…" : businessSeries ? "Refresh performance report" : "Run performance report"}</button></>}</div>{businessSeries && <pre className="google-business-json">{JSON.stringify(businessSeries, null, 2)}</pre>}</div>}
+      {services.some((item) => item.service === "business_profile" && item.status === "connected") && (
+        <div className="google-search-report">
+          <div className="google-report-controls">
+            <button type="button" disabled={businessAccountsLoading} onClick={() => loadBusinessAccounts().catch((error) => setMessage(error.message))}>
+              {businessAccountsLoading ? "Loading accounts…" : "Load Business Profile accounts"}
+            </button>
+            {!!businessAccounts.length && <label>Account<select value={businessAccount} onChange={(event) => { setBusinessAccount(event.target.value); loadBusinessLocations(event.target.value).catch((error) => setMessage(error.message)); }}>{businessAccounts.map((item) => <option key={item.name} value={item.name}>{item.accountName || item.name}</option>)}</select></label>}
+            {!!businessLocations.length && (
+              <>
+                <label>Location<select value={businessLocation} onChange={(event) => setBusinessLocation(event.target.value)}>{businessLocations.map((item) => <option key={item.name} value={item.name}>{item.title || item.name}</option>)}</select></label>
+                <button type="button" disabled={busy || !businessLocation} onClick={runBusinessReport}>{busy ? "Loading…" : businessSeries ? "Refresh performance report" : "Run performance report"}</button>
+              </>
+            )}
+          </div>
+          {businessSeries && <pre className="google-business-json">{JSON.stringify(businessSeries, null, 2)}</pre>}
+        </div>
+      )}
       {message && <p className="google-data-message" role="status">{message}</p>}
     </div>
   </details>;

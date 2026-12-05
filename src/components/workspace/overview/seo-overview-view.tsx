@@ -5,6 +5,7 @@ import { type ExplorerTab } from "@/components/workspace/trend-explorer";
 import { OverviewTrends } from "@/components/workspace/overview-trends";
 import { IdeasCard } from "@/components/workspace/overview/ideas-card";
 import { TopKeywordsTable } from "@/components/workspace/top-keywords-table";
+import { defaultReportRange } from "@/lib/integrations/google-reports";
 import type { loadOverviewTrends } from "@/lib/seo/overview-trends";
 import type { SiteOverview } from "@/lib/seo/site-overview";
 
@@ -14,6 +15,7 @@ const t = (value: string | Date) => new Date(value).getTime();
 /** Saved Google figures are refreshed once they are a day old. */
 const isOld = (fetchedAt: string | Date | null) => !fetchedAt || Date.now() - new Date(fetchedAt).getTime() > 24 * 3_600_000;
 const label = (value: string | Date) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const reportDate = (value: string) => new Date(`${value}T00:00:00.000Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 function Row({ name, value, href }: { name: string; value: string | number; href?: string }) {
   const content = <><span>{name}</span><b>{value}</b></>;
   return href ? <Link className="sx-row sx-row-link" href={href}>{content}</Link> : <div className="sx-row">{content}</div>;
@@ -24,6 +26,8 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
 
 export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: SiteOverview; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>> }) {
   const s = o.scores, search = o.search, history = o.trends.search;
+  const latestSearchDate = defaultReportRange(28, 3).endDate;
+  const searchNeedsRefresh = !search || !history.length || isOld(search.fetchedAt) || !search.endDate || search.endDate < latestSearchDate;
   const site = encodeURIComponent(domain);
   const searchHref = `/dashboard/search-insights?site=${site}`;
   const visibilityHref = `/dashboard/visibility/${site}`;
@@ -50,7 +54,7 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
   const keywordRows = (search?.queries ?? []).slice().sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10).map((row) => ({ keyword: row.query, clicks: row.clicks, impressions: row.impressions, ctr: row.impressions ? row.clicks / row.impressions : 0, position: row.position }));
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
   return <div className="sx">
-    {(!search || !history.length || isOld(search.fetchedAt)) && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} />}
+    {searchNeedsRefresh && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} refreshKey={latestSearchDate} />}
     {search && <p className="sx-hint">Search figures: {search.startDate && search.endDate ? `${label(search.startDate)} to ${label(search.endDate)}` : "saved report"}{search.fetchedAt ? ` · fetched from Google on ${label(search.fetchedAt)}` : ""}. Speed, audit and AI figures show your latest run of each.</p>}
     <section className="sx-kpis" aria-label="Key metrics">
       <div className="sx-kpi"><span>Search clicks</span><Link className="sx-big sx-big-link" href={searchHref} aria-label="Open Search Console position tracking"><b>{search ? fmt(search.clicks, 0) : "—"}</b></Link>{search ? <Row name="Reported queries" value={fmt(search.keywords, 0)} href={searchHref} /> : <p className="sx-hint">Connect Search Console</p>}<MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /></div>
@@ -76,13 +80,13 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
       </Card>
     </div>
 
-    <Card title="Top Keywords" hint={search ? `Google Search Console · ${search.startDate ?? "saved report"}${search.endDate ? ` – ${search.endDate}` : ""}` : "Real queries from Google Search Console"} action={{ href: searchHref, label: "Open Search Console" }}>
+    <Card title="Top Keywords" hint={search ? `Google Search Console · ${search.startDate ? reportDate(search.startDate) : "saved report"}${search.endDate ? ` – ${reportDate(search.endDate)}` : ""}` : "Real queries from Google Search Console"} action={{ href: searchHref, label: "Open Search Console" }}>
       {search?.queries.length ? <div className="sx-keyword-report">
         <div className="sx-keyword-summary" aria-label="Keyword summary">
           <div><span>Search visibility</span><strong>{s.searchVisibility === null ? "—" : `${s.searchVisibility}%`}</strong><MiniArea values={history.map((row) => row.impressions)} label="Search impressions over time" /></div>
           <div><span>Queries in top 10</span><strong>{topTenKeywords}</strong><small>of {search.queries.length} reported queries</small></div>
         </div>
-        <TopKeywordsTable domain={domain} rows={keywordRows} />
+        <div className="sx-keyword-table"><TopKeywordsTable domain={domain} rows={keywordRows} /></div>
       </div> : <p className="sx-empty">No Search Console keyword report is saved yet. Connect Search Console and run a query report to see real rankings.</p>}
     </Card>
 

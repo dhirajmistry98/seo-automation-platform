@@ -11,12 +11,12 @@ type State = "checking" | "working" | "not-connected" | "no-property" | "failed"
  * An explicit first run saves Search Console data; stale saved reports refresh on return.
  * Rendered where a page has no Search Console data, or where the saved data is old.
  */
-export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: string; refreshing?: boolean }) {
+export function SearchConsoleAutoSync({ domain, refreshing = false, refreshKey = "first-run" }: { domain: string; refreshing?: boolean; refreshKey?: string }) {
   const router = useRouter();
   const [state, setState] = useState<State>(refreshing ? "checking" : "prompt");
   const [message, setMessage] = useState("");
   const [others, setOthers] = useState<string[]>([]);
-  const started = useRef(false);
+  const attemptedKey = useRef("");
   const base = `/api/sites/${encodeURIComponent(domain)}/search-console`;
 
   const sync = useCallback(async () => {
@@ -51,14 +51,15 @@ export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: 
   }, [base, domain, router]);
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
     // Keep first-run behavior explicit. Automatic refresh is only for reports
     // that the user has already asked us to load and save.
     if (!refreshing) return;
     let tried = false;
-    // One automatic attempt per day in each tab, so a failing connection is not retried on every visit.
-    const key = `gsc-sync:${domain}:${new Date().toISOString().slice(0, 10)}`;
+    // Retry once when the latest available reporting date advances, including
+    // while the dashboard stays open across midnight.
+    const key = `gsc-sync:${domain}:${refreshKey}`;
+    if (attemptedKey.current === key) return;
+    attemptedKey.current = key;
     try { tried = sessionStorage.getItem(key) === "1"; sessionStorage.setItem(key, "1"); } catch {}
     if (tried) {
       const timer = window.setTimeout(() => {
@@ -69,7 +70,7 @@ export function SearchConsoleAutoSync({ domain, refreshing = false }: { domain: 
     }
     const timer = window.setTimeout(() => void sync(), 0);
     return () => window.clearTimeout(timer);
-  }, [domain, refreshing, sync]);
+  }, [domain, refreshKey, refreshing, sync]);
 
   if (state === "checking") return null;
   return <div className="gsc-sync" role="status">

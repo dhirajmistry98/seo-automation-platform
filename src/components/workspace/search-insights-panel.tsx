@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { movements } from "@/lib/seo/search-insights";
 import { COUNTRIES } from "@/lib/seo/countries";
+import { defaultReportRange } from "@/lib/integrations/google-reports";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 import { useSavedReportAutoRefresh, WEEKLY_REPORT_REFRESH_MS } from "@/lib/use-saved-report-auto-refresh";
 
@@ -189,7 +190,10 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
     }
   }
 
-  useSavedReportAutoRefresh(data?.generatedAt, refreshSaved);
+  const reportNeedsDateRefresh = useCallback(() =>
+    Boolean(data && data.period.endDate < defaultReportRange(data.filters.days, 3).endDate),
+  [data]);
+  useSavedReportAutoRefresh(data?.generatedAt, refreshSaved, undefined, data ? reportNeedsDateRefresh : undefined);
 
   return <section className="workspace-panel gin gin-report" aria-label="Search insights">
     <div className="gin-toolbar">
@@ -220,7 +224,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
         <p className="gin-empty" role="status">
           {data.period.startDate} to {data.period.endDate} · {DEVICES[data.filters.device]} · {data.filters.country.toUpperCase() || "All countries"}<br />
           Compared with {data.previousPeriod.startDate} to {data.previousPeriod.endDate}.
-          {data.generatedAt && ` Last loaded ${new Date(data.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Refreshes automatically when this saved report is over 24 hours old.`}
+          {data.generatedAt && ` Last loaded ${new Date(data.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Refreshes when the reporting date advances or this saved report is over 24 hours old.`}
           {pendingChanges && " Select Show report to load saved data for these filters or run it once if none is saved."}
         </p>
         {tab === "Positions" && <>

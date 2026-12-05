@@ -4,6 +4,7 @@ import type { Document, WithId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { ensureGoogleIntegrationIndexes, getGoogleAccessToken, googlePayloadError } from "@/lib/integrations/google";
+import { acquireGoogleRequestLock, releaseGoogleRequestLock } from "@/lib/integrations/google-request-lock";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 
 type Context = { params: Promise<{ domain: string }> };
@@ -48,6 +49,8 @@ export async function GET(request: Request, context: Context) {
   const cacheKey = account ? `locations:${account}` : "accounts";
   const cacheFilter = { organizationId: site.website.organizationId, websiteDomain: site.domain, cacheKey };
   const kind = account ? "locations" : "accounts";
+  const requestLockKey = "google:business-profile:directory:project";
+  let requestLockToken: string | undefined;
   let cached: WithId<Document> | null = null;
   try {
     await ensureGoogleIntegrationIndexes(site.db);
@@ -78,13 +81,54 @@ export async function GET(request: Request, context: Context) {
       });
     }
 
+    let lock = await acquireGoogleRequestLock(site.db, requestLockKey, 70_000, 1_000);
+    if (!lock.acquired && lock.retryAfterMs <= 1_500) {
+      const retryDelayMs = lock.retryAfterMs;
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+      lock = await acquireGoogleRequestLock(site.db, requestLockKey, 70_000, 1_000);
+    }
+    if (!lock.acquired) {
+      const message = "A Business Profile account or location lookup is already running for this Google project. Please try again shortly.";
+      const retryAfter = Math.max(1, Math.ceil(lock.retryAfterMs / 1_000));
+      if (hasCachedData) return returnCache(message);
+      return NextResponse.json({ error: message }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(retryAfter) } });
+    }
+    requestLockToken = lock.token;
+
     const accessToken = await getGoogleAccessToken(site.db, site.website.organizationId, site.domain, "business_profile");
     const endpoint = account
-      ? `https://mybusinessbusinessinformation.googleapis.com/v1/${account}/locations?readMask=name,title,storefrontAddress,websiteUri,primaryCategory&pageSize=100`
+      ? `https://mybusinessbusinessinformation.googleapis.com/v1/${account}/locations`
       : "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
-    const response = await fetch(endpoint, { redirect: "manual", headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
-    const data = await response.json() as Record<string, unknown>;
-    if (!response.ok) {
+    const rowsKey = account ? "locations" : "accounts";
+    const data: Record<string, unknown> = { [rowsKey]: [] };
+    const seenPageTokens = new Set<string>();
+    let pageToken: string | undefined;
+    let response: Response | undefined;
+    do {
+      const pageUrl = new URL(endpoint);
+      pageUrl.searchParams.set("pageSize", account ? "100" : "20");
+      if (account) pageUrl.searchParams.set("readMask", "name,title,storefrontAddress,websiteUri,primaryCategory");
+      if (pageToken) pageUrl.searchParams.set("pageToken", pageToken);
+      response = await fetch(pageUrl, { redirect: "manual", headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      const page = await response.json() as Record<string, unknown>;
+      if (!response.ok) {
+        Object.assign(data, page);
+        break;
+      }
+      const rows = Array.isArray(page[rowsKey]) ? page[rowsKey] as unknown[] : [];
+      (data[rowsKey] as unknown[]).push(...rows);
+      for (const [key, value] of Object.entries(page)) {
+        if (key !== rowsKey && key !== "nextPageToken" && !(key in data)) data[key] = value;
+      }
+      pageToken = typeof page.nextPageToken === "string" && page.nextPageToken ? page.nextPageToken : undefined;
+      if (pageToken && seenPageTokens.has(pageToken)) throw new Error("Google returned a repeated Business Profile page token.");
+      if (pageToken) {
+        seenPageTokens.add(pageToken);
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      }
+    } while (pageToken);
+
+    if (!response?.ok) {
       const providerMessage = googlePayloadError(data, "Business Profile data could not be listed.");
       const googleError = data.error && typeof data.error === "object" ? data.error as Record<string, unknown> : {};
       const rateLimited = response.status === 429 || googleError.status === "RESOURCE_EXHAUSTED" || /quota exceeded|requests per minute|too many requests|rate limit/i.test(providerMessage);
@@ -113,6 +157,8 @@ export async function GET(request: Request, context: Context) {
       cacheWarning: sanitizeDirectoryError(error instanceof Error ? error.message : "Business Profile is unavailable."),
     }, { headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ error: sanitizeDirectoryError(error instanceof Error ? error.message : "Business Profile is unavailable.") }, { status: 503 });
+  } finally {
+    if (requestLockToken) await releaseGoogleRequestLock(site.db, requestLockKey, requestLockToken, 1_000).catch(() => undefined);
   }
 }
 

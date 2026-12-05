@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarDays, Globe } from "lucide-react";
 import { CountryPicker } from "./country-picker";
 import { GoogleTrends } from "./google-trends";
@@ -15,17 +16,34 @@ const PRESETS = [1, 7, 28, 90, 365] as const;
 const SOURCES = [["analytics", "Google Analytics"], ["search", "Search Console"], ["imported", "Imported data"], ["scores", "Scores"]] as const;
 type Source = (typeof SOURCES)[number][0];
 
-/** `today` comes from the server so both renders agree on the dates. */
+/** Seed the date from the server, then roll it forward at UTC midnight. */
 export function OverviewTrends({ domain, imports, scores, today, gaProperty }: { domain: string; imports: TrendSnapshot[]; scores: ExplorerTab; today: string; gaProperty?: string }) {
+  const router = useRouter();
+  const [currentDay, setCurrentDay] = useState(today);
   const [country, setCountry] = useState("");
   const [source, setSource] = useState<Source>("search");
   const [chosen, setChosen] = useState("");
   // Analytics is complete up to yesterday; Search Console runs about three days behind.
-  const latest = addReportDays(today, source === "search" ? -3 : -1);
+  const latest = addReportDays(currentDay, source === "search" ? -3 : -1);
   const [picked, setPicked] = useState<{ start: string; end: string } | null>(null);
   const [days, setDays] = useState<number>(1);
   const endDate = picked ? (picked.end > latest ? latest : picked.end) : latest;
   const startDate = picked ? (picked.start > endDate ? endDate : picked.start) : addReportDays(endDate, -(days - 1));
+
+  useEffect(() => {
+    let timer: number;
+    const refreshAtNextUtcDay = () => {
+      const now = new Date();
+      const nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+      timer = window.setTimeout(() => {
+        setCurrentDay(new Date().toISOString().slice(0, 10));
+        router.refresh();
+        refreshAtNextUtcDay();
+      }, Math.max(1_000, nextDay - now.getTime() + 50));
+    };
+    refreshAtNextUtcDay();
+    return () => window.clearTimeout(timer);
+  }, [router]);
   const choose = (start: string, end: string) => {
     if (!start || !end || start > end) return;
     const earliest = addReportDays(end, -365);

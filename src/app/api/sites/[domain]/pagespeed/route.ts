@@ -5,6 +5,7 @@ import { ensureSeoIndexes } from "@/lib/seo/indexes";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { runPageSpeed } from "@/lib/integrations/pagespeed";
+import { acquireGoogleRequestLock, releaseGoogleRequestLock } from "@/lib/integrations/google-request-lock";
 
 export const maxDuration = 90;
 type Context = { params: Promise<{ domain: string }> };
@@ -47,6 +48,17 @@ export async function POST(request: Request, context: Context) {
   if (targetHost !== rootHost) return NextResponse.json({ error: "The page URL must belong to this verified website." }, { status: 403 });
   const recentlyRequested = await db.collection("pagespeed_results").findOne({ organizationId: site.organizationId, websiteDomain: domain, url: target.href, strategy, retrievedAt: { $gte: new Date(Date.now() - 60_000) } }, { projection: { _id: 1 } });
   if (recentlyRequested) return NextResponse.json({ error: "Please wait one minute before requesting another PageSpeed report for this page and device." }, { status: 429 });
+  const lockKey = "google:pagespeed:project";
+  let requestLock = await acquireGoogleRequestLock(db, lockKey, 120_000, 1_000);
+  if (!requestLock.acquired && requestLock.retryAfterMs <= 1_500) {
+    const retryDelayMs = requestLock.retryAfterMs;
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    requestLock = await acquireGoogleRequestLock(db, lockKey, 120_000, 1_000);
+  }
+  if (!requestLock.acquired) return NextResponse.json(
+    { error: "A PageSpeed request is already running for this Google project. Please try again shortly." },
+    { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(Math.max(1, Math.ceil(requestLock.retryAfterMs / 1_000))) } },
+  );
   const integrations = db.collection("integration_status");
   const statusFilter = { ownerId: session.user.id, websiteDomain: domain, provider: "google_pagespeed" };
   const setIntegrationStatus = async (status: string, errorMessage?: string) => integrations.updateOne(statusFilter, {
@@ -91,5 +103,7 @@ export async function POST(request: Request, context: Context) {
     // Recording the failure must never turn a readable error into an empty 500.
     await setIntegrationStatus("error", message).catch(() => undefined);
     return NextResponse.json({ error: message }, { status: 502 });
+  } finally {
+    await releaseGoogleRequestLock(db, lockKey, requestLock.token, 1_000).catch(() => undefined);
   }
 }

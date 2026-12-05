@@ -1085,8 +1085,13 @@
 .sx-hint-link { color: inherit; text-decoration: none; border-radius: 2px; }
 .sx-hint-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .sx-hint-link:focus-visible { outline: 2px solid #3a5bd9; outline-offset: 2px; }
-.sx-keyword-report { display: grid; grid-template-columns: minmax(180px, .65fr) minmax(0, 2fr); align-items: start; gap: 18px; }
+.sx-keyword-report { display: grid; grid-template-columns: minmax(180px, .65fr) minmax(0, 2fr); align-items: start; gap: 18px; min-width: 0; }
 .sx-keyword-summary { display: grid; gap: 12px; }
+.sx-keyword-table { min-width: 0; }
+.sx-keyword-table .ws2-kw-tools { width: 100%; margin: 0 0 12px; }
+.sx-keyword-table .ws2-kw-search { flex: 1; max-width: 360px; min-width: 0; }
+.sx-keyword-table .ws2-kw-search input { width: 100%; min-width: 0; }
+.sx-keyword-table .ws2-kw-scroll { width: 100%; min-width: 0; }
 .sx-keyword-summary > div { display: grid; gap: 4px; border: 1px solid #efeae3; border-radius: 10px; padding: 12px; }
 .sx-keyword-summary span { color: #70675e; font-size: 12px; }
 .sx-keyword-summary strong { color: #4f46c8; font-size: 26px; line-height: 1.1; }

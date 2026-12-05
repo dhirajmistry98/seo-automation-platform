@@ -64,19 +64,39 @@ export function hasOrganizationPermission(role: unknown, permission: Organizatio
   return typeof role === "string" && role in rolePermissions && rolePermissions[role as OrganizationRole].includes(permission);
 }
 
+type WebsiteSelectionCandidate = { ownerId?: unknown; organizationId?: unknown; _id?: unknown; role?: unknown };
+const websiteRolePriority: Record<OrganizationRole, number> = { owner: 0, administrator: 1, seo_manager: 2, seo_specialist: 3, content_editor: 4, analyst: 5, viewer: 6 };
+
+export function compareWebsiteSelection(a: WebsiteSelectionCandidate, b: WebsiteSelectionCandidate, userId: string) {
+  const roleRank = (candidate: WebsiteSelectionCandidate) => typeof candidate.role === "string" && candidate.role in websiteRolePriority
+    ? websiteRolePriority[candidate.role as OrganizationRole]
+    : Number.MAX_SAFE_INTEGER;
+  return Number(b.ownerId === userId) - Number(a.ownerId === userId)
+    || roleRank(a) - roleRank(b)
+    || String(a.organizationId ?? "").localeCompare(String(b.organizationId ?? ""))
+    || String(a.ownerId ?? "").localeCompare(String(b.ownerId ?? ""))
+    || String(a._id ?? "").localeCompare(String(b._id ?? ""));
+}
+
 export async function findAccessibleWebsite(db: Db, userId: string, domain: string, permission: OrganizationPermission) {
   await ensurePersonalOrganization(db, userId);
   const memberships = await getOrganizationMemberships(db, userId);
   const organizationIds = memberships.map((membership) => membership.organizationId);
-  const website = await db.collection("websites").findOne({
+  const websites = await db.collection("websites").find({
     domain,
     $or: [...(organizationIds.length ? [{ organizationId: { $in: organizationIds } }] : []), { ownerId: userId, organizationId: { $exists: false } }],
+  }).toArray();
+  const candidates = websites.flatMap((website) => {
+    const membership = memberships.find((item) => String(item.organizationId) === String(website.organizationId)) ?? null;
+    const role = !website.organizationId && website.ownerId === userId ? "owner" : membership?.role;
+    return hasOrganizationPermission(role, permission) ? [{ website, membership, role: role as OrganizationRole }] : [];
   });
-  if (!website) return { website: null, membership: null };
-  const membership = memberships.find((item) => String(item.organizationId) === String(website.organizationId)) ?? null;
-  const role = !website.organizationId && website.ownerId === userId ? "owner" : membership?.role;
-  if (!hasOrganizationPermission(role, permission)) return { website: null, membership: null };
-  return { website, membership };
+  if (!candidates.length) return { website: null, membership: null };
+
+  // A user can belong to several organizations that have the same domain. Prefer
+  // their own site, then their strongest role, and use stable IDs to break ties.
+  candidates.sort((a, b) => compareWebsiteSelection({ ...a.website, role: a.role }, { ...b.website, role: b.role }, userId));
+  return { website: candidates[0].website, membership: candidates[0].membership };
 }
 
 export function organizationIdFilter(organizationId: unknown, ownerId?: string): Document {

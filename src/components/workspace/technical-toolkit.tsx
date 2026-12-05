@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { RingScore } from "@/components/workspace/charts";
 import { analyseLog, buildRobots, testRobots } from "@/lib/seo/toolbox";
 import type * as server from "@/lib/seo/toolbox-server";
@@ -22,7 +22,8 @@ const TOOLS = [
   ["indexnow", "IndexNow", "Tell Bing and other IndexNow search engines about new or changed pages. Google does not use it."],
 ] as const;
 type ToolId = (typeof TOOLS)[number][0];
-type SavedToolkitReport = { tool: ToolId; data: unknown; input?: { url?: string; keyword?: string; urls?: string[] }; generatedAt: string | Date };
+type SavedToolkitReport = { tool: ToolId; data: unknown; input?: { url?: string; keyword?: string; urls?: string[] }; generatedAt: string | Date; stale?: boolean };
+type ToolkitResult = { tool: ToolId; data: unknown; generatedAt: string | Date; stale: boolean };
 const isToolId = (value: unknown): value is ToolId => typeof value === "string" && TOOLS.some(([id]) => id === value);
 
 function Table({ head, rows, empty = "Nothing found." }: { head: string[]; rows: ReactNode[][]; empty?: string }) {
@@ -42,8 +43,10 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
   const [tool, setTool] = useState<ToolId>(initialTool ?? "rendering");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ tool: ToolId; data: unknown } | null>(null);
+  const [result, setResult] = useState<ToolkitResult | null>(null);
   const [savedReports, setSavedReports] = useState<Partial<Record<ToolId, SavedToolkitReport>>>({});
+  const failedRerunsRef = useRef(new Set<ToolId>());
+  const [failedReruns, setFailedReruns] = useState<ToolId[]>([]);
   const [restoring, setRestoring] = useState(true);
   const [browserReady, setBrowserReady] = useState(false);
   const [url, setUrl] = useState(siteUrl);
@@ -69,6 +72,9 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
       const draft = JSON.parse(localStorage.getItem(storageKey) || "{}") as Record<string, unknown>;
       if (!initialTool && isToolId(draft.tool)) selectedTool = draft.tool;
       setTool(selectedTool);
+      const failedTools = Array.isArray(draft.failedReruns) ? draft.failedReruns.filter(isToolId) : [];
+      failedRerunsRef.current = new Set(failedTools);
+      setFailedReruns(failedTools);
       if (typeof draft.url === "string") setUrl(draft.url);
       if (typeof draft.keyword === "string") setKeyword(draft.keyword);
       if (typeof draft.list === "string") setList(draft.list);
@@ -95,12 +101,18 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
         if (!response.ok) throw new Error(payload.error || "Saved technical reports could not be loaded.");
         const reports: SavedToolkitReport[] = Array.isArray(payload.reports) ? payload.reports : [];
         const mapped: Partial<Record<ToolId, SavedToolkitReport>> = {};
-        for (const report of reports) if (isToolId(report.tool)) mapped[report.tool] = report;
+        for (const report of reports) if (isToolId(report.tool)) mapped[report.tool] = { ...report, stale: !!report.stale || failedRerunsRef.current.has(report.tool) };
         if (!active) return;
-        setSavedReports(mapped);
+        setSavedReports((currentReports) => {
+          const merged = { ...mapped };
+          for (const [toolId, currentReport] of Object.entries(currentReports) as Array<[ToolId, SavedToolkitReport]>) {
+            const storedReport = merged[toolId];
+            if (!storedReport || new Date(currentReport.generatedAt).getTime() >= new Date(storedReport.generatedAt).getTime()) merged[toolId] = currentReport;
+          }
+          return merged;
+        });
         const saved = mapped[selectedTool];
         if (saved) {
-          if (selectedTool !== "robots" && selectedTool !== "logs" && selectedTool !== "indexnow") setResult({ tool: selectedTool, data: saved.data });
           if (selectedTool === "robots" && !hasLocalRobotsDraft && saved.data && typeof saved.data === "object" && "text" in saved.data && typeof saved.data.text === "string") setRobots(saved.data.text);
           if (saved.input?.url && (selectedTool === "page" || selectedTool === "images")) setUrl(saved.input.url);
           if (selectedTool === "page" && saved.input?.keyword) setKeyword(saved.input.keyword);
@@ -113,25 +125,49 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
   }, [domain, initialTool]);
 
   useEffect(() => {
+    if (restoring) return;
+    const saved = savedReports[tool];
+    if (!saved || tool === "robots" || tool === "logs" || tool === "indexnow") return;
+    setResult((currentResult) => currentResult?.tool === tool
+      && new Date(currentResult.generatedAt).getTime() === new Date(saved.generatedAt).getTime()
+      ? { ...currentResult, stale: !!saved.stale }
+      : { tool, data: saved.data, generatedAt: saved.generatedAt, stale: !!saved.stale });
+  }, [restoring, savedReports, tool]);
+
+  useEffect(() => {
     if (!browserReady) return;
     try {
-      localStorage.setItem(`seo-studio:technical-toolkit:${domain}`, JSON.stringify({ tool, url, keyword, list, robots, agent, path, blocked, blockAi, note, key }));
+      localStorage.setItem(`seo-studio:technical-toolkit:${domain}`, JSON.stringify({ tool, url, keyword, list, robots, agent, path, blocked, blockAi, note, key, failedReruns }));
       if (log) sessionStorage.setItem(`seo-studio:technical-toolkit:log:${domain}`, JSON.stringify(log));
       else sessionStorage.removeItem(`seo-studio:technical-toolkit:log:${domain}`);
     } catch {}
-  }, [browserReady, domain, tool, url, keyword, list, robots, agent, path, blocked, blockAi, note, key, log]);
+  }, [browserReady, domain, tool, url, keyword, list, robots, agent, path, blocked, blockAi, note, key, log, failedReruns]);
 
   async function post(body: Record<string, unknown>) {
     setBusy(true); setError(""); setNote("");
+    const markPreviousReportStale = () => {
+      const failedTool = body.tool;
+      if (!isToolId(failedTool) || failedTool === "logs" || failedTool === "indexnow") return;
+      failedRerunsRef.current.add(failedTool);
+      setFailedReruns([...failedRerunsRef.current]);
+      const previous = savedReports[failedTool];
+      if (!previous) return;
+      setSavedReports((currentReports) => ({ ...currentReports, [failedTool]: { ...previous, stale: true } }));
+      setResult((currentResult) => currentResult?.tool === failedTool ? { ...currentResult, stale: true } : currentResult);
+    };
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/technical`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { setError(data.error || "The tool failed. Please try again."); return null; }
+      if (!response.ok) { setError(data.error || "The tool failed. Please try again."); markPreviousReportStale(); return null; }
       if (isToolId(body.tool) && body.tool !== "logs" && body.tool !== "indexnow") {
+        failedRerunsRef.current.delete(body.tool);
+        setFailedReruns([...failedRerunsRef.current]);
+        const generatedAt = new Date();
         const saved: SavedToolkitReport = {
           tool: body.tool,
           data,
-          generatedAt: new Date(),
+          generatedAt,
+          stale: false,
           input: {
             ...(typeof body.url === "string" ? { url: body.url } : {}),
             ...(typeof body.keyword === "string" ? { keyword: body.keyword } : {}),
@@ -139,10 +175,10 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
           },
         };
         setSavedReports((current) => ({ ...current, [body.tool as ToolId]: saved }));
-        if (body.tool !== "robots") setResult({ tool: body.tool, data });
+        if (body.tool !== "robots") setResult({ tool: body.tool, data, generatedAt, stale: false });
       }
       return data;
-    } catch { setError("Could not reach the server."); return null; }
+    } catch { setError("Could not reach the server."); markPreviousReportStale(); return null; }
     finally { setBusy(false); }
   }
   async function run() {
@@ -162,7 +198,7 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
   function chooseTool(next: ToolId) {
     setTool(next); setError(""); setNote("");
     const saved = savedReports[next];
-    setResult(saved && next !== "robots" && next !== "logs" && next !== "indexnow" ? { tool: next, data: saved.data } : null);
+    setResult(saved && next !== "robots" && next !== "logs" && next !== "indexnow" ? { tool: next, data: saved.data, generatedAt: saved.generatedAt, stale: !!saved.stale } : null);
     if (saved?.input?.url && (next === "page" || next === "images")) setUrl(saved.input.url);
     if (next === "page" && saved?.input?.keyword) setKeyword(saved.input.keyword);
     if ((next === "rendering" || next === "bulk") && saved?.input?.urls) setList(saved.input.urls.join("\n"));
@@ -193,6 +229,8 @@ export function TechnicalToolkit({ domain, siteUrl, initialTool }: { domain: str
     {error && <p role="alert" className="gin-error">{error}</p>}
     {restoring && <p role="status" className="gin-empty">Restoring your saved technical toolkit results…</p>}
     {!restoring && !data && savedReportTools.includes(tool) && <p role="status" className="gin-empty">No saved result for this tool yet. Run it once and your result will be here when you return.</p>}
+    {data !== null && result?.tool === tool && result.stale && <p role="status" className="gin-empty">The latest run failed. Showing the saved report from {when(result.generatedAt)}; this result may be out of date.</p>}
+    {data !== null && result?.tool === tool && !result.stale && <p className="gin-empty">Saved report from {when(result.generatedAt)}.</p>}
 
     {tool === "robots" && <>
       <textarea className="gin-area" rows={9} value={robots} onChange={(e) => setRobots(e.target.value)} aria-label="robots.txt contents" />

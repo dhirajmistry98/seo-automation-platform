@@ -3,6 +3,7 @@ import { DM_Sans, Fraunces, Geist_Mono, Lalezar } from "next/font/google";
 import "./globals.css";
 import { ButtonLoadingFeedback } from "@/components/ui/button-loading-feedback";
 import { GoogleTag } from "@/components/analytics/google-tag";
+import { siteUrl } from "@/lib/site-url";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
@@ -29,13 +30,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const publicSiteUrl = (() => { try { return process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : undefined; } catch { return undefined; } })();
+const publicSiteUrl = new URL(siteUrl());
 
 export const metadata: Metadata = {
   // Resolves relative canonical and Open Graph URLs to the public domain rather than a deployment URL.
   ...(publicSiteUrl ? { metadataBase: publicSiteUrl } : {}),
-  title: "SEO Audits, Keyword Tracking & AI Search | SEO STUDIO",
-  description: "Run technical SEO audits, track keyword rankings, and improve AI search readiness with Search Console insights and reviewed WordPress updates.",
+  title: "SEO Studio – SEO Audits, Keyword Tracking & AI Search",
+  description: "Run technical SEO audits, track keyword rankings, and improve AI search readiness in one connected SEO workspace.",
   icons: { icon: "/seo-studio-icon.png" },
 };
 

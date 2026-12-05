@@ -2,7 +2,6 @@ import Link from "next/link";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Activity, ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, BarChart3, Blocks, Bot, Building2, Camera, ChartLine, ChartNoAxesCombined, ChevronDown, FileCheck2, FileText, Globe, Info, MapPin, SearchCheck, ShieldCheck, UserRound, UsersRound, Waypoints, ZoomIn } from "lucide-react";
 import { BRAND, ROUTES, SOCIAL_PROFILES } from "@/lib/marketing";
-import { trackEvent } from "@/lib/analytics-events";
 import { siteUrl } from "@/lib/site-url";
 import { getPost } from "@/lib/blog";
 import clientPromise from "@/lib/mongodb";
@@ -11,6 +10,7 @@ import { ScrollCue } from "./scroll-cue";
 import { HeroCheck } from "./hero-check";
 import { HomeMotion } from "./home-motion";
 import { BrandLogo } from "./brand-logo";
+import { TrackedLink } from "@/components/analytics/tracked-link";
 import { faqs } from "@/lib/marketing-faqs";
 
 const capabilities = [
@@ -70,12 +70,11 @@ export function HeroSection() {
       <div className="landing-hero-inner mx-auto max-w-7xl px-5 sm:px-8">
         <div className="landing-hero-copy">
           <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> SEO AUDITS · KEYWORD TRACKING · AI SEARCH</p>
-          <h1 aria-label="SEO audits, keyword tracking and AI search readiness.">
-            <span className="landing-hero-word">SEO</span>{" "}<span className="landing-hero-word">audits.</span><br />
-            <span className="landing-hero-word">Keyword</span>{" "}<span className="landing-hero-word">tracking.</span><br />
-            <em><span className="landing-hero-word">AI</span>{" "}<span className="landing-hero-word">search</span>{" "}<span className="landing-hero-word">readiness.</span></em>
+          <h1 aria-label="SEO audits, keyword tracking and AI search readiness in one workspace.">
+            <span className="landing-hero-word">SEO</span>{" "}<span className="landing-hero-word">audits,</span>{" "}<span className="landing-hero-word">keyword</span>{" "}<span className="landing-hero-word">tracking</span><br />
+            <em><span className="landing-hero-word">and</span>{" "}<span className="landing-hero-word">AI</span>{" "}<span className="landing-hero-word">search</span>{" "}<span className="landing-hero-word">readiness</span>{" "}<span className="landing-hero-word">in</span>{" "}<span className="landing-hero-word">one</span>{" "}<span className="landing-hero-word">workspace.</span></em>
           </h1>
-          <p className="landing-hero-lede">Audit your site, track keyword rankings and prepare pages for AI answers with Search Console data and reviewed WordPress changes.</p>
+          <p className="landing-hero-lede"><strong>SEARCH, UNDERSTOOD.</strong> Audit your site with the <Link href="/free-seo-check">free SEO checker</Link>, <Link href="/blog/keyword-research-and-rank-tracking">track keyword rankings</Link> with Search Console, and <Link href="/blog/check-ai-search-readiness-geo-aeo-llmo">prepare for AI search</Link>.</p>
           <HeroCheck />
           <div className="landing-hero-actions">
             <Link href={ROUTES.signIn} className="button-primary">Explore the workspace</Link>
@@ -436,10 +435,10 @@ export function FinalCTA() {
       <div className="landing-bigcta-inner mx-auto max-w-7xl px-5 sm:px-8">
         <p className="landing-bigcta-eyebrow">Let’s grow together</p>
         <h2 aria-label="Start your search success story today.">Start your search success story today<span className="landing-bigcta-stop" aria-hidden="true" /></h2>
-        <Link href={ROUTES.signIn} className="landing-bigcta-button" aria-label="Start free audit" onClick={() => trackEvent("start_free_audit")}>
+        <TrackedLink href={ROUTES.signIn} className="landing-bigcta-button" label="Start free audit" eventName="start_free_audit">
           <ArrowUpRight size={16} aria-hidden="true" />
           <span>Start free<br />audit</span>
-        </Link>
+        </TrackedLink>
       </div>
     </section>
   );

@@ -4,25 +4,23 @@ import { auth } from "@/auth";
 import { HomePageContent, SiteFooter } from "@/components/marketing/homepage-sections";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { JsonLd } from "@/components/blog/blog-chrome";
+import { siteUrl as getSiteUrl } from "@/lib/site-url";
 import "./home-motion.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-const title = "SEO Audits, Keyword Tracking & AI Search | SEO STUDIO";
-const description = "Run technical SEO audits, track keyword rankings, and improve AI search readiness with Search Console insights and reviewed WordPress updates.";
+const siteUrl = getSiteUrl();
+const title = "SEO Studio – SEO Audits, Keyword Tracking & AI Search";
+const description = "Run technical SEO audits, track keyword rankings, and improve AI search readiness in one connected SEO workspace.";
 
 export const metadata: Metadata = {
   title,
   description,
   authors: [{ name: "SEO Studio Editorial Team" }],
+  robots: { index: true, follow: true },
   // Website ownership verification for this site inside SEO Studio.
   other: { "seo-studio-verification": "157aeaa37e5328168417064c54729deba29a0f5ca8255bbe" },
-  ...(siteUrl ? {
-    metadataBase: new URL(siteUrl),
-    alternates: { canonical: "/" },
-    openGraph: { type: "website", url: "/", title, description, siteName: "SEO STUDIO" },
-  } : {
-    openGraph: { type: "website", title, description, siteName: "SEO STUDIO" },
-  }),
+  metadataBase: new URL(siteUrl),
+  alternates: { canonical: siteUrl },
+  openGraph: { type: "website", url: siteUrl, title, description, siteName: "SEO STUDIO" },
 };
 
 export const instant = false;
@@ -42,6 +40,7 @@ export default async function HomePage() {
       {/* Identifies the organization and site for search engines and AI assistants (GEO). */}
       {siteUrl && <JsonLd data={[
         { "@context": "https://schema.org", "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SEO STUDIO", url: siteUrl, description, publisher: { "@id": `${siteUrl}/#organization` } },
+        { "@context": "https://schema.org", "@type": "SoftwareApplication", "@id": `${siteUrl}/#software`, name: "SEO Studio", applicationCategory: "BusinessApplication", operatingSystem: "Web", url: siteUrl, description, featureList: ["Technical SEO audits", "Keyword research and rank tracking", "Search Console reporting", "AI search readiness checks", "Reviewed WordPress updates"], isPartOf: { "@id": `${siteUrl}/#website` } },
       ]} />}
     </>
   );

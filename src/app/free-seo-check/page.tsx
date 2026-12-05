@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ u
   return <>
     <SiteHeader currentUser={session?.user ?? null} />
     <main className="free-check">
-      <header><h1>Free SEO checker</h1><p>Enter a public page address. We read that page now and show what to fix, plus how ready it looks for AI search. No account needed.</p><p className="free-check-byline">By the SEO Studio Editorial Team · Updated <time dateTime={UPDATED}>4 December 2026</time></p></header>
+      <header><h1>Free SEO checker</h1><p>Enter a public page address. We read that page now and show what to fix, plus how ready it looks for AI search. No account needed.</p><p className="free-check-byline">By the SEO Studio Editorial Team · Updated <time dateTime={UPDATED}>{new Date(`${UPDATED}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time></p></header>
       <div className="workspace-shell free-check-tool"><SeoChecker websites={[]} endpoint="/api/public/seo-check" initialUrl={typeof url === "string" ? url.slice(0, 2048) : undefined} autoRun /></div>
       <aside><div><strong>Want the whole website checked?</strong><p>An account adds full site audits, an action plan and tracking.</p></div><Link href={session?.user ? "/dashboard" : ROUTES.signIn}>{session?.user ? "Open the workspace" : "Create a free account"} <ArrowRight size={15} aria-hidden="true" /></Link></aside>
       <section className="free-check-guide" aria-labelledby="checks-title">

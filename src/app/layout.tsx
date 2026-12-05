@@ -34,8 +34,8 @@ const publicSiteUrl = (() => { try { return process.env.NEXT_PUBLIC_SITE_URL ? n
 export const metadata: Metadata = {
   // Resolves relative canonical and Open Graph URLs to the public domain rather than a deployment URL.
   ...(publicSiteUrl ? { metadataBase: publicSiteUrl } : {}),
-  title: "SEO STUDIO — SEO Automation Platform",
-  description: "Analyze, optimize and automate your website SEO with one connected ecosystem.",
+  title: "SEO Audits, Keyword Tracking & AI Search | SEO STUDIO",
+  description: "Run technical SEO audits, track keyword rankings, and improve AI search readiness with Search Console insights and reviewed WordPress updates.",
   icons: { icon: "/seo-studio-icon.png" },
 };
 

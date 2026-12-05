@@ -90,8 +90,8 @@ export function SiteHeader({ currentUser = null }: { currentUser?: HeaderUser | 
             </Link>
           </> : <>
             <Link href={ROUTES.signIn} className="nav-link site-sign-in">Sign in</Link>
-            <Link href={ROUTES.signIn} className="button-primary site-header-cta">
-              <span className="site-cta-full">Get started</span><span className="site-cta-short">Start</span>
+            <Link href={ROUTES.signIn} className="button-primary site-header-cta" aria-label="Get started">
+              <span className="site-cta-full" aria-hidden="true">Get started</span><span className="site-cta-short" aria-hidden="true">Start</span>
             </Link>
           </>}
           <button type="button" className="site-header-menu-toggle" aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"} aria-controls="primary-navigation" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)}>

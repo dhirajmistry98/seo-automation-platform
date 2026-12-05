@@ -2,7 +2,7 @@
  * Sends one Google Analytics / Tag Manager event from the browser. No personal data is passed.
  * The Google tag loads after the page, so an early event waits briefly for it.
  */
-export function trackEvent(name: "free_seo_check" | "sign_up", attempt = 0) {
+export function trackEvent(name: "free_seo_check" | "sign_up" | "start_free_audit", attempt = 0) {
   if (typeof window === "undefined") return;
   const target = window as unknown as { gtag?: (...args: unknown[]) => void; dataLayer?: unknown[]; google_tag_manager?: unknown };
   if (target.gtag) { target.gtag("event", name); return; }

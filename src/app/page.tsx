@@ -7,8 +7,8 @@ import { JsonLd } from "@/components/blog/blog-chrome";
 import "./home-motion.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-const title = "SEO STUDIO — SEO Automation Platform";
-const description = "Analyze, optimize and automate your website SEO with one connected ecosystem: a central SEO Application and a dedicated WordPress SEO Plugin.";
+const title = "SEO Audits, Keyword Tracking & AI Search | SEO STUDIO";
+const description = "Run technical SEO audits, track keyword rankings, and improve AI search readiness with Search Console insights and reviewed WordPress updates.";
 
 export const metadata: Metadata = {
   title,
@@ -38,7 +38,7 @@ export default async function HomePage() {
         <HomePageContent />
       </main>
       {/* Change this date when the homepage content changes. */}
-      <SiteFooter updated="2026-12-04" />
+      <SiteFooter updated="2026-12-05" />
       {/* Identifies the organization and site for search engines and AI assistants (GEO). */}
       {siteUrl && <JsonLd data={[
         { "@context": "https://schema.org", "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SEO STUDIO", url: siteUrl, description, publisher: { "@id": `${siteUrl}/#organization` } },

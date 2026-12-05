@@ -3,14 +3,14 @@ import type { BlogPost } from "@/lib/blog/types";
 export const keywordResearch: BlogPost = {
   slug: "keyword-research-and-rank-tracking",
   title: "Keyword Research and Rank Tracking with Google Search Console",
-  metaTitle: "Keyword Research & Rank Tracking with Search Console",
-  description: "Find keyword and question ideas for any country, group them, and track your positions, clicks and impressions with Google Search Console data.",
+  metaTitle: "Keyword Research & Tracking with Search Console",
+  description: "Research keywords, track rankings and group queries by intent. See positions, clicks and impressions using your own Google Search Console data.",
   excerpt: "Get keyword and question ideas from Google autocomplete, then use your real Search Console data to see where you rank, which keywords are close to page one, and where pages compete with each other.",
   category: "Research & rankings",
   primaryKeyword: "keyword research tool",
-  keywords: ["keyword research tool", "free keyword research", "question keywords", "keyword position tracking", "Search Console keywords", "keyword cannibalization", "quick win keywords", "international keyword ideas"],
+  keywords: ["keyword research tool", "keyword research tracking", "free keyword research", "question keywords", "keyword position tracking", "Search Console keywords", "keyword cannibalization", "quick win keywords", "international keyword ideas"],
   publishedAt: "2026-11-14",
-  updatedAt: "2026-12-04",
+  updatedAt: "2026-12-05",
   takeaways: [
     "Keyword ideas and question keywords come from Google autocomplete for the country and language you choose.",
     "Positions, clicks and impressions come from your own Google Search Console data, so you need to connect Search Console first.",
@@ -32,6 +32,7 @@ export const keywordResearch: BlogPost = {
     { type: "callout", title: "What these numbers are", text: "Keyword ideas are suggestions, not measured search volume. Positions are the impression-weighted average from Search Console over the last 28 days, not a live check of Google, so they are not filtered by device or city." },
 
     { type: "h2", id: "connect", text: "Step 2: Connect Search Console" },
+    { type: "p", text: "Keyword research tracking connects the ideas you choose with the searches where your site actually appears. In Search Console, review each target query's impressions, clicks and average position; these are site-specific results, not estimates of total market search volume." },
     { type: "ol", items: [
       "Open **Integrations** and connect Google Search Console for your verified website.",
       "Run a Search Console report so your keywords, clicks and impressions are saved.",
@@ -53,8 +54,8 @@ export const keywordResearch: BlogPost = {
       "Set **Rank tracking frequency** to **Daily**, **Weekly** or **Monthly** (or keep **Manual only**). Scheduled checks need the scheduler to be set up.",
       "Review position changes over time and pair them with your [action plan](/blog/seo-action-plan) to see which fixes moved rankings.",
     ] },
-    { type: "h2", id: "keyword-groups", text: "How to track keyword groups for success" },
-    { type: "p", text: "A single keyword moves for many reasons. A **keyword group** (all the searches one page should answer) shows whether your work helped." },
+    { type: "h2", id: "keyword-groups", text: "How to track keyword groups and measure success rate" },
+    { type: "p", text: "A single keyword moves for many reasons. A **keyword group** (all the searches one page should answer) shows whether your work helped. Keep the same set of queries and landing pages in each comparison so a change in the group does not come from changing what you measured." },
     { type: "ol", items: [
       "Save the searches under **Keyword lists** and give each group a tag, such as the page or topic.",
       "For each group, note total clicks and impressions and the positions of its main searches from the [Search Console Performance report](https://support.google.com/webmasters/answer/7576553).",
@@ -65,8 +66,9 @@ export const keywordResearch: BlogPost = {
       ["Impressions", "The group is shown for more searches"],
       ["Average position", "The number gets smaller"],
       ["Clicks and click-through rate", "More people choose your result"],
-      ["Conversions", "Visitors from these pages do what you wanted"],
+      ["Conversion rate", "Conversions divided by organic sessions for the group's landing pages; this needs conversion tracking in Analytics"],
     ] },
+    { type: "p", text: "Search Console reports clicks, not what visitors do after they arrive, so it cannot calculate a conversion rate by itself. If conversions are configured in Analytics, compare the same landing pages and date lengths before and after the change. Also account for seasonality and the normal reporting delay before deciding whether a group improved." },
     { type: "p", text: "A keyword that shows no impressions in Search Console has not been seen in Google results for your site in the last 28 days, so SEO Studio reports it as not ranking yet rather than guessing a position." },
   ],
   faqs: [

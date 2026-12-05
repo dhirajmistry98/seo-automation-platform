@@ -16,7 +16,7 @@ import "./free-seo-check.css";
 
 const TITLE = "Free SEO Checker: Test Any Page | SEO STUDIO";
 const DESCRIPTION = "Check any public page for title, meta description, headings, indexing, links, images, schema and AI search readiness. Free, no account needed.";
-const UPDATED = "2026-12-04";
+const UPDATED = "2026-12-05";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   authors: [{ name: "SEO Studio Editorial Team" }],
   openGraph: { type: "website", url: "/free-seo-check", title: TITLE, description: DESCRIPTION, siteName: "SEO STUDIO", images: ["/opengraph-image"] },
-  twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/opengraph-image"] },
 };
 
 const CHECKS = [
@@ -39,6 +39,7 @@ const CHECKS = [
 
 const FAQS = [
   ["Can I test technical SEO audit software before subscribing?", "Yes. Use this checker on any public page without an account or payment details. It checks one page at a time, so you can judge the findings before you sign up."],
+  ["Can I check whether AI crawlers can access my page?", "Yes. The checker reads robots.txt rules for supported crawlers, and reports whether robots.txt and llms.txt are available. This shows the site's published access rules; it cannot guarantee that an AI provider will crawl, index or cite the page."],
   ["What is an SEO checker?", "An SEO checker reads a web page the way a search engine does and lists problems that can stop it ranking, such as a missing title, a noindex rule or images without alternative text."],
   ["Is this SEO checker free?", "Yes. You can check public pages without an account. To keep it available to everyone, there is a limit on checks per hour."],
   ["How do I improve my SEO score?", "Fix anything that stops indexing first, then the title and meta description, then headings, content and image text. Run the check again to confirm each fix."],

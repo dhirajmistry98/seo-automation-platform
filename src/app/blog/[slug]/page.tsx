@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
       section: post.category,
       tags: post.keywords,
     },
-    twitter: { card: "summary", title: post.title, description: post.description },
+    twitter: { card: "summary_large_image", title: post.title, description: post.description },
   };
 }
 
@@ -99,7 +99,7 @@ export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">
             <span className="blog-tag">{post.category}</span>
             <h1>{post.title}</h1>
             <p className="blog-lead">{post.description}</p>
-            <p className="blog-meta">By {BLOG_AUTHOR.name} · <time dateTime={post.updatedAt}>Updated {formatDate(post.updatedAt)}</time> · <Clock size={13} aria-hidden="true" /> {minutes} min read</p>
+            <p className="blog-meta">By {BLOG_AUTHOR.name} · <time dateTime={post.publishedAt}>Published {formatDate(post.publishedAt)}</time>{post.updatedAt !== post.publishedAt && <> · <time dateTime={post.updatedAt}>Updated {formatDate(post.updatedAt)}</time></>} · <Clock size={13} aria-hidden="true" /> {minutes} min read</p>
           </header>
 
           <section className="blog-takeaways" aria-labelledby="takeaways-title">

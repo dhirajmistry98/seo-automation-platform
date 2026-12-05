@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Activity, ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, BarChart3, Blocks, Bot, Building2, Camera, ChartLine, ChartNoAxesCombined, ChevronDown, FileCheck2, FileText, Globe, Info, MapPin, SearchCheck, ShieldCheck, UserRound, UsersRound, Waypoints, ZoomIn } from "lucide-react";
 import { BRAND, ROUTES, SOCIAL_PROFILES } from "@/lib/marketing";
+import { trackEvent } from "@/lib/analytics-events";
 import { siteUrl } from "@/lib/site-url";
 import { getPost } from "@/lib/blog";
 import clientPromise from "@/lib/mongodb";
@@ -68,14 +69,13 @@ export function HeroSection() {
     <section id="home" className="landing-hero">
       <div className="landing-hero-inner mx-auto max-w-7xl px-5 sm:px-8">
         <div className="landing-hero-copy">
-          <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> SEO STUDIO · LOCAL SEARCH, CLEARLY</p>
-          <h1 aria-label="Meet SEO Studio. Search, made clearer.">
-            <span className="landing-hero-word">Meet</span>{" "}
-            <span className="landing-hero-word">SEO</span>{" "}
-            <span className="landing-hero-word">Studio.</span><br />
-            <em><span className="landing-hero-word">Search,</span>{" "}<span className="landing-hero-word">made</span>{" "}<span className="landing-hero-word">clearer.</span></em>
+          <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> SEO AUDITS · KEYWORD TRACKING · AI SEARCH</p>
+          <h1 aria-label="SEO audits, keyword tracking and AI search readiness.">
+            <span className="landing-hero-word">SEO</span>{" "}<span className="landing-hero-word">audits.</span><br />
+            <span className="landing-hero-word">Keyword</span>{" "}<span className="landing-hero-word">tracking.</span><br />
+            <em><span className="landing-hero-word">AI</span>{" "}<span className="landing-hero-word">search</span>{" "}<span className="landing-hero-word">readiness.</span></em>
           </h1>
-          <p className="landing-hero-lede">Audit your site, find meaningful keyword opportunities, and review every recommended update in one focused workspace.</p>
+          <p className="landing-hero-lede">Audit your site, track keyword rankings and prepare pages for AI answers with Search Console data and reviewed WordPress changes.</p>
           <HeroCheck />
           <div className="landing-hero-actions">
             <Link href={ROUTES.signIn} className="button-primary">Explore the workspace</Link>
@@ -436,7 +436,7 @@ export function FinalCTA() {
       <div className="landing-bigcta-inner mx-auto max-w-7xl px-5 sm:px-8">
         <p className="landing-bigcta-eyebrow">Let’s grow together</p>
         <h2 aria-label="Start your search success story today.">Start your search success story today<span className="landing-bigcta-stop" aria-hidden="true" /></h2>
-        <Link href={ROUTES.signIn} className="landing-bigcta-button" aria-label="Start free audit">
+        <Link href={ROUTES.signIn} className="landing-bigcta-button" aria-label="Start free audit" onClick={() => trackEvent("start_free_audit")}>
           <ArrowUpRight size={16} aria-hidden="true" />
           <span>Start free<br />audit</span>
         </Link>
@@ -457,7 +457,7 @@ export function SiteFooter({ updated }: { updated?: string } = {}) {
   return (
     <footer id="footer" className="landing-footer">
       {/* Who is behind the site, for search engines and AI assistants, on every public page. */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", "@id": `${siteUrl()}/#organization`, name: BRAND.name, alternateName: BRAND.displayName, url: siteUrl(), logo: `${siteUrl()}/seo-studio-icon.png`, description: "SEO audits, search insights and approved WordPress updates in one focused workspace.", ...(SOCIAL_PROFILES.length ? { sameAs: SOCIAL_PROFILES.map((profile) => profile.url) } : {}) }).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", "@id": `${siteUrl()}/#organization`, name: BRAND.name, alternateName: BRAND.displayName, url: siteUrl(), logo: `${siteUrl()}/seo-studio-icon.png`, description: "Technical SEO audits, keyword tracking and AI search readiness with Search Console insights and approved WordPress updates.", ...(SOCIAL_PROFILES.length ? { sameAs: SOCIAL_PROFILES.map((profile) => profile.url) } : {}) }).replace(/</g, "\\u003c") }} />
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <div className="landing-footer-main">
           <div className="landing-footer-brand">

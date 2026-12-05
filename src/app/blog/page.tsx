@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description,
   alternates: { canonical: "/blog" },
   openGraph: { type: "website", url: "/blog", title, description, siteName: "SEO STUDIO" },
-  twitter: { card: "summary", title, description },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 const categoryId = (category: string) => category.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -66,7 +66,7 @@ export default function BlogIndexPage() {
           <span className="blog-tag">Start here · {featured.category}</span>
           <h2>{featured.title}</h2>
           <p>{featured.excerpt}</p>
-          <span className="blog-meta"><Clock size={13} aria-hidden="true" /> {readingMinutes(featured)} min read · {formatDate(featured.updatedAt)}</span>
+          <span className="blog-meta"><Clock size={13} aria-hidden="true" /> {readingMinutes(featured)} min read · Published {formatDate(featured.publishedAt)}{featured.updatedAt !== featured.publishedAt && ` · Updated ${formatDate(featured.updatedAt)}`}</span>
           <span className="blog-read-link">Read the guide <ArrowRight size={14} aria-hidden="true" /></span>
         </Link>
       </section>}
@@ -77,7 +77,7 @@ export default function BlogIndexPage() {
             <span className="blog-tag">{post.category}</span>
             <h2>{post.title}</h2>
             <p>{post.excerpt}</p>
-            <span className="blog-meta"><Clock size={13} aria-hidden="true" /> {readingMinutes(post)} min read</span>
+            <span className="blog-meta"><Clock size={13} aria-hidden="true" /> {readingMinutes(post)} min read · Published {formatDate(post.publishedAt)}{post.updatedAt !== post.publishedAt && ` · Updated ${formatDate(post.updatedAt)}`}</span>
           </Link>)}
         </div>
       </section>

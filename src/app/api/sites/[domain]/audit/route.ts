@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
-import { getHealthScoreDetails } from "@/lib/seo/audit";
+import { getHealthScoreDetails, SCORE_VERSION } from "@/lib/seo/audit";
 import { crawlAndAudit, seoCrawlPageLimit } from "@/lib/seo/crawler";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
@@ -48,7 +48,7 @@ export async function POST(request: Request, context: Context) {
     const cmsGroups = cmsCandidates.reduce((groups, item) => groups.set(item.name, [...(groups.get(item.name) ?? []), item]), new Map<string, typeof cmsCandidates>());
     const detectedCms = [...cmsGroups.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[1][0] ?? null;
     const completedAt = new Date();
-    const summary = { auditId, status: "completed", score, cleanPages: scoreDetails.cleanPages, affectedPages: scoreDetails.affectedPages, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, searchAccess, startedAt, completedAt, scoreVersion: "seo-health-v4", source: "first_party_crawler" };
+    const summary = { auditId, status: "completed", score, cleanPages: scoreDetails.cleanPages, affectedPages: scoreDetails.affectedPages, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, searchAccess, startedAt, completedAt, scoreVersion: SCORE_VERSION, source: "first_party_crawler" };
     await db.collection("seo_audits").insertOne({ ...summary, ownerId: session.user.id, organizationId: site.organizationId, websiteDomain: domain });
     await db.collection("seo_pages").insertMany(pages.map((page) => ({ ...page, ownerId: session.user.id, organizationId: site.organizationId, websiteDomain: domain, auditId, crawledAt: completedAt })));
     const findings = pages.flatMap((page) => page.issues.map((item) => ({ ...item, ownerId: session.user.id, organizationId: site.organizationId, websiteDomain: domain, auditId, pageUrl: page.url })));

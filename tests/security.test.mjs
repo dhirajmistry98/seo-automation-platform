@@ -197,13 +197,16 @@ test("page health reports whether critical or warning checks failed", () => {
   assert.equal(score.components.externalLinkQuality, undefined, "unmeasured link quality must not add free score points");
 });
 
-test("site health is the exact share of crawled pages without critical errors or warnings", () => {
+test("site health is the share of weighted checks passed, with errors costing three times a warning", () => {
   const pages = Array.from({ length: 100 }, (_, index) => ({
     url: `https://site.test/${index}`,
     issues: index < 26 ? [{ ruleId: "metadata.description_missing", severity: "warning" }] : [],
   }));
   const score = getHealthScoreDetails(pages, { failedPages: 20 });
-  assert.equal(score.score, 74);
+  // 26 of 5100 weighted checks failed.
+  assert.equal(score.score, 99);
+  const failing = (severity) => getHealthScoreDetails([{ url: "https://site.test/", issues: [1, 2, 3, 4].map((n) => ({ ruleId: `r${n}`, severity })) }]).score;
+  assert.deepEqual([failing("critical"), failing("warning"), failing("notice")], [76, 92, 100]);
   assert.equal(score.cleanPages, 74);
   assert.equal(score.affectedPages, 26);
   assert.equal(score.confidence, 83);

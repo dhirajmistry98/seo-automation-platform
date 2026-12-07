@@ -1,3 +1,4 @@
+import { incompleteSchema } from "./schema-fields.ts";
 export type SeoIssue = {
   ruleId: string;
   title: string;
@@ -229,6 +230,8 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (/\bnofollow\b/i.test(robots)) issues.push(issue("technical.nofollow", "Page is marked nofollow", "notice", "A robots directive tells crawlers not to follow links on this page.", "Confirm the nofollow directive is intentional for this page.", robots));
   if (!canonical) issues.push(issue("technical.canonical_missing", "Missing canonical URL", "notice", "No canonical link was detected.", "Add a canonical URL if this page has duplicate or parameterized versions.", "No canonical link found"));
   if (structuredData.some((json) => { try { JSON.parse(json); return false; } catch { return true; } })) issues.push(issue("schema.jsonld_invalid", "Invalid JSON-LD", "critical", "At least one JSON-LD block is not valid JSON.", "Correct the JSON syntax and validate the structured data against its schema type.", "JSON.parse failed for a JSON-LD block"));
+  const incomplete = incompleteSchema(structuredData);
+  if (incomplete.length) issues.push(issue("schema.required_missing", "Structured data is missing required fields", "critical", "Google cannot use a rich result item that lacks a required field.", "Add the missing fields to the JSON-LD, then check the page in Google's Rich Results Test.", `${incomplete.length} item${incomplete.length === 1 ? "" : "s"}: ${incomplete.slice(0, 5).join("; ")}`));
   if (new URL(finalUrl).protocol === "http:") issues.push(issue("technical.https_missing", "Page is not served over HTTPS", "warning", "This page is served over an unencrypted HTTP connection.", "Enable HTTPS and redirect public HTTP requests to the secure URL.", finalUrl));
   return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks, externalLinks, images, structuredData, searchSignals, hreflang, cmsDetection, issues };
 }
@@ -356,13 +359,29 @@ export function getPageHealthScore(page: AuditedPage) {
   return { score, components };
 }
 
+/** Every check that can raise an error or a warning. A test keeps these in step with the rules above. */
+export const ERROR_CHECKS = ["headings.h1_missing", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
+export const WARNING_CHECKS = ["headings.empty", "headings.h1_multiple", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.description_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "technical.noindex"];
+const ERROR_WEIGHT = 3;
+export const SCORE_VERSION = "seo-health-v5";
+
+/** Weighted checks one page failed. A page that returns an error passed nothing. Notices cost nothing. */
+function failedWeight(page: AuditedPage, total: number) {
+  if (page.issues.some((item) => item.ruleId === "technical.http_error")) return total;
+  const failed = (severity: SeoIssue["severity"]) => new Set(page.issues.filter((item) => item.severity === severity).map((item) => item.ruleId)).size;
+  return Math.min(total, failed("critical") * ERROR_WEIGHT + failed("warning"));
+}
+
 export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPages?: number; skippedByRobots?: number } = {}) {
   if (!pages.length) return null;
   const pageScores = pages.map(getPageHealthScore);
   const components = Object.fromEntries(scoreCategories.map(({ key }) => [key, Math.round(pageScores.reduce((sum, item) => sum + item.components[key], 0) / pageScores.length)]));
   const cleanPages = pageScores.filter((page) => page.score === 100).length;
   const affectedPages = pages.length - cleanPages;
-  const score = Math.round(100 * cleanPages / pages.length);
+  // Share of weighted checks passed across the crawl, with errors counting three times a warning.
+  const perPage = ERROR_CHECKS.length * ERROR_WEIGHT + WARNING_CHECKS.length;
+  const lost = pages.reduce((sum, page) => sum + failedWeight(page, perPage), 0);
+  const score = Math.floor(100 * (1 - lost / (perPage * pages.length)));
   const failed = Math.max(0, coverage.failedPages ?? 0);
   const blocked = Math.max(0, coverage.skippedByRobots ?? 0);
   // Keep the persisted field for older consumers, but give it a measured meaning:

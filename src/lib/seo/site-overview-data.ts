@@ -2,6 +2,7 @@ import { completedAudits } from "@/lib/seo/audit-history";
 import type { Db } from "mongodb";
 import { buildOverview, type OverviewInput } from "@/lib/seo/site-overview";
 import { loadKeywordStrategy } from "@/lib/seo/keyword-strategy-data";
+import { backlinkAudit, type AuditLinkRow } from "@/lib/seo/domain-report";
 import { observedMentions, type MentionSummary } from "@/lib/ai/visibility/metrics";
 
 type Site = { organizationId?: unknown; domain?: unknown; name?: unknown; [key: string]: unknown };
@@ -12,7 +13,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
   const domain = String(site.domain ?? "").toLowerCase();
   const scope = { organizationId: site.organizationId, websiteDomain: domain } as never;
   const safe = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, aiRuns, issues, strategy] = await Promise.all([
+  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, aiRuns, issues, strategy, authorities, linkReports] = await Promise.all([
     safe(completedAudits(db, scope as object, 20), []),
     safe(db.collection("seo_scores").find(scope).sort({ scoredAt: -1 }).limit(20).toArray(), []),
     safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
@@ -24,6 +25,8 @@ export async function loadSiteOverview(db: Db, site: Site) {
     safe(db.collection("ai_visibility_runs").find(scope).sort({ createdAt: -1 }).limit(1).project({ summary: 1, createdAt: 1 }).toArray(), []),
     safe(db.collection("seo_issues").find({ ...(scope as object), status: "open" } as never).project({ title: 1, severity: 1, ruleId: 1, pageUrl: 1, auditId: 1 }).limit(5000).toArray(), []),
     safe(loadKeywordStrategy(db, site), null),
+    safe(db.collection("seo_authority_scores").find(scope).sort({ calculatedAt: -1 }).limit(1).project({ score: 1, calculatedAt: 1 }).toArray(), []),
+    safe(db.collection("seo_research_reports").find({ ...(scope as object), kind: "import_backlinks", targetDomain: domain } as never).sort({ fetchedAt: -1 }).limit(1).project({ provider: 1, observedDate: 1, fetchedAt: 1, result: 1 }).toArray(), []),
   ]);
 
 
@@ -65,7 +68,12 @@ export async function loadSiteOverview(db: Db, site: Site) {
     : answerReport?.summary ? { ...answerReport.summary, checkedAt: answerReport.createdAt ?? null } : null;
   const comparison = (ga4[0] as { report?: { comparison?: OverviewInput["ga4"] } } | undefined)?.report?.comparison ?? null;
 
+  const authority = authorities[0] as { score?: number; calculatedAt?: Date } | undefined;
+  const links = linkReports[0] as { provider?: string; observedDate?: string; fetchedAt?: Date; result?: AuditLinkRow[] } | undefined;
   const input: OverviewInput = {
+    authority: typeof authority?.score === "number" ? { score: authority.score, calculatedAt: authority.calculatedAt ?? null } : null,
+    backlinks: links?.result ? { ...backlinkAudit(links.result, links.observedDate ?? links.fetchedAt), provider: links.provider || "Imported", updatedAt: links.observedDate ?? links.fetchedAt ?? null } : null,
+    engines: runIsNewer && runReport?.summary ? runReport.summary : [],
     audit: audit && typeof audit.score === "number" && audit.issueCounts ? { score: audit.score, cleanPages: typeof audit.cleanPages === "number" ? audit.cleanPages : null, scoreVersion, pageCount: Number(audit.pageCount) || 0, issueCounts: audit.issueCounts, completedAt: audit.completedAt ?? null } : null,
     // Saved scores, plus crawls that have a score but no separate score record.
     healthHistory: [...scores.filter((row) => (row.version ?? null) === scoreVersion), ...crawls.filter((crawl) => (crawl.scoreVersion ?? null) === scoreVersion && !scores.some((row) => row.auditId === crawl.auditId)).map((crawl) => ({ score: crawl.score, scoredAt: crawl.completedAt }))]

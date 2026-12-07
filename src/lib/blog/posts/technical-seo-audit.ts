@@ -13,7 +13,7 @@ export const technicalSeoAudit: BlogPost = {
   updatedAt: "2026-12-04",
   takeaways: [
     "Verify your site, then select Run site audit in SEO tools. Progress shows live and you can cancel a running crawl.",
-    "Findings are grouped as critical, warning or notice, with a clean-page rate and a crawl coverage note.",
+    "Findings are grouped as critical, warning or notice, with a health score and a crawl coverage note.",
     "Fix indexing blockers first (noindex, HTTP errors, canonical problems), then links, then metadata.",
     "Schedule weekly or monthly audits so new problems are caught early.",
   ],

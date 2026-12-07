@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { auditHtml } from "../../src/lib/seo/audit.ts";
+import { readFileSync } from "node:fs";
+import { auditHtml, ERROR_CHECKS, WARNING_CHECKS } from "../../src/lib/seo/audit.ts";
 import { rankPages, incomingLinks } from "../../src/lib/seo/audit-pages.ts";
 import { rankingBands } from "../../src/lib/seo/search-insights.ts";
 import { backlinkTotals, positioning } from "../../src/lib/seo/domain-report.ts";
@@ -31,4 +32,15 @@ test("domain report: counts distinct live referring domains and takes each domai
   assert.deepEqual(backlinkTotals([{ sourceUrl: "https://www.x.com/1" }, { sourceUrl: "https://x.com/2" }, { sourceUrl: "https://y.com", status: "Lost" }]), { backlinks: 2, referringDomains: 1 });
   const points = positioning([{ targetDomain: "a.com", result: [{ date: "2026-10-01", organicTraffic: 1, organicKeywords: 2 }, { date: "2026-11-01", organicTraffic: 3, organicKeywords: 4 }] }]);
   assert.deepEqual([points[0].traffic, points[0].keywords], [3, 4]);
+});
+test("health: the check lists match the rules the audit can raise", () => {
+  const source = readFileSync("src/lib/seo/audit.ts", "utf8");
+  const raised = (severity) => [...new Set([...source.matchAll(new RegExp(`issue\\("([a-z0-9_.]+)", "[^"]*", "${severity}"`, "g"))].map((match) => match[1]))];
+  assert.deepEqual([...raised("critical"), "metadata.title_duplicate", "metadata.description_duplicate"].sort(), [...ERROR_CHECKS].sort());
+  assert.deepEqual(raised("warning").sort(), [...WARNING_CHECKS].sort());
+});
+test("schema: a product without offers or reviews and a nameless breadcrumb are errors", () => {
+  const block = JSON.stringify({ "@graph": [{ "@type": "Product", name: "Swing" }, { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1 }] }, { "@type": "Organization", "@id": "#o" }] });
+  const page = auditHtml("https://a.com/", "https://a.com/", 200, `<html><head><script type="application/ld+json">${block}</script></head><body></body></html>`, new Headers());
+  assert.match(page.issues.find((item) => item.ruleId === "schema.required_missing").evidence, /^2 items/);
 });

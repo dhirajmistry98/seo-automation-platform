@@ -81,7 +81,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
       <article className="aud-card aud-health">
         <h3>Site health</h3>
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
-        {data.scoreVersion === "seo-health-v4" && data.cleanPages !== null && <small>{data.cleanPages} of {data.pageCount} crawled pages passed</small>}
+        {data.cleanPages !== null && <small>{data.cleanPages} of {data.pageCount} pages have no errors or warnings</small>}
         <small>{data.previousScore === null ? "No earlier result to compare" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
       </article>
       <div className="aud-tiles">

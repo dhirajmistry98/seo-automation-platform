@@ -27,3 +27,14 @@ export function positioning(reports: Array<{ targetDomain?: unknown; provider?: 
   }
   return [...points.values()];
 }
+
+export type AuditLinkRow = BacklinkRow & { firstSeen?: unknown };
+
+/** New, lost and broken links as the export labels them. Null when the export has no column to tell. */
+export function backlinkAudit(rows: AuditLinkRow[], observed: unknown) {
+  const end = Date.parse(String(observed instanceof Date ? observed.toISOString() : observed ?? ""));
+  const hasStatus = rows.some((row) => row.status), hasFirstSeen = rows.some((row) => row.firstSeen) && Number.isFinite(end);
+  const labelled = (pattern: RegExp) => (hasStatus ? rows.filter((row) => pattern.test(String(row.status ?? ""))).length : null);
+  const recent = (row: AuditLinkRow) => { const seen = Date.parse(String(row.firstSeen ?? "")); return Number.isFinite(seen) && seen <= end && end - seen <= 30 * 86_400_000; };
+  return { ...backlinkTotals(rows), added: hasFirstSeen ? rows.filter(recent).length : labelled(/new/i), lost: labelled(/lost|removed/i), broken: labelled(/broken/i) };
+}

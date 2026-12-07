@@ -36,7 +36,7 @@ export function SiteAssistant() {
       <header><div><strong>Ask SEO Studio</strong><small>Product and getting-started help</small></div><button type="button" onClick={() => setOpen(false)} aria-label="Close assistant"><X size={18} /></button></header>
       <div className="ws-assistant-log" role="log" aria-live="polite">
         {turns.map((t, i) => <p key={i} className={t.role === "user" ? "is-user" : ""}>{t.content}</p>)}
-        {busy && <p className="is-typing">Gemini is thinking…</p>}
+        {busy && <p className="is-typing">SEO Studio is thinking…</p>}
         <div ref={endRef} />
       </div>
       <div className="ws-assistant-note"><ShieldCheck size={14} aria-hidden="true" /><span>Answers use SEO Studio’s public product guide. Don’t send passwords, API keys or private account data.</span></div>

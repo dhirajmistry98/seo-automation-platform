@@ -78,6 +78,13 @@ export async function ensureGoogleIntegrationIndexes(db: Db) {
   await globalForGoogleIndexes.googleIntegrationIndexesPromise;
 }
 
+/** Why Google would not renew a saved sign-in, and who can fix it. */
+export function googleRefreshMessage(label: string, reason?: string) {
+  if (reason === "invalid_grant") return `Your ${label} sign-in has expired or was removed in your Google account. Reconnect ${label} to continue.`;
+  if (reason === "invalid_client" || reason === "unauthorized_client") return `${label} cannot be reached because this app's Google sign-in settings have changed. Contact support.`;
+  return `Google could not renew the ${label} sign-in just now. Try again in a minute, and reconnect ${label} if it keeps happening.`;
+}
+
 export async function getGoogleAccessToken(db: Db, organizationId: unknown, domain: string, service: GoogleService) {
   const connection = await db.collection("google_connections").findOne({ organizationId, domain, service, status: "connected" });
   if (!connection?.refreshTokenEncrypted) throw new Error(`${GOOGLE_SERVICES[service].label} is not connected.`);
@@ -86,8 +93,12 @@ export async function getGoogleAccessToken(db: Db, organizationId: unknown, doma
   const config = googleClientConfig();
   const refreshToken = decryptGoogleSecret(connection.refreshTokenEncrypted);
   const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }), cache: "no-store", signal: AbortSignal.timeout(12_000) });
-  const body = await response.json() as { access_token?: string; expires_in?: number; error?: string };
-  if (!response.ok || !body.access_token) throw new Error("Google access token refresh failed. Reconnect this service.");
+  const body = await response.json().catch(() => ({})) as { access_token?: string; expires_in?: number; error?: string };
+  if (!response.ok || !body.access_token) {
+    // Google's short reason code only: it holds no token or personal data.
+    console.warn("google token refresh failed", service, response.status, String(body.error ?? "unknown").slice(0, 60));
+    throw new Error(googleRefreshMessage(GOOGLE_SERVICES[service].label, body.error));
+  }
   const accessTokenExpiresAt = new Date(Date.now() + (body.expires_in ?? 3600) * 1000);
   await db.collection("google_connections").updateOne({ _id: connection._id }, { $set: { accessTokenEncrypted: encryptGoogleSecret(body.access_token), accessTokenExpiresAt, lastRefreshedAt: new Date() } });
   return body.access_token;

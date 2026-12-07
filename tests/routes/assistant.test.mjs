@@ -15,11 +15,22 @@ test("assistant: request from another website is refused", async () => {
   assert.equal((await ask({ question: "hi" }, { origin: "https://evil.example" })).status, 403);
 });
 
-test("assistant: logged-out visitor gets 401", async () => {
-  setup({ loggedIn: false });
-  const res = await ask({ question: "hi" });
-  assert.equal(res.status, 401);
-  assert.equal(res.headers.get("cache-control"), "no-store");
+test("assistant: logged-out visitor can ask public product questions", async () => {
+  const t = setup({ loggedIn: false });
+  const oldHeader = process.env.TRUSTED_CLIENT_IP_HEADER;
+  process.env.TRUSTED_CLIENT_IP_HEADER = "x-test-client-ip";
+  const calls = fakeGemini({ text: "Add and verify your website first." });
+  try {
+    const res = await ask({ question: "How do I start?" }, { headers: { "x-test-client-ip": "203.0.113.9" } });
+    assert.equal(res.status, 200);
+    assert.equal((await json(res)).answer, "Add and verify your website first.");
+    assert.equal(t.rateCalls[0].scope, "assistant");
+    assert.equal(t.rateCalls[0].identity, "ip:203.0.113.9");
+  } finally {
+    calls.restore();
+    if (oldHeader === undefined) delete process.env.TRUSTED_CLIENT_IP_HEADER;
+    else process.env.TRUSTED_CLIENT_IP_HEADER = oldHeader;
+  }
 });
 
 test("assistant: empty question is rejected", async () => {

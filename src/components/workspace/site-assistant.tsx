@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Send, X } from "lucide-react";
+import { MessageCircle, Send, ShieldCheck, X } from "lucide-react";
 
 type Turn = { role: "user" | "assistant"; content: string };
-const GREETING: Turn = { role: "assistant", content: "Hi! Ask me anything about SEO Studio: features, integrations, the marketplace or how to get started." };
+const GREETING: Turn = { role: "assistant", content: "Hi! I’m SEO Studio’s help assistant. Ask me about SEO audits, local search, AI visibility, integrations, WordPress, expert services, creator collaborations or getting started." };
 
 export function SiteAssistant() {
   const [open, setOpen] = useState(false);
@@ -27,18 +27,19 @@ export function SiteAssistant() {
       const data = (await response.json().catch(() => ({}))) as { answer?: string; error?: string };
       setTurns((t) => [...t, { role: "assistant", content: data.answer || data.error || "Something went wrong. Please try again." }]);
     } catch {
-      setTurns((t) => [...t, { role: "assistant", content: "I couldn't reach the server. Check your connection and try again." }]);
+      setTurns((t) => [...t, { role: "assistant", content: "I couldn’t reach the assistant. Check your connection and try again." }]);
     } finally { setBusy(false); }
   }
 
   return <>
-    {open && <section className="ws-assistant" aria-label="SEO Studio assistant">
-      <header><strong>Ask SEO Studio</strong><button type="button" onClick={() => setOpen(false)} aria-label="Close assistant"><X size={16} /></button></header>
+    {open && <section className="ws-assistant" aria-label="SEO Studio website assistant">
+      <header><div><strong>Ask SEO Studio</strong><small>Product and getting-started help</small></div><button type="button" onClick={() => setOpen(false)} aria-label="Close assistant"><X size={18} /></button></header>
       <div className="ws-assistant-log" role="log" aria-live="polite">
         {turns.map((t, i) => <p key={i} className={t.role === "user" ? "is-user" : ""}>{t.content}</p>)}
-        {busy && <p className="is-typing">Thinking…</p>}
+        {busy && <p className="is-typing">Gemini is thinking…</p>}
         <div ref={endRef} />
       </div>
+      <div className="ws-assistant-note"><ShieldCheck size={14} aria-hidden="true" /><span>Answers use SEO Studio’s public product guide. Don’t send passwords, API keys or private account data.</span></div>
       <form onSubmit={send}>
         <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Ask about SEO Studio…" aria-label="Your question" />
         <button type="submit" disabled={busy || !input.trim()} aria-label="Send"><Send size={16} /></button>

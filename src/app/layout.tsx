@@ -3,6 +3,8 @@ import { DM_Sans, Fraunces, Geist_Mono, Lalezar } from "next/font/google";
 import "./globals.css";
 import { ButtonLoadingFeedback } from "@/components/ui/button-loading-feedback";
 import { GoogleTag } from "@/components/analytics/google-tag";
+import { SiteAssistant } from "@/components/workspace/site-assistant";
+import "@/components/workspace/site-assistant.css";
 import { siteUrl } from "@/lib/site-url";
 
 const dmSans = DM_Sans({
@@ -43,7 +45,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${dmSans.variable} ${fraunces.variable} ${lalezar.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}<ButtonLoadingFeedback /><GoogleTag /></body>
+      <body className="min-h-full flex flex-col">{children}<ButtonLoadingFeedback /><GoogleTag /><SiteAssistant /></body>
     </html>
   );
 }

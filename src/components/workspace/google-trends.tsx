@@ -44,10 +44,10 @@ function Chart({ dates, lines, label }: { dates: string[]; lines: Array<{ name: 
 }
 
 type Property = { id: string; name: string };
-type Props = { domain: string; source: "analytics" | "search"; country: string; startDate: string; endDate: string; defaultProperty?: string };
+type Props = { domain: string; source: "analytics" | "search"; country: string; startDate: string; endDate: string; defaultProperty?: string; canConnect: boolean };
 
 /** Metric cards and a daily chart read live from Google for the chosen market and dates. */
-export function GoogleTrends({ domain, source, country, startDate, endDate, defaultProperty }: Props) {
+export function GoogleTrends({ domain, source, country, startDate, endDate, defaultProperty, canConnect }: Props) {
   const base = `/api/sites/${encodeURIComponent(domain)}`;
   const [properties, setProperties] = useState<Property[] | null>(null);
   const [property, setProperty] = useState("");
@@ -92,8 +92,12 @@ export function GoogleTrends({ domain, source, country, startDate, endDate, defa
   }, [base, source, property, country, startDate, endDate, key]);
 
   const name = source === "analytics" ? "Google Analytics" : "Search Console";
+  const connectHref = `/api/integrations/google/${source === "analytics" ? "analytics" : "search_console"}/authorize?domain=${encodeURIComponent(domain)}`;
+  const connectionAction = (error: string) => /not connected|sign-in has expired|reconnect .* to continue/i.test(error) && canConnect
+    ? <a href={connectHref}>{/sign-in has expired|reconnect .* to continue/i.test(error) ? "Reconnect" : "Connect"} {name}</a>
+    : <Link href="/dashboard/integrations">Check {name} connection</Link>;
   const retry = () => { setListError(""); setResult(null); setAttempt((value) => value + 1); };
-  if (listError) return <div className="gtrend-note" role="alert"><p>{listError}</p><p><Link href="/dashboard/integrations">Connect {name}</Link> <button type="button" onClick={retry}>Try again</button></p></div>;
+  if (listError) return <div className="gtrend-note" role="alert"><p>{listError}</p><p>{connectionAction(listError)} {!/sign-in has expired|reconnect .* to continue/i.test(listError) && <button type="button" onClick={retry}>Try again</button>}</p></div>;
   if (!properties) return <p className="gtrend-note" role="status">Connecting to {name}…</p>;
   if (!properties.length) return <p className="gtrend-note">The connected Google account has no {name} property for {domain}. <Link href="/dashboard/integrations">Check the connection</Link></p>;
 
@@ -107,7 +111,7 @@ export function GoogleTrends({ domain, source, country, startDate, endDate, defa
       {properties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select></label>}
     {property && !current && <p className="gtrend-note" role="status">Loading {name} data…</p>}
-    {current?.error && <div className="gtrend-note" role="alert"><p>{current.error}</p><button type="button" onClick={retry}>Try again</button></div>}
+    {current?.error && <div className="gtrend-note" role="alert"><p>{current.error}</p>{/not connected|sign-in has expired|reconnect .* to continue/i.test(current.error) ? connectionAction(current.error) : <button type="button" onClick={retry}>Try again</button>}</div>}
     {data && metric && <>
       <div className="gtrend-cards">{data.metrics.map((item) => {
         const good = item.change === null || item.change === 0 ? "" : (item.change > 0) !== Boolean(item.lowerIsBetter) ? "is-up" : "is-down";

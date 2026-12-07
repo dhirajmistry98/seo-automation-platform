@@ -24,7 +24,7 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
   return <article className="sx-card"><header><div><h3>{title}</h3>{hint && <small>{hint}</small>}</div>{action && <Link href={action.href}>{action.label}</Link>}</header>{children}</article>;
 }
 
-export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: SiteOverview; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>> }) {
+export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: string; o: SiteOverview; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>>; canConnect: boolean }) {
   const s = o.scores, search = o.search, history = o.trends.search;
   const latestSearchDate = defaultReportRange(28, 3).endDate;
   const searchNeedsRefresh = !search || !history.length || isOld(search.fetchedAt) || !search.endDate || search.endDate < latestSearchDate;
@@ -54,7 +54,7 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
   const keywordRows = (search?.queries ?? []).slice().sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10).map((row) => ({ keyword: row.query, clicks: row.clicks, impressions: row.impressions, ctr: row.impressions ? row.clicks / row.impressions : 0, position: row.position }));
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
   return <div className="sx">
-    {searchNeedsRefresh && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} refreshKey={latestSearchDate} />}
+    {searchNeedsRefresh && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} refreshKey={latestSearchDate} canConnect={canConnect} />}
     {search && <p className="sx-hint">Search figures: {search.startDate && search.endDate ? `${label(search.startDate)} to ${label(search.endDate)}` : "saved report"}{search.fetchedAt ? ` · fetched from Google on ${label(search.fetchedAt)}` : ""}. Speed, audit and AI figures show your latest run of each.</p>}
     <section className="sx-kpis" aria-label="Key metrics">
       <div className="sx-kpi"><span>Search clicks</span><Link className="sx-big sx-big-link" href={searchHref} aria-label="Open Search Console position tracking"><b>{search ? fmt(search.clicks, 0) : "—"}</b></Link>{search ? <Row name="Reported queries" value={fmt(search.keywords, 0)} href={searchHref} /> : <p className="sx-hint">Connect Search Console</p>}<MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /></div>
@@ -64,7 +64,7 @@ export function SeoOverviewView({ domain, o, trendData }: { domain: string; o: S
       <div className="sx-kpi sx-kpi-ring"><span>Site health</span><div className="sx-ring-row"><Link className="sx-ring-link" href={auditHref} aria-label="Open site audit"><RingScore value={s.health} suffix="%" label="Website health" size={72} /></Link><div><i className="sx-badge" data-tone={health.tone}>{health.text}</i></div></div>{o.technical && <><Row name="Errors" value={o.technical.counts.critical} href={auditHref} /><Row name="Warnings" value={o.technical.counts.warning} href={auditHref} /></>}</div>
     </section>
 
-    <section className="sx-panel"><OverviewTrends domain={domain} imports={trendData?.imports || []} scores={tabs[1]} today={new Date().toISOString().slice(0, 10)} gaProperty={trendData?.gaProperty} /></section>
+    <section className="sx-panel"><OverviewTrends domain={domain} imports={trendData?.imports || []} scores={tabs[1]} today={new Date().toISOString().slice(0, 10)} gaProperty={trendData?.gaProperty} canConnect={canConnect} /></section>
 
     <h2 className="sx-h">Site performance</h2>
     <div className="sx-pair">

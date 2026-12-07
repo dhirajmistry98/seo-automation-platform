@@ -8,6 +8,8 @@ import { SiteSwitcher } from "@/components/workspace/site-switcher";
 import { loadOverviewTrends } from "@/lib/seo/overview-trends";
 import { loadSiteOverview } from "@/lib/seo/site-overview-data";
 import { SeoOverviewView } from "@/components/workspace/overview/seo-overview-view";
+import { websiteRole } from "@/lib/workspace-data";
+import { hasOrganizationPermission } from "@/lib/organizations";
 
 export const instant = false;
 export const metadata = { title: "SEO overview | SEO STUDIO" };
@@ -17,7 +19,7 @@ export default async function SeoOverviewPage({ searchParams }: { searchParams: 
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const { site: requested } = await searchParams;
-  const { sites, site } = await loadSiteSelection(session.user.id, requested);
+  const { workspace, sites, site } = await loadSiteSelection(session.user.id, requested);
   const o = site ? await loadSiteOverview((await clientPromise).db(), site).catch(() => null) : null;
   const trendData = site ? await loadOverviewTrends((await clientPromise).db(), site.organizationId, site.domain).catch(() => null) : null;
   return <>
@@ -25,6 +27,6 @@ export default async function SeoOverviewPage({ searchParams }: { searchParams: 
     <SiteSwitcher sites={sites} current={site?.domain} path="/dashboard/seo-overview" />
     {!site ? <section className="workspace-section"><div className="workspace-site-empty"><div><strong>Add your website first</strong><p>The overview is built from your site&apos;s own audit, search and speed data.</p></div><Link href="/dashboard/websites">Add your website</Link></div></section>
     : !o ? <section className="workspace-section"><div className="workspace-site-empty"><div><strong>The overview could not load</strong><p>Please refresh in a minute.</p></div></div></section>
-    : <SeoOverviewView domain={site.domain} o={o} trendData={trendData || undefined} />}
+    : <SeoOverviewView domain={site.domain} o={o} trendData={trendData || undefined} canConnect={Boolean(site.verifiedAt) && hasOrganizationPermission(websiteRole(workspace.memberships, site), "integrations.manage")} />}
   </>;
 }

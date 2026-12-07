@@ -11,13 +11,14 @@ type State = "checking" | "working" | "not-connected" | "no-property" | "failed"
  * An explicit first run saves Search Console data; stale saved reports refresh on return.
  * Rendered where a page has no Search Console data, or where the saved data is old.
  */
-export function SearchConsoleAutoSync({ domain, refreshing = false, refreshKey = "first-run" }: { domain: string; refreshing?: boolean; refreshKey?: string }) {
+export function SearchConsoleAutoSync({ domain, refreshing = false, refreshKey = "first-run", canConnect = false }: { domain: string; refreshing?: boolean; refreshKey?: string; canConnect?: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>(refreshing ? "checking" : "prompt");
   const [message, setMessage] = useState("");
   const [others, setOthers] = useState<string[]>([]);
   const attemptedKey = useRef("");
   const base = `/api/sites/${encodeURIComponent(domain)}/search-console`;
+  const connectHref = `/api/integrations/google/search_console/authorize?domain=${encodeURIComponent(domain)}`;
 
   const sync = useCallback(async () => {
     setState("working"); setMessage("");
@@ -77,9 +78,11 @@ export function SearchConsoleAutoSync({ domain, refreshing = false, refreshKey =
     {state === "working" && <p>{refreshing ? "Getting the latest figures from Search Console…" : "Loading your Search Console data…"}</p>}
     {state === "prompt" && <><p>No Search Console report has been saved yet. Run it once to save search data for this website.</p><button type="button" onClick={() => void sync()}>Run first Search Console report</button></>}
     {state === "complete" && <p>Search Console data saved. Refreshing your dashboard…</p>}
-    {state === "not-connected" && <p>Search Console is not connected for this site. <Link href="/dashboard/integrations">Connect Google</Link></p>}
-    {state === "no-property" && <p>The connected Google account has no Search Console property for {domain}.{others.length > 0 && <> It can see: {others.slice(0, 5).join(", ")}.</>} <Link href="/dashboard/integrations">Reconnect with another account</Link></p>}
+    {state === "not-connected" && <p>Search Console is not connected for this site. {canConnect ? <a href={connectHref}>Connect Search Console</a> : <Link href="/dashboard/integrations">Ask an integration manager to connect</Link>}</p>}
+    {state === "no-property" && <p>The connected Google account has no Search Console property for {domain}.{others.length > 0 && <> It can see: {others.slice(0, 5).join(", ")}.</>} {canConnect ? <a href={connectHref}>Reconnect with another account</a> : <Link href="/dashboard/integrations">Ask an integration manager to reconnect</Link>}</p>}
     {state === "empty" && <p>Search Console is connected, but Google has no search data for {domain} yet. New or low-traffic sites can take a few days.</p>}
-    {state === "failed" && <><p>{message}</p><button type="button" onClick={() => void sync()}>Try again</button></>}
+    {state === "failed" && <><p>{message}</p>{message.includes("Reconnect Search Console to continue.")
+      ? canConnect ? <a href={connectHref}>Reconnect Search Console</a> : <Link href="/dashboard/integrations">Reconnect Search Console</Link>
+      : <button type="button" onClick={() => void sync()}>Try again</button>}</>}
   </div>;
 }

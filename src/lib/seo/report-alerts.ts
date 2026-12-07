@@ -2,6 +2,21 @@ import { createHash } from "node:crypto";
 import type { Db, Document } from "mongodb";
 import { comparePositions, type ImportRow } from "./research-import";
 import type { ReportSettings } from "./report-settings";
+import { compare, iso, type Day } from "./search-history.ts";
+
+export const TRAFFIC_DROP_PERCENT = 30;
+export const TRAFFIC_MIN_CLICKS = 50;
+
+/** Google clicks in the newest 7 saved days against the 7 before. Small sites are skipped so a few lost clicks do not alert. */
+export function searchTrafficAlert(days: Day[]): (Alert & { observation: string }) | null {
+  if (!days.length) return null;
+  const to = days.reduce((latest, day) => day.date > latest ? day.date : latest, days[0].date);
+  const { current, previous, hasPrevious } = compare(days, iso(Date.parse(to) - 6 * 86_400_000), to);
+  if (!hasPrevious || previous.clicks < TRAFFIC_MIN_CLICKS) return null;
+  const drop = Math.round((previous.clicks - current.clicks) / previous.clicks * 100);
+  if (drop < TRAFFIC_DROP_PERCENT) return null;
+  return { key: "traffic", observation: to, title: "Google clicks dropped", message: `Clicks from Google fell ${drop}% in the 7 days to ${to}: ${current.clicks} against ${previous.clicks} the week before (Search Console).` };
+}
 
 type Alert = { key: string; title: string; message: string };
 export function auditAlerts(current: Document, previous: Document | undefined, settings: ReportSettings): Alert[] {
@@ -32,6 +47,9 @@ export async function createSiteAlerts(db: Db, site: Document, now = new Date())
     const drops = comparePositions(current.result as ImportRow[], previous.result as ImportRow[]).filter((r) => r.movement === "lost ranking" || typeof r.change === "number" && r.change <= -settings.rankDrop);
     if (drops.length) events.push({ key: "rank", observation: String(current._id), title: "Imported keyword rankings dropped", message: `${drops.length} checked keywords lost a ranking or fell at least ${settings.rankDrop} positions in the ${current.provider} export for ${current.countryCode}, ${current.device}, observed ${current.observedDate}.` });
   }
+  const history = await db.collection("seo_search_history").find({ ...scope, date: { $gte: iso(now.getTime() - 30 * 86_400_000) } }, { projection: { _id: 0, date: 1, clicks: 1, impressions: 1, position: 1 } }).toArray() as unknown as Day[];
+  const traffic = searchTrafficAlert(history);
+  if (traffic && traffic.observation >= iso(since.getTime())) events.push(traffic);
   let created = 0;
   for (const event of events) {
     const eventKey = createHash("sha256").update([String(site.organizationId), site.domain, settings.updatedBy, event.observation, event.key].join(":" )).digest("hex");

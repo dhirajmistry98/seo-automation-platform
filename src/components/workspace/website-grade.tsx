@@ -56,7 +56,11 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
       const response = await fetch(publicMode ? "/api/public/website-grade" : "/api/website-grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, pages }) });
       const data = await readJson(response);
       if (!response.ok) { setReport(null); setError(data.error || "The report could not be created."); }
-      else { setReport(data as unknown as SiteGrade); setTab("Results"); setCategory(""); }
+      else {
+        setReport(data as unknown as SiteGrade); setTab("Results"); setCategory("");
+        // The public report keeps the address in the link, so it can be reloaded or shared.
+        if (publicMode) window.history.replaceState(null, "", `?url=${encodeURIComponent(url)}`);
+      }
     } catch { setError("Could not reach the server."); }
     finally { setBusy(false); }
   }
@@ -69,7 +73,12 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
   }, []);
   const issues = report?.issues.filter((item) => !category || item.category === category) ?? [];
   const headline = !report ? "" : report.score >= 85 ? "Your website is in good shape" : report.score >= 65 ? "Your website could be better" : "Your website needs work";
-  const open = (name: string) => { setCategory(name); setTab("Recommendations"); };
+  const open = (name: string) => {
+    if (publicMode) { document.getElementById(`wg-${name}`)?.scrollIntoView({ behavior: "smooth" }); return; }
+    setCategory(name); setTab("Recommendations");
+  };
+  // The public report is one long page; the workspace keeps its tabs.
+  const shows = (name: Tab) => publicMode || tab === name;
 
   const issueList = (list: SiteGrade["issues"]) => !list.length ? <p className="wg-note">No problems found here.</p> : <div className="wg-issues">{list.map((issue) => <details key={issue.id} className="wg-issue">
     <summary><span className="wg-impact" data-impact={issue.impact}>{IMPACT[issue.impact]}</span><strong>{issue.name}</strong><small>{issue.category} · {issue.checked === 1 ? "whole website" : `${issue.failures.length} of ${issue.checked} pages`}</small></summary>
@@ -83,31 +92,38 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
   return <div className="wg">
     <form className="wg-form" onSubmit={run}>
       <label className="wg-url">Website or page address<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="example.com" required maxLength={2048} /></label>
-      <label>Pages to check<select value={pages} onChange={(event) => setPages(Number(event.target.value))}><option value={1}>This page only</option><option value={5}>Up to 5</option><option value={10}>Up to 10</option>{!publicMode && <><option value={25}>Up to 25</option><option value={50}>Up to 50</option><option value={100}>Up to 100 (slower)</option></>}</select></label>
-      <button type="submit" disabled={busy}>{busy ? "Checking…" : report ? "Check again" : "Check website"}</button>
+      {!publicMode && <label>Pages to check<select value={pages} onChange={(event) => setPages(Number(event.target.value))}><option value={1}>This page only</option><option value={5}>Up to 5</option><option value={10}>Up to 10</option><><option value={25}>Up to 25</option><option value={50}>Up to 50</option><option value={100}>Up to 100 (slower)</option></></select></label>}
+      <button type="submit" disabled={busy}>{busy ? "Auditing…" : publicMode ? "Audit" : report ? "Check again" : "Check website"}</button>
     </form>
     {error && <p className="wg-error" role="alert">{error}</p>}
     {busy && <p className="wg-note" role="status">Reading the pages. {pages > 25 ? "Large reports can take close to a minute, and stop at the time limit." : "This can take up to a minute."}</p>}
-    {!report && !busy && !error && <p className="wg-note">Enter a website to get its grade, the problems found on each page and how to fix them.{publicMode ? " No account needed; check up to 10 pages." : ""}</p>}
+    {!report && !busy && !error && <p className="wg-note">Enter a website to get its grade, the problems found on each page and how to fix them.{publicMode ? " Free, no account needed." : ""}</p>}
     {report && <>
-      <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Social" ? ` (${report.social.count})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>
+      {!publicMode && <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Social" ? ` (${report.social.count})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>}
       <header className="wg-title"><h2>Audit results for {report.domain}</h2><button type="button" onClick={() => window.print()}>Print or save PDF</button></header>
       <p className="wg-note">{report.pages.length} {report.pages.length === 1 ? "page" : "pages"} checked · {report.discovered} found on this website{report.blockedByRobots ? ` · ${report.blockedByRobots} blocked by robots.txt` : ""}{report.stoppedEarly ? " · stopped at the time limit" : ""} · {new Date(report.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
 
-      {tab === "Results" && <>
+      {shows("Results") && <>
         <section className="wg-hero">
-          <div><Ring score={report.score} grade={report.grade} label="Overall" size={150} /><h3>{headline}</h3><button type="button" className="wg-count" onClick={() => setTab("Recommendations")}>Recommended improvements: {report.issues.length}</button></div>
+          <div><Ring score={report.score} grade={report.grade} label="Overall" size={150} /><h3>{headline}</h3><button type="button" className="wg-count" onClick={() => open("Recommendations")}>Recommended improvements: {report.issues.length}</button></div>
           <Radar categories={report.categories} />
         </section>
         <section className="wg-categories">{report.categories.map((item) => <button type="button" key={item.name} onClick={() => open(item.name)}><Ring score={item.score} grade={item.grade} label={item.name} size={86} /><span>{item.name}</span><small>{report.issues.filter((issue) => issue.category === item.name).length} to fix</small></button>)}</section>
         {report.broken.length > 0 && <div className="wg-broken"><h3>Broken pages</h3><ul>{report.broken.map((item) => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{path(item.url)}</a><span>answered {item.status}. Restore the page, or redirect it and update the links to it.</span></li>)}</ul></div>}
-        <h3>Fix these first</h3>{issueList(report.issues.slice(0, 5))}
+        {!publicMode && <><h3>Fix these first</h3>{issueList(report.issues.slice(0, 5))}</>}
       </>}
-      {tab === "Recommendations" && <>
-        <div className="wg-filters" role="group" aria-label="Category">{["", ...report.categories.map((item) => item.name)].map((name) => <button type="button" key={name || "all"} aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
-        {issueList(issues)}
+      {shows("Recommendations") && <>
+        {publicMode ? <h3 id="wg-Recommendations">Recommendations ({report.issues.length}), by category</h3> : <>
+          <div className="wg-filters" role="group" aria-label="Category">{["", ...report.categories.map((item) => item.name)].map((name) => <button type="button" key={name || "all"} aria-pressed={category === name} onClick={() => setCategory(name)}>{name || "All"}</button>)}</div>
+          {issueList(issues)}
+        </>}
       </>}
-      {tab === "Social" && <>
+      {publicMode && report.categories.map((item) => <section key={item.name} id={`wg-${item.name}`}>
+        <h3>{item.name}: {item.grade}</h3>
+        {issueList(report.issues.filter((issue) => issue.category === item.name))}
+        <ul className="wg-passed">{report.passed.filter((check) => check.category === item.name).map((check) => <li key={check.id}><b>✓</b>{check.name}<small>Passed</small></li>)}</ul>
+      </section>)}
+      {shows("Social") && <>
         <section className="wg-social-top"><div><b>{report.social.count}</b><span>social {report.social.count === 1 ? "link" : "links"} found</span></div><div><b>{report.social.networks.filter((item) => item.profiles.length).length}/{report.social.networks.length}</b><span>networks linked</span></div><div><b>{report.social.shareTags.filter((item) => item.found).length}/{report.social.shareTags.length}</b><span>share tags set</span></div></section>
         <div className="wg-networks">{report.social.networks.map((item) => <article key={item.name} data-found={item.profiles.length > 0}>
           <header><strong>{item.name}</strong><span>{item.profiles.length ? `${item.profiles.length} linked` : "Not linked"}</span></header>
@@ -119,14 +135,14 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
         {!report.social.sameAs && <p className="wg-note">Your home page does not list these profiles in structured data (<code>sameAs</code>).</p>}
         <p className="wg-note">Counts come from links on the pages checked. We cannot see follower numbers or whether a profile is active.</p>
       </>}
-      {tab === "Sub-pages" && <div className="wg-issues">{report.pages.map((page) => <details key={page.url} className="wg-issue">
+      {shows("Sub-pages") && <div className="wg-issues">{report.pages.map((page) => <details key={page.url} className="wg-issue">
         <summary><span className="wg-grade" data-tone={tone(page.score)}>{page.grade}</span><strong>{path(page.url)}</strong><small>{page.issues.length} to fix · {page.words} words · {page.links} links · {(page.milliseconds / 1000).toFixed(1)}s</small></summary>
         <div className="wg-page">
           <div className="wg-preview"><small>{page.url}</small><b>{page.title || "No title"}</b><p>{page.description || "No meta description"}</p></div>
           {page.issues.length ? <ul>{page.issues.map((item) => <li key={item.id}><span className="wg-impact" data-impact={item.impact}>{item.impact}</span><div><b>{item.name}</b>: {item.problem}<small>{report.issues.find((issue) => issue.id === item.id)?.why}</small>{item.suggestion && <Fix code={item.suggestion} />}<ol className="wg-steps">{report.issues.find((issue) => issue.id === item.id)?.fix.map((step) => <li key={step}>{step}</li>)}</ol></div></li>)}</ul> : <p className="wg-note">No problems found on this page.</p>}
         </div>
       </details>)}</div>}
-      {tab === "Passed checks" && <ul className="wg-passed">{report.passed.map((item) => <li key={item.id}><b>✓</b>{item.name}<small>{item.category}</small></li>)}</ul>}
+      {!publicMode && shows("Passed checks") && <ul className="wg-passed">{report.passed.map((item) => <li key={item.id}><b>✓</b>{item.name}<small>{item.category}</small></li>)}</ul>}
       <p className="wg-note">Grades come from the HTML and server replies of the pages checked. They do not run the page in a browser or measure rankings, backlinks or traffic. Use PageSpeed for browser loading speed.</p>
     </>}
   </div>;

@@ -5,7 +5,8 @@ import { guardSitePost, failure, noStore } from "@/lib/security/site-request";
 import { searchConsoleLookup } from "@/lib/integrations/free-research";
 import { googleApiError } from "@/lib/integrations/google";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
-import { brandSplit, contentDecay, dailyTrend, distribution, landingPages, lowCtr, movements, rankingBands, toMetrics, totals, trackedKeywords, type GscRow } from "@/lib/seo/search-insights";
+import { brandSplit, contentDecay, dailyTrend, distribution, landingPages, lowCtr, movements, rankingBands, toMetrics, totals, trackedKeywords, withLandingPagesAndTags, type GscRow } from "@/lib/seo/search-insights";
+import { normalizeQuery } from "@/lib/seo/keyword-strategy";
 
 export const maxDuration = 60;
 type Context = { params: Promise<{ domain: string }> };
@@ -60,10 +61,13 @@ export async function POST(request: Request, context: Context) {
   };
 
   try {
-    const [queries, priorQueries, pages, priorPages, daily, countries] = await Promise.all([
+    const [queries, priorQueries, pages, priorPages, daily, countries, queryPages] = await Promise.all([
       query(current, ["query"], 5000), query(previous, ["query"], 5000), query(current, ["page"], 1000), query(previous, ["page"], 1000),
-      query(current, ["date", "query"], 25000), query(current, ["country"], 60, false),
+      query(current, ["date", "query"], 25000), query(current, ["country"], 60, false), query(current, ["query", "page"], 25000),
     ]);
+    // Tags the user gave keywords in Keyword lists, so tracked keywords can be filtered by tag.
+    const saved = await db.collection("seo_keyword_lists").find({ organizationId: website.organizationId, websiteDomain: domain }, { projection: { keyword: 1, tags: 1 } }).limit(500).toArray();
+    const keywordTags = new Map(saved.flatMap((row) => typeof row.keyword === "string" && Array.isArray(row.tags) ? [[normalizeQuery(row.keyword), row.tags.filter((tag: unknown): tag is string => typeof tag === "string")] as const] : []));
     const now = toMetrics(queries), before = toMetrics(priorQueries), pageNow = toMetrics(pages), pageBefore = toMetrics(priorPages);
     const ga4 = await db.collection("google_analytics_reports").findOne({ organizationId: website.organizationId, websiteDomain: domain }, { sort: { generatedAt: -1 }, projection: { "report.landingPages": 1, "report.dateRange": 1 } }).catch(() => null);
     const ga4Rows = Array.isArray(ga4?.report?.landingPages) ? (ga4.report.landingPages as unknown[]) : [];
@@ -75,7 +79,7 @@ export async function POST(request: Request, context: Context) {
       totals: totals(now), previousTotals: totals(before),
       distribution: distribution(now), previousDistribution: distribution(before),
       trend: dailyTrend(daily), trendTruncated: daily.length >= 25000,
-      tracked: trackedKeywords(keywords, now, before), movements: movements(now, before), rankings: rankingBands(now, before),
+      tracked: withLandingPagesAndTags(trackedKeywords(keywords, now, before), queryPages, keywordTags), movements: movements(now, before), rankings: rankingBands(now, before),
       decay: contentDecay(pageNow, pageBefore), lowCtr: lowCtr(now),
       brand: brandSplit(now, domain, typeof website.name === "string" ? website.name : undefined),
       landing: landingPages(pageNow, ga4Rows), analyticsRange: ga4Rows.length ? ga4?.report?.dateRange ?? null : null,

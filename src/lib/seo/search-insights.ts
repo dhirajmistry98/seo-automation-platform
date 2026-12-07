@@ -78,6 +78,22 @@ export function trackedKeywords(keywords: string[], current: Metric[], previous:
   });
 }
 
+/**
+ * Adds each tracked keyword's ranking page (the page with the most clicks, then impressions, for that query)
+ * and the tags it has in the website's keyword lists. Rows are keyed [query, page].
+ */
+export function withLandingPagesAndTags<T extends { keyword: string }>(tracked: T[], queryPages: GscRow[], tags: Map<string, string[]>) {
+  const best = new Map<string, { page: string; clicks: number; impressions: number }>();
+  for (const row of queryPages) {
+    const [query, page] = row.keys ?? [];
+    if (!query || !page) continue;
+    const key = normalizeQuery(query), clicks = Number(row.clicks) || 0, impressions = Number(row.impressions) || 0;
+    const current = best.get(key);
+    if (!current || clicks > current.clicks || (clicks === current.clicks && impressions > current.impressions)) best.set(key, { page, clicks, impressions });
+  }
+  return tracked.map((row) => ({ ...row, page: best.get(normalizeQuery(row.keyword))?.page ?? null, tags: tags.get(normalizeQuery(row.keyword)) ?? [] }));
+}
+
 /** Daily visibility, clicks and average position from rows keyed [date, query]. */
 export function dailyTrend(rows: GscRow[]) {
   const days = new Map<string, Metric[]>();

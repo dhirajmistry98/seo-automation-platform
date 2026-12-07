@@ -228,3 +228,10 @@ test("ai visibility: no questions falls back to saved prompts; questions are cle
     assert.ok(calls.every((c) => !JSON.stringify(c.body).includes("\\u0000")));
   } finally { calls.restore(); }
 }));
+
+test("top cited sources: each website counts once per answer, unanswered results are skipped", async () => {
+  const { topCitedSources } = await import("../../src/lib/ai/visibility/check.ts");
+  const row = (answered, urls) => ({ engine: "x", question: "q", answered, mentioned: false, cited: false, snippet: "", competitors: [], sources: urls.map((url) => ({ url, title: url })) });
+  const rows = topCitedSources([row(true, ["https://www.a.com/1", "https://a.com/2", "https://b.com/"]), row(true, ["https://b.com/x"]), row(false, ["https://c.com/"])], "b.com");
+  assert.deepEqual(rows.map((item) => [item.host, item.answers, item.percent, item.isYou]), [["b.com", 2, 100, true], ["a.com", 1, 50, false]]);
+});

@@ -91,3 +91,16 @@ test("internal-links route: analyses the latest crawl", async () => {
   assert.equal(body.pageCount, 3);
   assert.deepEqual(body.analysis.orphans.map((p) => p.url), [B + "/orphan"]);
 });
+
+test("internal link rank: the page everything links to ranks highest; scores are 0-100", async () => {
+  const { internalLinkRank } = await import("../../src/lib/seo/internal-links.ts");
+  const ranks = internalLinkRank([
+    { url: "https://a.com/", title: "", internalLinks: ["https://a.com/hub", "https://a.com/x"] },
+    { url: "https://a.com/x", title: "", internalLinks: ["https://a.com/hub"] },
+    { url: "https://a.com/y", title: "", internalLinks: ["https://a.com/hub/"] },
+    { url: "https://a.com/hub", title: "", internalLinks: ["https://a.com/"] },
+  ]);
+  assert.equal(ranks.get("https://a.com/hub"), 100);
+  assert.ok(ranks.get("https://a.com/y") < ranks.get("https://a.com/x"));
+  assert.ok([...ranks.values()].every((value) => value >= 0 && value <= 100));
+});

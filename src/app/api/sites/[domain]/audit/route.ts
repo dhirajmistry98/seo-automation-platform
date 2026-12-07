@@ -8,6 +8,7 @@ import { ensureSeoIndexes } from "@/lib/seo/indexes";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { isSameOriginRequest, sameOriginError } from "@/lib/security/request";
+import { cleanExcludedChecks } from "@/lib/seo/audit-checks/excluded";
 
 export const maxDuration = 120;
 type Context = { params: Promise<{ domain: string }> };
@@ -35,7 +36,7 @@ export async function POST(request: Request, context: Context) {
   if (!throttle.matchedCount) return NextResponse.json({ error: "Please wait one minute between site crawls." }, { status: 429 });
   const auditId = randomUUID();
   try {
-    const { pages, skippedByRobots, failedPages, searchAccess } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || seoCrawlPageLimit(), seoCrawlPageLimit()), { sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords });
+    const { pages, skippedByRobots, failedPages, searchAccess } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || seoCrawlPageLimit(), seoCrawlPageLimit()), { sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords, excludedChecks: cleanExcludedChecks(site.excludedChecks) });
     if (!pages.length) throw new Error("No crawlable HTML pages were found.");
     const scoreDetails = getHealthScoreDetails(pages, { failedPages, skippedByRobots });
     if (!scoreDetails) throw new Error("No score could be calculated.");

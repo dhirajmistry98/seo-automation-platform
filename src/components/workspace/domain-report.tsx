@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Db } from "mongodb";
 import { ColumnChart, LineChart } from "@/components/workspace/charts";
 import { loadSiteOverview } from "@/lib/seo/site-overview-data";
-import { backlinkTotals, positioning, type BacklinkRow, type OverviewRow } from "@/lib/seo/domain-report";
+import { anchorSummary, backlinkTotals, positioning, type AnchorRow, type BacklinkRow, type OverviewRow } from "@/lib/seo/domain-report";
 import type { MentionSummary } from "@/lib/ai/visibility/metrics";
 
 const n = (value: number | null | undefined) => (typeof value === "number" ? value.toLocaleString("en-IN") : "—");
@@ -38,6 +38,7 @@ export async function DomainReport({ db, site }: { db: Db; site: { organizationI
   ]);
   const search = overview.search;
   const links = backlinkReport ? backlinkTotals((backlinkReport.result ?? []) as BacklinkRow[]) : null;
+  const anchors = backlinkReport ? anchorSummary((backlinkReport.result ?? []) as AnchorRow[], site.domain) : null;
   const linkNote = backlinkReport ? `${backlinkReport.provider || "Imported"} · ${day(backlinkReport.observedDate || backlinkReport.fetchedAt)}` : "Import a backlink CSV";
   const searchNote = search?.endDate ? `${day(search.startDate)} – ${day(search.endDate)}` : "Connect Search Console";
   const seen = Array.isArray(pageReport?.rows) ? pageReport.rows.length : null;
@@ -64,6 +65,11 @@ export async function DomainReport({ db, site }: { db: Db; site: { organizationI
       <article className="gin-card"><LineChart points={history.map((row) => ({ label: day(row.date), value: row.clicks }))} label="Organic clicks by day" empty="No daily Search Console data yet." /></article>
       <article className="gin-card"><h3>Keywords by position</h3><ColumnChart label="Keywords by Google position" data={dist ? [{ label: "Top 3", value: dist.top3 }, { label: "4–10", value: dist.pos4to10 }, { label: "11–20", value: dist.pos11to20 }, { label: "21–50", value: dist.pos21to50 }, { label: "51–100", value: dist.pos51to100 }] : []} empty="No ranking data yet." /></article>
     </div>
+    <h3>Anchor texts</h3>
+    {anchors?.total ? <div className="gin-grid is-wide">
+      <article className="gin-card"><h3>Anchor types</h3><ColumnChart label="Live backlinks by anchor type" data={[{ label: "Branded", value: anchors.kinds.branded }, { label: "URL", value: anchors.kinds.url }, { label: "Image", value: anchors.kinds.image }, { label: "Empty", value: anchors.kinds.empty }, { label: "Other text", value: anchors.kinds.other }]} /><p className="gin-empty">{anchors.distinct} different anchors across {anchors.total} live links ({linkNote}). A natural profile is mostly branded and URL anchors; many identical keyword anchors can look manipulative.</p></article>
+      <article className="gin-card"><div className="gin-scroll"><table className="gin-table"><thead><tr><th>Anchor text</th><th>Links</th><th>Share</th></tr></thead><tbody>{anchors.anchors.map((row) => <tr key={row.text}><td>{row.text}</td><td>{row.links}</td><td>{row.share}%</td></tr>)}</tbody></table></div></article>
+    </div> : <p className="gin-empty">{backlinkReport ? "The imported backlink file has no anchor text column." : <Link href={importHref}>Import a backlink CSV</Link>} to see anchor texts.</p>}
     <h3>Competitive positioning map</h3>
     {points.length ? <><PositioningMap points={points} own={site.domain} /><p className="gin-empty">{points.map((p) => `${p.domain}: ${p.provider}, ${p.date}`).join(" · ")}{points.length < 2 ? ". Import a competitor's domain history to compare." : ""}</p></> : <p className="gin-empty">Competitor traffic is not available from Google. <Link href={importHref}>Import domain trend history</Link> for your site and each competitor to draw this map.</p>}
   </section>;

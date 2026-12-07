@@ -70,9 +70,8 @@ export function HeroSection() {
       <div className="landing-hero-inner mx-auto max-w-7xl px-5 sm:px-8">
         <div className="landing-hero-copy">
           <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> SEO AUDITS · KEYWORD TRACKING · AI SEARCH</p>
-          <h1 aria-label="SEO audits, keyword tracking and AI search readiness in one workspace.">
-            <span className="landing-hero-word">SEO</span>{" "}<span className="landing-hero-word">audits,</span>{" "}<span className="landing-hero-word">keyword</span>{" "}<span className="landing-hero-word">tracking</span><br />
-            <em><span className="landing-hero-word">and</span>{" "}<span className="landing-hero-word">AI</span>{" "}<span className="landing-hero-word">search</span>{" "}<span className="landing-hero-word">readiness</span>{" "}<span className="landing-hero-word">in</span>{" "}<span className="landing-hero-word">one</span>{" "}<span className="landing-hero-word">workspace.</span></em>
+          <h1 className="landing-hero-oneline" aria-label="SEO, rankings and AI search in one place.">
+            <span className="landing-hero-word">SEO,</span>{" "}<span className="landing-hero-word">rankings</span>{" "}<span className="landing-hero-word">and</span>{" "}<em><span className="landing-hero-word">AI</span>{" "}<span className="landing-hero-word">search</span></em>{" "}<span className="landing-hero-word">in</span>{" "}<span className="landing-hero-word">one</span>{" "}<span className="landing-hero-word">place.</span>
           </h1>
           <p className="landing-hero-lede"><strong>SEARCH, UNDERSTOOD.</strong> Get a <Link href="/free-seo-report">graded report</Link> for your website, <Link href="/blog/keyword-research-and-rank-tracking">track keyword rankings</Link> with Search Console, and <Link href="/blog/check-ai-search-readiness-geo-aeo-llmo">prepare for AI search</Link>.</p>
           <section id="graded-report" className="home-graded-report" aria-label="Free graded SEO report">
@@ -80,7 +79,7 @@ export function HeroSection() {
             <div className="wg">
               <form className="wg-form home-report-form" action="/free-seo-report">
                 <label className="wg-url">Website or page address<input name="url" placeholder="example.com" required maxLength={2048} /></label>
-                <button type="submit">Get free report</button>
+                <button type="submit">Audit</button>
               </form>
             </div>
           </section>

@@ -10,6 +10,8 @@ import { SiteIssueManager } from "@/components/workspace/site-issue-manager";
 import { getWorkspaceData, websiteRole } from "@/lib/workspace-data";
 import { hasOrganizationPermission } from "@/lib/organizations";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ProjectsTable } from "@/components/workspace/projects-table";
+import { projectsSummary, type ProjectRow } from "@/lib/seo/projects-summary";
 
 export const instant = false;
 
@@ -23,6 +25,7 @@ export default async function WebsitesPage({ searchParams }: { searchParams: Pro
   const { websites, memberships, organizations } = workspace;
   const query = await searchParams;
   const message = query.site === "added" ? "Website added. Verify ownership before crawling." : query.site === "deleted" ? "Website and its stored SEO data were deleted." : query.site === "exists" ? "This website is already in the selected workspace." : query.site === "invalid" ? "Enter a valid public domain, such as example.com." : query.site === "unavailable" ? "Website could not be saved. Check your database connection." : "";
+  let projects: ProjectRow[] = [];
   let openTaskCount = 0;
   let connectedCount = 0;
   if (workspace.db) {
@@ -32,6 +35,7 @@ export default async function WebsitesPage({ searchParams }: { searchParams: Pro
         workspace.db.collection("google_connections").countDocuments({ organizationId: { $in: workspace.organizationIds }, status: "connected" }),
       ]);
     } catch { /* counts stay at zero when the database is unreachable */ }
+    try { projects = await projectsSummary(workspace.db, websites); } catch { /* the table is skipped when the database is unreachable */ }
   }
   const latestAudit = websites.find((site) => site.lastAudit?.score !== undefined)?.lastAudit;
   const manageableOrgs = organizations.filter((item) => hasOrganizationPermission(item.role, "websites.manage"));
@@ -65,6 +69,7 @@ export default async function WebsitesPage({ searchParams }: { searchParams: Pro
       <div><dt>OPEN TASKS</dt><dd>{openTaskCount}</dd></div>
       <div><dt>CONNECTED SOURCES</dt><dd>{connectedCount || "—"}</dd></div>
     </dl>
+    {projects.length > 1 && <ProjectsTable rows={projects} />}
     <section className="workspace-section workspace-sites-page" aria-labelledby="website-list-title">
       <div className="workspace-section-heading"><div><p className="workspace-eyebrow">YOUR SITES</p><h2 id="website-list-title">{websites.length} website{websites.length === 1 ? "" : "s"}</h2><p>Audit history and settings are kept with each website.</p></div></div>
       {websites.length ? <div className="workspace-site-list">{websites.map((site) => {

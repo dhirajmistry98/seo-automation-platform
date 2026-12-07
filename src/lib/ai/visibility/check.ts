@@ -91,3 +91,16 @@ export function shareOfVoice(results: CheckResult[], domain: string) {
   const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
   return { answered: answered.length, rows: [...counts].map(([host, mentions]) => ({ host, mentions, percent: total ? Math.round((mentions / total) * 100) : 0, isYou: host === own })).sort((a, b) => b.mentions - a.mentions) };
 }
+
+/** Websites the AI engines cited as sources, by how many answers cited them. Shows who AI search trusts for your topics. */
+export function topCitedSources(results: CheckResult[], domain: string, limit = 15) {
+  const answered = results.filter((row) => row.answered);
+  const own = normalizeHost(domain);
+  const counts = new Map<string, number>();
+  for (const row of answered) {
+    const hosts = new Set(row.sources.flatMap((source) => { try { return [normalizeHost(new URL(source.url).hostname)]; } catch { return []; } }));
+    for (const host of hosts) counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  return [...counts].map(([host, answers]) => ({ host, answers, percent: answered.length ? Math.round(answers / answered.length * 100) : 0, isYou: host === own }))
+    .sort((a, b) => b.answers - a.answers || a.host.localeCompare(b.host)).slice(0, limit);
+}

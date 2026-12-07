@@ -2,6 +2,9 @@ import { Agent } from "undici";
 import type { AuditedPage } from "./audit";
 import { addCrossPageIssues, auditHtml, getPageHealthScore } from "./audit";
 import { assertPublicUrl, createPinnedLookup, resolvePublicUrl } from "./url-security";
+import { addSiteChecks, type RedirectHop } from "./audit-checks/site";
+import { addExternalLinkChecks } from "./audit-checks/external-links";
+import { issue } from "./audit-checks/issue";
 import { AI_SEARCH_CRAWLERS, robotsHomepagePolicy, type SearchCrawlerAccess } from "./search-access";
 export { assertPublicUrl } from "./url-security";
 
@@ -17,7 +20,7 @@ export class CrawlCancelledError extends Error {
   constructor() { super("The crawl was cancelled."); this.name = "CrawlCancelledError"; }
 }
 export type CrawlProgress = { pagesScanned: number; pagesAttempted: number; pagesQueued: number; failedPages: number; skippedByRobots: number; maxPages: number };
-type CrawlOptions = { sitemapUrl?: string; robotsUrl?: string; primaryKeywords?: string[]; shouldCancel?: () => boolean | Promise<boolean>; onProgress?: (progress: CrawlProgress) => void | Promise<void> };
+type CrawlOptions = { sitemapUrl?: string; robotsUrl?: string; primaryKeywords?: string[]; excludedChecks?: string[]; checkExternalLinks?: boolean; shouldCancel?: () => boolean | Promise<boolean>; onProgress?: (progress: CrawlProgress) => void | Promise<void> };
 
 function canonicalCrawlUrl(value: string) {
   const parsed = new URL(value);
@@ -47,18 +50,23 @@ async function readLimited(response: Response) {
   return new TextDecoder().decode(joined);
 }
 
-/** GET a public URL with DNS pinned per hop and every redirect re-validated (SSRF-safe). */
-export async function safeGet(startUrl: string) {
+/**
+ * GET (or HEAD) a public URL with DNS pinned per hop and every redirect re-validated (SSRF-safe).
+ * `hops` lists each redirect followed; `loop` is set when a redirect leads back to an address already visited
+ * or the redirect limit is reached.
+ */
+export async function safeGet(startUrl: string, options: { method?: "GET" | "HEAD"; timeout?: number } = {}) {
   let url = startUrl;
+  const hops: RedirectHop[] = [];
   for (let redirects = 0; redirects <= 5; redirects++) {
     const validated = await resolvePublicUrl(url);
     const dispatcher = new Agent({ connect: { lookup: createPinnedLookup(validated.url.hostname, validated.addresses) } });
     try {
       const response = await fetch(url, {
-        method: "GET",
+        method: options.method ?? "GET",
         redirect: "manual",
         headers: { "user-agent": userAgent, accept: "text/html,application/xhtml+xml,application/xml,text/plain;q=0.8,*/*;q=0.2" },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(options.timeout ?? timeoutMs),
         cache: "no-store",
         dispatcher,
       } as RequestInit & { dispatcher: Agent });
@@ -66,13 +74,16 @@ export async function safeGet(startUrl: string) {
         const location = response.headers.get("location");
         await response.body?.cancel();
         await dispatcher.close();
-        if (!location || redirects === 5) return { response, finalUrl: url, body: "" };
-        url = new URL(location, url).href;
+        if (!location) return { response, finalUrl: url, body: "", hops, loop: false };
+        hops.push({ url, status: response.status });
+        const next = new URL(location, url).href;
+        if (redirects === 5 || next === startUrl || hops.some((hop) => hop.url === next)) return { response, finalUrl: next, body: "", hops, loop: true };
+        url = next;
         continue;
       }
-      const body = await readLimited(response);
+      const body = options.method === "HEAD" ? "" : await readLimited(response);
       await dispatcher.close();
-      return { response, finalUrl: url, body };
+      return { response, finalUrl: url, body, hops, loop: false };
     } catch (error) {
       await dispatcher.destroy();
       throw error;
@@ -116,6 +127,8 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
   let robotsStatusCode: number | null = null;
   let robotsAvailable = false;
   let sitemapLocations: string[] = [];
+  const sitemapUrls: string[] = [];
+  let sitemapFound = false;
   let crawlDelayMs = 500;
   try {
     const result = await safeGet(config.robotsUrl || `${origin}/robots.txt`);
@@ -157,15 +170,16 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
   for (const sitemapUrl of sitemapLocations) {
     try {
       const sitemap = await safeGet(sitemapUrl);
-      if (sitemap.response.ok) {
+      if (sitemap.response.ok && /<(urlset|sitemapindex)\b/i.test(sitemap.body)) {
+        sitemapFound = true;
         const entries = [...sitemap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).filter((entry) => {
           try { return new URL(entry).origin === origin; } catch { return false; }
         }).slice(0, cap);
         const nested = entries.filter((entry) => /\.xml(?:$|\?)/i.test(entry)).slice(0, 3);
-        for (const entry of entries.filter((entry) => !nested.includes(entry))) addToQueue(entry);
+        for (const entry of entries.filter((entry) => !nested.includes(entry))) { sitemapUrls.push(entry); addToQueue(entry); }
         for (const nestedUrl of nested) {
           const nestedMap = await safeGet(nestedUrl);
-          if (nestedMap.response.ok) for (const entry of [...nestedMap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).slice(0, cap)) addToQueue(entry);
+          if (nestedMap.response.ok) for (const entry of [...nestedMap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).slice(0, cap * 4)) { sitemapUrls.push(entry); addToQueue(entry); }
         }
       }
     } catch { /* Continue with discovered links. */ }
@@ -193,9 +207,17 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       const status = result.response.status;
       // A rate limit says nothing about the page, so it is a failed attempt rather than a site error.
       if (status === 429) { failedPages++; continue; }
+      if (result.loop) {
+        const looped = auditHtml(canonicalUrl, result.finalUrl, status, "", result.response.headers);
+        looped.redirectChain = result.hops;
+        looped.issues = [issue("technical.redirect_loop", "Redirect loop", "critical", "The URL keeps redirecting and never reaches a page, so neither visitors nor search engines can open it.", "Fix the redirect rules so the URL ends on one working page.", result.hops.map((hop) => `${hop.url} (${hop.status})`).join(" → ").slice(0, 600))];
+        pages.push(looped);
+        continue;
+      }
       // Error responses are kept whatever their type, or broken URLs never appear as errors.
       if (status < 400 && !/text\/html|application\/xhtml\+xml/i.test(result.response.headers.get("content-type") ?? "")) continue;
       const page = auditHtml(canonicalUrl, result.finalUrl, result.response.status, result.body, result.response.headers, { primaryKeywords: config.primaryKeywords });
+      page.redirectChain = result.hops;
       pages.push(page);
       for (const link of page.internalLinks) if (queue.length < cap * 4) addToQueue(link);
     } catch (error) {
@@ -207,6 +229,30 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
     }
   }
   addCrossPageIssues(pages);
+  addSiteChecks(pages, { robotsFound: robotsAvailable, sitemapFound, sitemapUrls });
+  if (config.checkExternalLinks !== false) {
+    // External links get a short time budget so a slow third-party site cannot stall the audit.
+    const deadline = Date.now() + 60_000;
+    await addExternalLinkChecks(pages, linkStatus, () => Date.now() > deadline);
+  }
+  excludeChecks(pages, config.excludedChecks);
   for (const page of pages) page.healthScore = getPageHealthScore(page);
   return { pages, skippedByRobots, failedPages, searchAccess };
+}
+
+/** Status of an external link: HEAD first, then GET for servers that refuse HEAD. Redirects are followed. */
+async function linkStatus(url: string) {
+  try {
+    const head = await safeGet(url, { method: "HEAD", timeout: 6_000 });
+    if (![405, 501].includes(head.response.status)) return { status: head.loop ? null : head.response.status };
+    const get = await safeGet(url, { timeout: 6_000 });
+    return { status: get.loop ? null : get.response.status };
+  } catch { return { status: null }; }
+}
+
+/** Removes findings for checks the website owner switched off. */
+export function excludeChecks(pages: AuditedPage[], excluded: string[] = []) {
+  if (!excluded.length) return;
+  const off = new Set(excluded);
+  for (const page of pages) page.issues = page.issues.filter((item) => !off.has(item.ruleId));
 }

@@ -6,6 +6,7 @@ import { RankingsDistribution, type Rankings } from "@/components/workspace/rank
 import { COUNTRIES } from "@/lib/seo/countries";
 import { defaultReportRange } from "@/lib/integrations/google-reports";
 import { LineChart, RingScore } from "@/components/workspace/charts";
+import { PageVitals } from "@/components/workspace/page-vitals";
 import { useSavedReportAutoRefresh, WEEKLY_REPORT_REFRESH_MS } from "@/lib/use-saved-report-auto-refresh";
 
 type Totals = { clicks: number; impressions: number; position: number | null; keywords: number; visibility: number | null };
@@ -16,7 +17,7 @@ type Data = {
   countries: string[]; totals: Totals; previousTotals: Totals;
   distribution: Array<{ label: string; count: number }>; previousDistribution: Array<{ label: string; count: number }>;
   trend: Array<Totals & { date: string }>; trendTruncated: boolean;
-  tracked: Array<{ keyword: string; position: number | null; previous: number | null; clicks: number; impressions: number }>;
+  tracked: Array<{ keyword: string; position: number | null; previous: number | null; clicks: number; impressions: number; page?: string | null; tags?: string[] }>;
   movements: ReturnType<typeof movements>;
   decay: Array<{ page: string; before: number; now: number; drop: number; positionBefore: number; positionNow: number | null }>;
   lowCtr: Array<{ query: string; position: number; impressions: number; ctr: number; typical: number; missed: number }>;
@@ -111,6 +112,7 @@ function FieldSpeed({ domain }: { domain: string }) {
     {error && <p role="alert" className="gin-error">{error}</p>}
     {vitals && <p role="status" className="gin-empty">{vitals.formFactor === "PHONE" ? "Phone" : "Desktop"} · {vitals.origin}{vitals.generatedAt && ` · Last loaded ${new Date(vitals.generatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`}{vitals.message && ` · ${vitals.message}`}</p>}
     <div className="gin-grid">{vitals?.metrics.map((metric) => <article key={metric.id} className="gin-card"><h3>{metric.label}</h3><p><strong>{metric.latest === null ? "—" : `${metric.latest}${metric.unit}`}</strong> {metric.rating && <em className={metric.rating === "good" ? "is-up" : "is-down"}>{metric.rating}</em>}</p><LineChart points={metric.points.map((p) => ({ label: p.date.slice(5), value: p.value }))} label={metric.label} unit={metric.unit} /></article>)}</div>
+    <PageVitals domain={domain} />
   </>;
 }
 
@@ -129,6 +131,8 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
   const [device, setDevice] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Positions");
   const [data, setData] = useState<Data | null>(null);
+  const [tagFilter, setTagFilter] = useState("");
+  const trackedTags = [...new Set((data?.tracked ?? []).flatMap((row) => row.tags ?? []))].sort();
   const [restoring, setRestoring] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -244,7 +248,8 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
           {data.trendTruncated && <p className="gin-empty">Your site has more data than one request returns, so the daily trend covers the first 25,000 rows.</p>}
           <RankingsDistribution labels={data.distribution.map((b) => b.label)} previous={data.previousDistribution.map((b) => b.count)} current={data.distribution.map((b) => b.count)} rankings={data.rankings} dates={[`${data.previousPeriod.startDate} to ${data.previousPeriod.endDate}`, `${data.period.startDate} to ${data.period.endDate}`]} />
           <h3>Your tracked keywords</h3>
-          <Table head={["Keyword", "Position", "Previous", "Clicks", "Impressions"]} empty="Add primary keywords in website settings to track them here." rows={data.tracked.map((k) => [k.keyword, k.position ?? "Not seen", k.previous ?? "—", n(k.clicks), n(k.impressions)])} />
+          {trackedTags.length > 0 && <label className="gin-filter">Tag <select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)}><option value="">All tags</option>{trackedTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label>}
+          <Table head={["Keyword", "Position", "Previous", "Clicks", "Impressions", "Ranking page", "Tags"]} empty="Add primary keywords in website settings to track them here." rows={data.tracked.filter((k) => !tagFilter || k.tags?.includes(tagFilter)).map((k) => [k.keyword, k.position ?? "Not seen", k.previous ?? "—", n(k.clicks), n(k.impressions), k.page ? <a href={k.page} target="_blank" rel="noreferrer">{k.page.replace(/^https?:\/\/[^/]+/, "") || "/"}</a> : "—", k.tags?.join(", ") || "—"])} />
         </>}
         {tab === "Winners & losers" && <>
           <p className="gin-empty">Each period includes up to 5,000 queries returned by Search Console. A query can be absent when Google withholds it or it falls outside those rows.</p>

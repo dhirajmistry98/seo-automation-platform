@@ -6,7 +6,7 @@ import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/sec
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { defaultQuestions } from "@/lib/ai/gemini-visibility";
 import { ENGINES, engineConnected, isEngineId, type EngineId } from "@/lib/ai/visibility/engines";
-import { MAX_QUESTIONS, runVisibilityCheck, shareOfVoice, summarize, type CheckResult } from "@/lib/ai/visibility/check";
+import { MAX_QUESTIONS, runVisibilityCheck, shareOfVoice, topCitedSources, summarize, type CheckResult } from "@/lib/ai/visibility/check";
 
 export const maxDuration = 60;
 type Context = { params: Promise<{ domain: string }> };
@@ -31,7 +31,7 @@ export async function GET(_request: Request, context: Context) {
   // The newest check in full, so its answers are still there after leaving or reloading the page.
   const [newest] = await db.collection("ai_visibility_runs").find({ organizationId: website.organizationId, websiteDomain: domain }).sort({ createdAt: -1 }).limit(1).project({ createdAt: 1, summary: 1, results: 1 }).toArray();
   const latest = newest && Array.isArray(newest.results) && Array.isArray(newest.summary)
-    ? { results: newest.results as CheckResult[], summary: newest.summary, shareOfVoice: shareOfVoice(newest.results as CheckResult[], domain), checkedAt: newest.createdAt }
+    ? { results: newest.results as CheckResult[], summary: newest.summary, shareOfVoice: shareOfVoice(newest.results as CheckResult[], domain), topSources: topCitedSources(newest.results as CheckResult[], domain), checkedAt: newest.createdAt }
     : null;
   return NextResponse.json({
     latest,
@@ -86,5 +86,5 @@ export async function POST(request: Request, context: Context) {
   const answered = results.filter((row) => row.answered);
   await db.collection("ai_answer_reports").insertOne({ organizationId: website.organizationId, websiteDomain: domain, brand, createdAt: now, summary: { answered: answered.length, mentioned: answered.filter((row) => row.mentioned).length, cited: answered.filter((row) => row.cited).length, platforms: summary.filter((item) => item.answered).map((item) => ({ label: item.label })) } }).catch(() => undefined);
   if (parsed.value.savePrompts === true && asked.length) await db.collection("websites").updateOne({ _id: website._id }, { $set: { aiPrompts: asked } }).catch(() => undefined);
-  return NextResponse.json({ results, summary, shareOfVoice: voice, brand, checkedAt: now.toISOString() }, { headers: noStore });
+  return NextResponse.json({ results, summary, shareOfVoice: voice, topSources: topCitedSources(results, domain), brand, checkedAt: now.toISOString() }, { headers: noStore });
 }

@@ -203,10 +203,10 @@ test("site health is the share of weighted checks passed, with errors costing th
     issues: index < 26 ? [{ ruleId: "metadata.description_missing", severity: "warning" }] : [],
   }));
   const score = getHealthScoreDetails(pages, { failedPages: 20 });
-  // 26 of 5100 weighted checks failed.
+  // 26 of 6900 weighted checks failed (15 error checks x 3 + 24 warning checks = 69 per page).
   assert.equal(score.score, 99);
   const failing = (severity) => getHealthScoreDetails([{ url: "https://site.test/", issues: [1, 2, 3, 4].map((n) => ({ ruleId: `r${n}`, severity })) }]).score;
-  assert.deepEqual([failing("critical"), failing("warning"), failing("notice")], [76, 92, 100]);
+  assert.deepEqual([failing("critical"), failing("warning"), failing("notice")], [82, 94, 100]);
   assert.equal(score.cleanPages, 74);
   assert.equal(score.affectedPages, 26);
   assert.equal(score.confidence, 83);

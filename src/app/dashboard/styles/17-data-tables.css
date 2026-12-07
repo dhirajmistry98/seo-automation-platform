@@ -1,0 +1,18 @@
+/* Searchable, sortable, paged tables (DataTable) and the new audit and history screens. */
+.data-table { display: grid; gap: 10px; }
+.data-table-search { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted, #667085); }
+.data-table-search input { flex: 1; max-width: 320px; padding: 7px 10px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: transparent; color: inherit; }
+.data-table th button { all: unset; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.data-table th button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.data-table td.is-number { font-variant-numeric: tabular-nums; }
+.data-table td.is-number { text-align: right; }
+.data-table-pages { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 13px; }
+.data-table-pages button { padding: 5px 10px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.data-table-pages button:disabled { opacity: .45; cursor: default; }
+.search-history { display: grid; gap: 16px; }
+.search-history .gin-tabs label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.page-vitals { margin-top: 16px; }
+.site-issue-excluded { margin-top: 14px; padding: 12px; border: 1px dashed var(--line, #d0d5dd); border-radius: 10px; font-size: 13px; }
+.site-issue-excluded ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.site-issue-excluded li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.site-issue-excluded button { display: inline-flex; align-items: center; gap: 4px; }

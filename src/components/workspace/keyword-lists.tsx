@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { readJson } from "@/lib/read-json";
 import { keywordsCsv, type SavedKeyword } from "@/lib/seo/keyword-lists";
+import { clusterQueries } from "@/lib/seo/keyword-strategy";
 
 type Row = SavedKeyword & { key: string };
 
@@ -12,6 +13,7 @@ export function KeywordLists({ domain }: { domain: string }) {
   const [keywords, setKeywords] = useState(""), [tags, setTags] = useState(""), [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Row & { tagText: string } | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [grouped, setGrouped] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch(endpoint, { signal });
@@ -55,11 +57,18 @@ export function KeywordLists({ domain }: { domain: string }) {
     </form>
     {error && <p role="alert" className="gin-error">{error}</p>}
     {rows === null ? !error && <p className="gin-empty">Loading…</p> : !rows.length ? <div className="gin-start"><strong>No saved keywords yet</strong><p>Add the searches you want to keep an eye on.</p></div> : <>
-      <div className="gin-filters kwl-bar"><label>Show tag<select value={active} onChange={(e) => setFilter(e.target.value)}><option value="">All tags</option>{allTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label><button type="button" onClick={download}>Download CSV ({shown.length})</button></div>
+      <div className="gin-filters kwl-bar"><label>Show tag<select value={active} onChange={(e) => setFilter(e.target.value)}><option value="">All tags</option>{allTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label><button type="button" aria-pressed={grouped} onClick={() => setGrouped(!grouped)}>{grouped ? "Show as list" : "Group by topic"}</button><button type="button" onClick={download}>Download CSV ({shown.length})</button></div>
+      {grouped ? <>
+        <p className="gin-empty">Keywords that share most of their main words are grouped. One page can usually target a whole group.</p>
+        <div className="gin-scroll"><table className="gin-table"><thead><tr><th>Topic</th><th>Keywords</th><th>Count</th></tr></thead><tbody>
+          {clusterQueries(shown.map((row) => ({ query: row.keyword, clicks: 0, impressions: 0, position: 0 }))).sort((a, b) => b.queries.length - a.queries.length).map((group) => <tr key={group.topic}><td><strong>{group.topic}</strong></td><td>{group.queries.map((item) => item.query).join(", ")}</td><td>{group.queries.length}</td></tr>)}
+        </tbody></table></div>
+      </> : <>
       <div className="gin-scroll"><table className="gin-table"><thead><tr><th>Keyword</th><th>Tags</th><th>Note</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
         {shown.map((row) => editing?.key === row.key ? <tr key={row.key}><td>{row.keyword}</td><td colSpan={3}><form className="gin-filters" onSubmit={saveEdit}><label>Tags<input value={editing.tagText} maxLength={250} onChange={(e) => setEditing({ ...editing, tagText: e.target.value })} /></label><label className="is-long">Note<input value={editing.note} maxLength={300} onChange={(e) => setEditing({ ...editing, note: e.target.value })} /></label><button type="submit" disabled={busy}>Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></form></td></tr>
           : <tr key={row.key}><td>{row.keyword}</td><td>{row.tags.join(", ") || "—"}</td><td>{row.note || "—"}</td><td className="kwl-actions"><button type="button" onClick={() => setEditing({ ...row, tagText: row.tags.join(", ") })}>Edit</button><button type="button" disabled={busy} onClick={() => { if (window.confirm(`Remove “${row.keyword}”?`)) void send({ action: "delete", key: row.key }); }}>Remove</button></td></tr>)}
       </tbody></table></div>
+      </>}
     </>}
   </section>;
 }

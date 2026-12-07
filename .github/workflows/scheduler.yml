@@ -66,6 +66,7 @@ jobs:
           run_job /api/cron/crawl-jobs 6               # runs queued crawls (user crawls also start instantly)
           run_job /api/cron/scheduled-pagespeed 10
           run_job /api/cron/scheduled-rank-tracking 10
+          run_job /api/cron/search-history 20          # saves new Search Console days, once a day per site
           run_job /api/cron/client-reports 10          # saved report delivery and opted-in alerts
           run_job /api/cron/marketplace-instagram 25   # refreshes creators' Meta verification before it expires
           run_job /api/cron/marketplace-realtime 50    # delivers queued realtime chat events

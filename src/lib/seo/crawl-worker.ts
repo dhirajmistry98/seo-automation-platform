@@ -3,6 +3,7 @@ import type { Db } from "mongodb";
 import { CrawlCancelledError, crawlAndAudit } from "@/lib/seo/crawler";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
 import { persistCrawlResult } from "@/lib/seo/persist-crawl";
+import { cleanExcludedChecks } from "@/lib/seo/audit-checks/excluded";
 
 /**
  * How long a worker owns a claimed job. Slightly longer than the 300 s function limit, so a job whose
@@ -71,6 +72,7 @@ export async function processNextCrawlJob(db: Db, options: { jobId?: string } = 
       sitemapUrl: typeof site.sitemapUrl === "string" ? site.sitemapUrl : undefined,
       robotsUrl: typeof site.robotsUrl === "string" ? site.robotsUrl : undefined,
       primaryKeywords: Array.isArray(site.primaryKeywords) ? site.primaryKeywords.filter((keyword): keyword is string => typeof keyword === "string") : undefined,
+      excludedChecks: cleanExcludedChecks(site.excludedChecks),
       shouldCancel,
       onProgress: async (progress) => { await jobs.updateOne({ jobId, leaseToken, status: "running" }, { $set: { progress, updatedAt: new Date() } }); },
     });

@@ -34,7 +34,7 @@ test("domain report: counts distinct live referring domains and takes each domai
   assert.deepEqual([points[0].traffic, points[0].keywords], [3, 4]);
 });
 test("health: the check lists match the rules the audit can raise", () => {
-  const source = readFileSync("src/lib/seo/audit.ts", "utf8");
+  const source = ["audit.ts", "crawler.ts", "audit-checks/page.ts", "audit-checks/site.ts", "audit-checks/external-links.ts"].map((file) => readFileSync(`src/lib/seo/${file}`, "utf8")).join("\n");
   const raised = (severity) => [...new Set([...source.matchAll(new RegExp(`issue\\("([a-z0-9_.]+)", "[^"]*", "${severity}"`, "g"))].map((match) => match[1]))];
   assert.deepEqual([...raised("critical"), "metadata.title_duplicate", "metadata.description_duplicate"].sort(), [...ERROR_CHECKS].sort());
   assert.deepEqual(raised("warning").sort(), [...WARNING_CHECKS].sort());
@@ -43,4 +43,11 @@ test("schema: a product without offers or reviews and a nameless breadcrumb are 
   const block = JSON.stringify({ "@graph": [{ "@type": "Product", name: "Swing" }, { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1 }] }, { "@type": "Organization", "@id": "#o" }] });
   const page = auditHtml("https://a.com/", "https://a.com/", 200, `<html><head><script type="application/ld+json">${block}</script></head><body></body></html>`, new Headers());
   assert.match(page.issues.find((item) => item.ruleId === "schema.required_missing").evidence, /^2 items/);
+});
+test("anchors: types and most used anchors come from live imported links only", async () => {
+  const { anchorSummary, anchorKind } = await import("../../src/lib/seo/domain-report.ts");
+  assert.deepEqual(["Wootique", "https://wootique.in/x", "Image: chair", "", "oak table"].map((text) => anchorKind(text, "wootique.in")), ["branded", "url", "image", "empty", "other"]);
+  const summary = anchorSummary([{ anchor: "Oak table" }, { anchor: "oak  table" }, { anchor: "Wootique" }, { anchor: "gone", status: "Lost" }, {}], "wootique.in");
+  assert.deepEqual([summary.total, summary.distinct, summary.anchors[0]], [4, 3, { text: "oak table", links: 2, share: 50 }]);
+  assert.deepEqual(summary.kinds, { branded: 1, url: 0, image: 0, empty: 1, other: 2 });
 });

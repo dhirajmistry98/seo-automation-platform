@@ -38,3 +38,33 @@ export function backlinkAudit(rows: AuditLinkRow[], observed: unknown) {
   const recent = (row: AuditLinkRow) => { const seen = Date.parse(String(row.firstSeen ?? "")); return Number.isFinite(seen) && seen <= end && end - seen <= 30 * 86_400_000; };
   return { ...backlinkTotals(rows), added: hasFirstSeen ? rows.filter(recent).length : labelled(/new/i), lost: labelled(/lost|removed/i), broken: labelled(/broken/i) };
 }
+
+export type AnchorRow = BacklinkRow & { anchor?: unknown };
+export type AnchorKind = "branded" | "url" | "image" | "empty" | "other";
+
+/** Sorts one anchor into a type, the way backlink tools group anchors. Brand terms come from the domain name. */
+export function anchorKind(anchor: string, domain: string): AnchorKind {
+  const text = anchor.trim().toLowerCase();
+  if (!text) return "empty";
+  if (text.startsWith("image:")) return "image";
+  const bare = domain.toLowerCase().replace(/^www\./, "");
+  if (/^(https?:\/\/|www\.)/.test(text) || text.includes(bare)) return "url";
+  const brand = bare.split(".")[0].replace(/[-_]/g, "");
+  return brand.length > 2 && text.replace(/[\s\-_]/g, "").includes(brand) ? "branded" : "other";
+}
+
+/** Anchor texts of live imported links: the most used ones and the share of each type. Lost links are left out. */
+export function anchorSummary(rows: AnchorRow[], domain: string, top = 30) {
+  const live = rows.filter((row) => !/lost|removed|broken/i.test(String(row.status ?? "")));
+  const counts = new Map<string, number>();
+  const kinds: Record<AnchorKind, number> = { branded: 0, url: 0, image: 0, empty: 0, other: 0 };
+  for (const row of live) {
+    const anchor = typeof row.anchor === "string" ? row.anchor.trim().replace(/\s+/g, " ") : "";
+    kinds[anchorKind(anchor, domain)] += 1;
+    const key = anchor ? anchor.toLowerCase() : "(no anchor text)";
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const anchors = [...counts].map(([text, links]) => ({ text, links, share: live.length ? Math.round(links / live.length * 1000) / 10 : 0 }))
+    .sort((a, b) => b.links - a.links || a.text.localeCompare(b.text)).slice(0, top);
+  return { total: live.length, distinct: counts.size, anchors, kinds };
+}

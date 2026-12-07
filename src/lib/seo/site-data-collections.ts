@@ -9,4 +9,5 @@ export const EXTRA_SITE_COLLECTIONS = [
   "google_business_profile_review_reports", "google_business_profile_reviews",
   "google_business_profile_directory_cache",
   "technical_tool_reports",
+  "seo_search_history", "seo_search_breakdowns", "seo_page_vitals",
 ];

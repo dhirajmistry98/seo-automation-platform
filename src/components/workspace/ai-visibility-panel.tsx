@@ -1,5 +1,6 @@
 "use client";
 
+import { LineChart } from "@/components/workspace/charts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BadgeCheck, CircleAlert, ExternalLink, Radar } from "lucide-react";
 
@@ -8,7 +9,8 @@ type Source = { title: string; url: string };
 type Result = { engine: string; question: string; answered: boolean; mentioned: boolean; cited: boolean; sources: Source[]; snippet: string; competitors: string[]; error?: string };
 type Summary = { engine: string; label: string; asked: number; answered: number; mentioned: number; cited: number };
 type Voice = { answered: number; rows: Array<{ host: string; mentions: number; percent: number; isYou: boolean }> };
-type Run = { summary: Summary[]; results: Result[]; shareOfVoice: Voice; checkedAt: string };
+type CitedSource = { host: string; answers: number; percent: number; isYou: boolean };
+type Run = { summary: Summary[]; results: Result[]; shareOfVoice: Voice; topSources?: CitedSource[]; checkedAt: string };
 type HistoryItem = { createdAt: string; summary: Summary[]; questionCount: number };
 
 async function fetchSettings(domain: string) {
@@ -128,6 +130,18 @@ export function AiVisibilityPanel({ domain }: { domain: string }) {
         {r.competitors.length > 0 && <small>Competitors named: {r.competitors.join(", ")}</small>}
         {r.sources.length > 0 && <small className="aiv-sources">Sources: {r.sources.slice(0, 5).map((source) => { const href = safeHref(source.url); return href ? <a key={source.url} href={href} target="_blank" rel="noopener noreferrer">{source.title}<ExternalLink size={11} aria-hidden="true" /></a> : <span key={source.url}>{source.title}</span>; })}</small>}
       </li>)}</ul>
+    </div>}
+
+    {run?.topSources && run.topSources.length > 0 && <div className="aiv-voice">
+      <h3>Most cited sources <small>(share of answers that cite each website)</small></h3>
+      <ul>{run.topSources.map((row) => <li key={row.host} className={row.isYou ? "is-you" : ""}><span>{row.host}{row.isYou ? " (you)" : ""}</span><div><i style={{ width: `${row.percent}%` }} /></div><b>{row.percent}%</b></li>)}</ul>
+      <p className="aiv-note">These are the pages AI answers link to for your questions. Getting mentioned on them is one way into AI answers.</p>
+    </div>}
+
+    {history.length > 1 && <div className="aiv-history">
+      <h3>Mention rate over time</h3>
+      <LineChart label="Mention rate (%)" unit="%" points={[...history].reverse().map((item) => { const t = item.summary.reduce((acc, s) => ({ answered: acc.answered + s.answered, mentioned: acc.mentioned + s.mentioned }), { answered: 0, mentioned: 0 }); return { label: new Date(item.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), value: pct(t.mentioned, t.answered) }; })} />
+      <p className="aiv-note">Runs with different questions or engines are not strictly comparable; keep the same questions to track change.</p>
     </div>}
 
     {history.length > 0 && <div className="aiv-history">

@@ -48,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/visibility", label: "AI visibility" },
     ] },
     { key: "google", label: "Google Search", icon: "google", children: [
+      { href: "/dashboard/google/history", label: "Search Console history" },
       { href: "/dashboard/google/search", label: "Search launcher" },
       { href: "/dashboard/google/tips", label: "SEO tips" },
       { href: "/dashboard/google/settings", label: "Console settings" },

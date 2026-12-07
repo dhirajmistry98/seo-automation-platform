@@ -1,4 +1,6 @@
 import { incompleteSchema } from "./schema-fields.ts";
+import { pageChecks } from "./audit-checks/page.ts";
+import { contentFingerprint, type RedirectHop } from "./audit-checks/site.ts";
 export type SeoIssue = {
   ruleId: string;
   title: string;
@@ -36,6 +38,10 @@ export type AuditedPage = {
   hreflang: Array<{ language: string; url: string }>;
   cmsDetection: CmsDetection | null;
   healthScore?: { score: number; components: Record<string, number> };
+  /** Redirects followed before reaching finalUrl, oldest first. Empty when the URL answered directly. */
+  redirectChain?: RedirectHop[];
+  /** Fingerprint of the visible text, used to find duplicate pages. */
+  content?: { hash: string; words: number };
   issues: SeoIssue[];
 };
 
@@ -233,7 +239,9 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   const incomplete = incompleteSchema(structuredData);
   if (incomplete.length) issues.push(issue("schema.required_missing", "Structured data is missing required fields", "critical", "Google cannot use a rich result item that lacks a required field.", "Add the missing fields to the JSON-LD, then check the page in Google's Rich Results Test.", `${incomplete.length} item${incomplete.length === 1 ? "" : "s"}: ${incomplete.slice(0, 5).join("; ")}`));
   if (new URL(finalUrl).protocol === "http:") issues.push(issue("technical.https_missing", "Page is not served over HTTPS", "warning", "This page is served over an unencrypted HTTP connection.", "Enable HTTPS and redirect public HTTP requests to the secure URL.", finalUrl));
-  return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks, externalLinks, images, structuredData, searchSignals, hreflang, cmsDetection, issues };
+  issues.push(...pageChecks({ html, finalUrl, headers, title, h1s: h1s.map((h) => h.text), canonical, structuredDataCount: structuredData.length, externalLinkCount: externalLinks.length }));
+  const content = contentFingerprint(html);
+  return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks, externalLinks, images, structuredData, searchSignals, hreflang, cmsDetection, content, issues };
 }
 
 export const DEEP_PAGE_DEPTH = 3;
@@ -341,7 +349,7 @@ export function addCrossPageIssues(pages: AuditedPage[]) {
 }
 
 const scoreCategories = [
-  { key: "technical", matches: (id: string) => id === "technical.http_error" || id === "technical.mixed_content" || id.startsWith("technical.url_") || id.startsWith("technical.server") || id.startsWith("technical.https") || id.startsWith("technical.redirect") },
+  { key: "technical", matches: (id: string) => id === "technical.http_error" || id === "technical.mixed_content" || id.startsWith("technical.url_") || id.startsWith("technical.server") || id.startsWith("technical.https") || id.startsWith("technical.redirect") || id.startsWith("external.") || ["technical.doctype_missing", "technical.meta_refresh", "technical.html_large", "technical.render_blocking", "technical.too_many_resources", "technical.compression_missing", "technical.hsts_missing", "technical.deprecated_html"].includes(id) },
   { key: "onPage", matches: (id: string) => id.startsWith("metadata.") || id.startsWith("headings.") || id.startsWith("images.") || id.startsWith("schema.") },
   { key: "indexabilityAndCrawlability", matches: (id: string) => id.startsWith("indexability.") || id.startsWith("technical.noindex") || id === "technical.nofollow" || id.startsWith("hreflang.") || id.startsWith("technical.canonical") || id.startsWith("technical.robots") || id.startsWith("technical.sitemap") || id.startsWith("technical.duplicate") },
   { key: "content", matches: (id: string) => id.startsWith("content.") },
@@ -360,14 +368,14 @@ export function getPageHealthScore(page: AuditedPage) {
 }
 
 /** Every check that can raise an error or a warning. A test keeps these in step with the rules above. */
-export const ERROR_CHECKS = ["headings.h1_missing", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
-export const WARNING_CHECKS = ["headings.empty", "headings.h1_multiple", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.description_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "technical.noindex"];
+export const ERROR_CHECKS = ["technical.canonical_broken", "technical.redirect_loop", "headings.h1_missing", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
+export const WARNING_CHECKS = ["content.duplicate", "content.placeholder_text", "external.broken_link", "metadata.description_multiple", "metadata.title_multiple", "technical.canonical_redirect", "technical.doctype_missing", "technical.html_large", "technical.meta_refresh", "technical.redirect_chain", "technical.sitemap_bad_url", "technical.sitemap_not_found", "headings.empty", "headings.h1_multiple", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.description_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "technical.noindex"];
 const ERROR_WEIGHT = 3;
-export const SCORE_VERSION = "seo-health-v5";
+export const SCORE_VERSION = "seo-health-v6";
 
 /** Weighted checks one page failed. A page that returns an error passed nothing. Notices cost nothing. */
 function failedWeight(page: AuditedPage, total: number) {
-  if (page.issues.some((item) => item.ruleId === "technical.http_error")) return total;
+  if (page.issues.some((item) => item.ruleId === "technical.http_error" || item.ruleId === "technical.redirect_loop")) return total;
   const failed = (severity: SeoIssue["severity"]) => new Set(page.issues.filter((item) => item.severity === severity).map((item) => item.ruleId)).size;
   return Math.min(total, failed("critical") * ERROR_WEIGHT + failed("warning"));
 }

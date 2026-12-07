@@ -221,6 +221,8 @@ export function SiteIssueManager({ domain, auditId, canManage }: { domain: strin
   const [busyId, setBusyId] = useState("");
   const [issueNote, setIssueNote] = useState<{ id: string; text: string } | null>(null);
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const excludedPath = `/api/sites/${encodeURIComponent(domain)}/excluded-checks`;
   const issuePath = `/api/sites/${encodeURIComponent(domain)}/issues${auditId ? `?auditId=${encodeURIComponent(auditId)}` : ""}`;
 
   const load = useCallback(async () => {
@@ -249,6 +251,28 @@ export function SiteIssueManager({ domain, auditId, canManage }: { domain: strin
     }).catch((err) => { if (active) setMessage(err instanceof Error ? err.message : "Could not load issues."); });
     return () => { active = false; };
   }, [domain, issuePath]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(excludedPath, { cache: "no-store" }).then((r) => r.ok ? readJson(r) : { excludedChecks: [] })
+      .then((data) => { if (active) setExcluded(Array.isArray(data.excludedChecks) ? data.excludedChecks : []); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [excludedPath]);
+
+  /** Turns a check off (or back on) for this website. It applies from the next audit. */
+  async function setCheck(ruleId: string, off: boolean) {
+    const next = off ? [...new Set([...excluded, ruleId])] : excluded.filter((id) => id !== ruleId);
+    setBusyId(ruleId); setMessage("");
+    try {
+      const response = await fetch(excludedPath, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ excludedChecks: next }) });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Could not save the setting.");
+      setExcluded(data.excludedChecks || []);
+      setMessage(off ? "Check turned off. The next audit will skip it." : "Check turned back on. The next audit will include it.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the setting."); }
+    finally { setBusyId(""); }
+  }
 
   async function change(issue: Issue, action: "resolve" | "ignore" | "reopen") {
     setBusyId(issue._id); setMessage(""); setIssueNote(null);
@@ -330,6 +354,9 @@ export function SiteIssueManager({ domain, auditId, canManage }: { domain: strin
                         <button type="button" disabled={busyId === issue._id} onClick={() => change(issue, "ignore")}>
                           <CircleOff size={12} /> Ignore
                         </button>
+                        {issue.ruleId && !excluded.includes(issue.ruleId) && <button type="button" disabled={busyId === issue.ruleId} onClick={() => setCheck(issue.ruleId!, true)} title="Skip this check on every page in future audits">
+                          <CircleOff size={12} /> Turn off this check
+                        </button>}
                       </>
                     ) : (
                       <button type="button" disabled={busyId === issue._id} onClick={() => change(issue, "reopen")}>
@@ -344,6 +371,10 @@ export function SiteIssueManager({ domain, auditId, canManage }: { domain: strin
             ))}
           </div>
         )}
+        {excluded.length > 0 && <div className="site-issue-excluded">
+          <strong>Checks turned off ({excluded.length})</strong>
+          <ul>{excluded.map((id) => <li key={id}><code>{id}</code>{canManage && <button type="button" disabled={busyId === id} onClick={() => setCheck(id, false)}><RotateCcw size={12} /> Turn on</button>}</li>)}</ul>
+        </div>}
         {message && <p className="site-control-message" role="status">{message}</p>}
       </div>
     </details>

@@ -5,10 +5,37 @@ export { DEEP_PAGE_DEPTH, EXCESSIVE_LINKS, clickDepths, normalizeInternalUrl };
 
 export type LinkPage = { url: string; title: string; internalLinks: string[]; status?: number };
 
-export type PageLinkStats = { url: string; title: string; depth: number | null; inbound: number; outbound: number };
+export type PageLinkStats = { url: string; title: string; depth: number | null; inbound: number; outbound: number; linkRank: number };
+
+/**
+ * Internal Link Rank: PageRank over the site's own links (damping 0.85, 40 rounds), scaled so the strongest
+ * page is 100. Like Semrush's Internal LinkRank, it shows which pages your own linking makes most important.
+ * Pages with no links out share their weight with every page, as in the original PageRank.
+ */
+export function internalLinkRank(pages: LinkPage[]): Map<string, number> {
+  const keys = [...new Set(pages.flatMap((page) => { const key = normalizeInternalUrl(page.url); return key ? [key] : []; }))];
+  const index = new Map(keys.map((key, i) => [key, i]));
+  const out = keys.map(() => new Set<number>());
+  for (const page of pages) {
+    const from = index.get(normalizeInternalUrl(page.url) ?? "");
+    if (from === undefined) continue;
+    for (const link of page.internalLinks) { const to = index.get(normalizeInternalUrl(link) ?? ""); if (to !== undefined && to !== from) out[from].add(to); }
+  }
+  const size = keys.length, damping = 0.85;
+  let rank = keys.map(() => 1 / size);
+  for (let round = 0; round < 40; round++) {
+    const dangling = rank.reduce((sum, value, i) => out[i].size ? sum : sum + value, 0);
+    const next = keys.map(() => (1 - damping) / size + damping * dangling / size);
+    rank.forEach((value, i) => { for (const to of out[i]) next[to] += damping * value / out[i].size; });
+    rank = next;
+  }
+  const top = Math.max(...rank, 0);
+  return new Map(keys.map((key, i) => [key, top ? Math.round(rank[i] / top * 100) : 0]));
+}
 
 export function analyzeInternalLinks(pages: LinkPage[]) {
   const depths = clickDepths(pages);
+  const ranks = internalLinkRank(pages);
   const keys = new Set(pages.flatMap((page) => { const key = normalizeInternalUrl(page.url); return key ? [key] : []; }));
   const inboundFrom = new Map<string, Set<string>>();
   for (const page of pages) {
@@ -21,7 +48,7 @@ export function analyzeInternalLinks(pages: LinkPage[]) {
   }
   const stats: PageLinkStats[] = pages.map((page) => {
     const key = normalizeInternalUrl(page.url) ?? page.url;
-    return { url: page.url, title: page.title, depth: depths.get(key) ?? null, inbound: inboundFrom.get(key)?.size ?? 0, outbound: new Set(page.internalLinks.map(normalizeInternalUrl).filter((link): link is string => !!link && link !== key)).size };
+    return { url: page.url, title: page.title, depth: depths.get(key) ?? null, inbound: inboundFrom.get(key)?.size ?? 0, linkRank: ranks.get(key) ?? 0, outbound: new Set(page.internalLinks.map(normalizeInternalUrl).filter((link): link is string => !!link && link !== key)).size };
   });
   const root = stats[0];
   const rest = stats.slice(1);
@@ -35,6 +62,7 @@ export function analyzeInternalLinks(pages: LinkPage[]) {
     deep: stats.filter((page) => page.depth !== null && page.depth > DEEP_PAGE_DEPTH).sort((a, b) => (b.depth ?? 0) - (a.depth ?? 0)),
     excessive: stats.filter((page) => page.outbound > EXCESSIVE_LINKS).sort((a, b) => b.outbound - a.outbound),
     topLinked: [...rest].sort((a, b) => b.inbound - a.inbound).slice(0, 10),
+    topRanked: [...stats].sort((a, b) => b.linkRank - a.linkRank).slice(0, 20),
     inboundDistribution, depthDistribution,
     suggestions: suggestLinks(pages, stats),
   };

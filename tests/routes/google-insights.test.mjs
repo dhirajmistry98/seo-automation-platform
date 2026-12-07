@@ -76,7 +76,7 @@ test("insights route: sends country and device filters, ignores junk, and return
   const calls = fake((u, body) => ({ rows: [{ keys: body.dimensions.length === 2 ? ["2026-01-01", "seo audit"] : ["seo audit"], clicks: 3, impressions: 30, position: 4 }] }));
   try {
     const out = await json(await call(insights, { days: 90, country: "IND", device: "MOBILE" }));
-    assert.equal(calls.length, 6);
+    assert.equal(calls.length, 7); // includes the query+page call for tracked keywords' ranking pages
     assert.deepEqual(calls[0].body.dimensionFilterGroups[0].filters.map((f) => f.expression), ["ind", "MOBILE"]);
     assert.equal(calls.find((c) => c.body.dimensions[0] === "country").body.dimensionFilterGroups, undefined);
     assert.equal(out.tracked[0].position, 4);

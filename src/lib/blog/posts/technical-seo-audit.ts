@@ -13,7 +13,7 @@ export const technicalSeoAudit: BlogPost = {
   updatedAt: "2026-12-04",
   takeaways: [
     "Verify your site, then select Run site audit in SEO tools. Progress shows live and you can cancel a running crawl.",
-    "Findings are grouped as critical, warning or notice, with an SEO Health score and a data-confidence note.",
+    "Findings are grouped as critical, warning or notice, with a clean-page rate and a crawl coverage note.",
     "Fix indexing blockers first (noindex, HTTP errors, canonical problems), then links, then metadata.",
     "Schedule weekly or monthly audits so new problems are caught early.",
   ],
@@ -33,7 +33,7 @@ export const technicalSeoAudit: BlogPost = {
     { type: "callout", title: "The crawler respects robots.txt", text: "Pages blocked by your robots.txt are skipped and listed as skipped, so you can confirm you are blocking only what you intend to." },
 
     { type: "h2", id: "score", text: "Understanding your SEO Health score" },
-    { type: "p", text: "The score summarizes the issues found across crawled pages, weighted by severity. Next to it, SEO Studio shows a **data confidence** percentage: if some pages couldn't be fetched, confidence drops and the note tells you why. Use the score to track progress over time, but prioritize by severity, not by chasing a number." },
+    { type: "p", text: "SEO Health is the percentage of crawled HTML pages with no critical error or warning: clean pages divided by crawled pages, multiplied by 100. Notices remain in the findings list. The report shows how many URLs the crawler fetched and how many failed or were blocked; it cannot judge pages it did not reach. Compare scores only between audits using the same score version and a similar crawl scope." },
 
     { type: "h2", id: "checks", text: "What the audit checks" },
     { type: "table", head: ["Area", "Examples of findings"], rows: [

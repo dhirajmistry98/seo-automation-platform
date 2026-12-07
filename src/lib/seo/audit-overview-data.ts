@@ -3,7 +3,7 @@ import { buildAuditOverview, type Counts, type PageLite } from "@/lib/seo/audit-
 import { completedAudits } from "@/lib/seo/audit-history";
 
 type Site = { organizationId: unknown; domain: string; rankTrackingCountryCode?: string; rankTrackingCountryName?: string };
-type AuditDoc = { auditId: string; score?: number; scoreVersion?: string; issueCounts?: Counts; pageCount?: number; completedAt?: Date; skippedByRobots?: number };
+type AuditDoc = { auditId: string; score?: number; cleanPages?: number; affectedPages?: number; scoreVersion?: string; issueCounts?: Counts; pageCount?: number; completedAt?: Date; skippedByRobots?: number };
 
 const validCounts = (value: unknown): value is Counts => !!value && typeof value === "object" && ["critical", "warning", "notice"].every((key) => Number.isFinite((value as Record<string, unknown>)[key]));
 
@@ -61,7 +61,7 @@ export async function loadAuditOverview(db: Db, site: Site) {
   const geographies = [...domainsByCountry.values()].map(({ country, domains }) => ({ country, referringDomains: domains.size }))
     .sort((a, b) => b.referringDomains - a.referringDomains || a.country.localeCompare(b.country)).slice(0, 5);
   return {
-    score: latest.score, scoreVersion: latest.scoreVersion ?? null, counts: latest.issueCounts, completedAt: latest.completedAt ?? null, previousCompletedAt: audits[1]?.completedAt ?? null, pageCount: Number(latest.pageCount) || lite.length,
+    score: latest.score, cleanPages: typeof latest.cleanPages === "number" ? latest.cleanPages : null, affectedPages: typeof latest.affectedPages === "number" ? latest.affectedPages : null, scoreVersion: latest.scoreVersion ?? null, counts: latest.issueCounts, completedAt: latest.completedAt ?? null, previousCompletedAt: audits[1]?.completedAt ?? null, pageCount: Number(latest.pageCount) || lite.length,
     pagesSampled: lite.length, previousScore: audits[1]?.scoreVersion === latest.scoreVersion && typeof audits[1]?.score === "number" ? audits[1].score : null,
     history: audits.filter((audit) => audit.scoreVersion === latest.scoreVersion && typeof audit.score === "number" && audit.completedAt).reverse().map((audit) => ({ date: audit.completedAt as Date, score: audit.score as number })),
     speed: { mobile: speed("mobile"), desktop: speed("desktop") },

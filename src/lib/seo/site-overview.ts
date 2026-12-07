@@ -2,18 +2,18 @@
  * Per-site SEO overview. Pure functions over data the app already stores.
  * Every score names its inputs. Anything that needs a paid data source is reported as missing, never estimated.
  */
-import { expectedCtr, type QueryRow } from "@/lib/seo/keyword-strategy";
+import type { QueryRow } from "@/lib/seo/keyword-strategy";
 import { buildIdeas } from "@/lib/seo/ideas";
 
 export type OverviewInput = {
-  audit: { score: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; completedAt?: string | Date | null } | null;
+  audit: { score: number; cleanPages?: number | null; scoreVersion?: string | null; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; completedAt?: string | Date | null } | null;
   healthHistory: Array<{ date: string | Date; score: number }>;
-  search: { queries: QueryRow[]; history: Array<{ date: string | Date; clicks: number; impressions: number; keywords?: number }>; startDate?: string | null; endDate?: string | null; fetchedAt?: string | Date | null } | null;
+  search: { queries: QueryRow[]; history: Array<{ date: string | Date; clicks: number; impressions: number; keywords?: number }>; totalClicks?: number | null; totalImpressions?: number | null; totalPosition?: number | null; totalsSource?: "date" | "query_rows"; startDate?: string | null; endDate?: string | null; fetchedAt?: string | Date | null } | null;
   ga4: Record<string, { current: number; previous: number; changePercent: number | null }> | null;
   speed: { mobile: number | null; desktop: number | null; history: Array<{ date: string | Date; performance: number }>; metrics?: Partial<Record<"mobile" | "desktop", Record<string, string>>> };
   competitors?: string[];
   readiness: { geo: number; aeo: number; llmo: number; eeat: number } | null;
-  answers: { answered: number; mentioned: number; cited: number } | null;
+  answers: { answered: number; mentioned: number; cited: number; checkedAt?: string | Date | null; platforms?: Array<{ label: string }> } | null;
   openIssues: Array<{ title: string; severity: string; ruleId?: string; pageUrl?: string }>;
   strategy: { quickWins: number; contentGaps: number } | null;
 };
@@ -21,12 +21,12 @@ export type OverviewInput = {
 const clamp = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
 const avg = (values: number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
 
-/** Share of the click potential captured: impression-weighted expected CTR at each query's position, against ranking first for all of them. */
+/** Share of reported query impressions on queries whose average Google position was in the top 10. */
 export function searchVisibilityScore(queries: QueryRow[]) {
   const total = queries.reduce((sum, row) => sum + Math.max(0, row.impressions), 0);
   if (!total) return null;
-  const captured = queries.reduce((sum, row) => sum + Math.max(0, row.impressions) * expectedCtr(row.position || 100), 0);
-  return clamp((captured / (total * expectedCtr(1))) * 100);
+  const topTen = queries.reduce((sum, row) => sum + (row.position > 0 && row.position <= 10 ? Math.max(0, row.impressions) : 0), 0);
+  return clamp((topTen / total) * 100);
 }
 
 export function rankingDistribution(queries: QueryRow[]) {
@@ -38,17 +38,10 @@ export function rankingDistribution(queries: QueryRow[]) {
   return buckets;
 }
 
-const WEIGHTS = { health: 35, search: 25, speed: 20, ai: 20 } as const;
-
-/** One headline number: a weighted mean of whichever parts have data, with the share of weight that was available. */
-export function performanceScore(parts: { health: number | null; search: number | null; speed: number | null; ai: number | null }) {
-  let sum = 0, weight = 0;
-  for (const key of Object.keys(WEIGHTS) as Array<keyof typeof WEIGHTS>) {
-    const value = parts[key];
-    if (typeof value === "number") { sum += value * WEIGHTS[key]; weight += WEIGHTS[key]; }
-  }
-  const total = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
-  return { score: weight ? clamp(sum / weight) : null, coverage: Math.round((weight / total) * 100) };
+/** Count saved measurement types instead of averaging unrelated scores into one index. */
+export function sourceCoverage(parts: { audit: boolean; search: boolean; analytics: boolean; speed: boolean; aiAnswers: boolean }) {
+  const available = Object.values(parts).filter(Boolean).length;
+  return { available, total: 5 };
 }
 
 export type Recommendation = { severity: "high" | "medium" | "low"; title: string; detail: string; href: string };
@@ -61,13 +54,14 @@ export function buildOverview(input: OverviewInput) {
   const speedScore = speedValues.length ? clamp(avg(speedValues) ?? 0) : null;
   const readinessScore = readiness ? clamp((readiness.geo + readiness.aeo + readiness.llmo) / 3) : null;
   const mentionScore = answers && answers.answered > 0 ? clamp((answers.mentioned / answers.answered) * 100) : null;
-  const aiScore = readinessScore === null && mentionScore === null ? null : clamp(avg([readinessScore, mentionScore].filter((value): value is number => value !== null)) ?? 0);
+  const aiScore = mentionScore;
   const health = audit ? clamp(audit.score) : null;
-  const overall = performanceScore({ health, search: searchScore, speed: speedScore, ai: aiScore });
+  const coverage = sourceCoverage({ audit: health !== null, search: search !== null, analytics: ga4 !== null, speed: speedScore !== null, aiAnswers: answers !== null && answers.answered > 0 });
 
-  const clicks = queries.reduce((sum, row) => sum + row.clicks, 0);
-  const impressions = queries.reduce((sum, row) => sum + row.impressions, 0);
-  const weightedPosition = impressions ? queries.reduce((sum, row) => sum + row.position * row.impressions, 0) / impressions : null;
+  const clicks = search?.totalClicks ?? queries.reduce((sum, row) => sum + row.clicks, 0);
+  const impressions = search?.totalImpressions ?? queries.reduce((sum, row) => sum + row.impressions, 0);
+  const queryImpressions = queries.reduce((sum, row) => sum + row.impressions, 0);
+  const weightedPosition = search?.totalPosition ?? (queryImpressions ? queries.reduce((sum, row) => sum + row.position * row.impressions, 0) / queryImpressions : null);
 
   const issueTitles = new Map<string, { title: string; severity: string; count: number }>();
   for (const issue of input.openIssues) {
@@ -96,22 +90,22 @@ export function buildOverview(input: OverviewInput) {
   if (audit && audit.issueCounts.warning > 0) add({ severity: "medium", title: `Review ${audit.issueCounts.warning} warning${audit.issueCounts.warning === 1 ? "" : "s"}`, detail: "Warnings are not blocking but usually point to easy on-page gains.", href: "/dashboard/tools/action-plan" });
   if (input.strategy?.quickWins) add({ severity: "medium", title: `${input.strategy.quickWins} queries are close to the top 3`, detail: "These rank 4–20 with real impressions. Improving their pages is usually the fastest win.", href: "/dashboard/strategy" });
   if (input.strategy?.contentGaps) add({ severity: "medium", title: `${input.strategy.contentGaps} search topics have no matching page`, detail: "People find you for these topics but no page targets them. Create or expand a page for each.", href: "/dashboard/strategy" });
-  if (!answers) add({ severity: "low", title: "Check your visibility in Gemini", detail: "No AI answer check has been run yet.", href: "/dashboard/visibility" });
-  else if (answers.answered > 0 && answers.mentioned === 0) add({ severity: "medium", title: "Gemini does not mention your brand", detail: "None of the checked questions named you. Improve entity clarity, FAQs and structured data, then check again.", href: "/dashboard/visibility" });
+  if (!answers) add({ severity: "low", title: "Check AI answer mentions", detail: "No provider-backed AI answer check has been run yet.", href: "/dashboard/visibility" });
+  else if (answers.answered > 0 && answers.mentioned === 0) add({ severity: "medium", title: "Checked AI answers do not mention your brand", detail: "None of the sampled answers named you. Review the questions and source links, then check again later.", href: "/dashboard/visibility" });
   if (readiness && readinessScore !== null && readinessScore < 50) add({ severity: "medium", title: `AI search readiness is low (${readinessScore})`, detail: "Content and technical signals that help AI answers cite you are weak. Open the readiness report.", href: "/dashboard/visibility" });
   const order = { high: 0, medium: 1, low: 2 };
   recommendations.sort((a, b) => order[a.severity] - order[b.severity]);
 
   const missing = [
     ...(!audit ? ["Site audit"] : []), ...(!search ? ["Search Console"] : []), ...(!ga4 ? ["Google Analytics (GA4)"] : []),
-    ...(speedScore === null ? ["PageSpeed"] : []), ...(!readiness ? ["AI readiness report"] : []), ...(!answers ? ["Gemini visibility check"] : []),
+    ...(speedScore === null ? ["PageSpeed"] : []), ...(!readiness ? ["AI readiness report"] : []), ...(!answers ? ["AI answer check"] : []),
   ];
 
   return {
-    scores: { performance: overall.score, performanceCoverage: overall.coverage, health, searchVisibility: searchScore, speed: speedScore, aiVisibility: aiScore, readiness: readinessScore, mentionRate: mentionScore },
-    search: search ? { clicks, impressions, ctr: impressions ? Math.round((clicks / impressions) * 1000) / 10 : 0, averagePosition: weightedPosition === null ? null : Math.round(weightedPosition * 10) / 10, keywords: queries.length, queries, distribution: rankingDistribution(queries), clicksChange, startDate: search.startDate ?? null, endDate: search.endDate ?? null, fetchedAt: search.fetchedAt ?? null } : null,
+    scores: { performance: null, sourcesAvailable: coverage.available, sourcesTotal: coverage.total, health, searchVisibility: searchScore, speed: speedScore, aiVisibility: aiScore, readiness: readinessScore, mentionRate: mentionScore },
+    search: search ? { clicks, impressions, totalsSource: search.totalsSource ?? "query_rows", ctr: impressions ? Math.round((clicks / impressions) * 1000) / 10 : 0, averagePosition: weightedPosition === null ? null : Math.round(weightedPosition * 10) / 10, keywords: queries.length, queries, distribution: rankingDistribution(queries), clicksChange, startDate: search.startDate ?? null, endDate: search.endDate ?? null, fetchedAt: search.fetchedAt ?? null } : null,
     traffic: ga4 ? { sessions: ga4.sessions ?? null, users: ga4.activeUsers ?? null, engaged: ga4.engagedSessions ?? null, conversions: ga4.conversions ?? null } : null,
-    technical: audit ? { counts: audit.issueCounts, pageCount: audit.pageCount, completedAt: audit.completedAt ?? null, topIssues } : null,
+    technical: audit ? { counts: audit.issueCounts, cleanPages: audit.cleanPages ?? null, scoreVersion: audit.scoreVersion ?? null, pageCount: audit.pageCount, completedAt: audit.completedAt ?? null, topIssues } : null,
     speed: { mobile: speed.mobile, desktop: speed.desktop, metrics: speed.metrics ?? {} },
     competitors: (input.competitors ?? []).filter((item) => typeof item === "string" && item).slice(0, 10),
     ai: { readiness, answers },

@@ -43,9 +43,11 @@ export function sourceMatchesDomain(source: Source, domain: string) {
 }
 
 export function evaluateAnswer(text: string, sources: Source[], brand: string, domain: string, competitors: string[]) {
-  const lower = text.toLowerCase();
   const brandName = brand.trim().toLowerCase();
-  const mentioned = (brandName.length >= 3 && lower.includes(brandName)) || lower.includes(normalizeHost(domain));
+  const host = normalizeHost(domain);
+  const brandMentioned = brandName.length >= 3 && new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(brandName)}(?=$|[^\\p{L}\\p{N}])`, "iu").test(text);
+  const domainMentioned = Boolean(host) && new RegExp(`(^|[^a-z0-9.-])${escapeRegex(host)}(?=$|[^a-z0-9.-])`, "i").test(text);
+  const mentioned = brandMentioned || domainMentioned;
   const cited = sources.some((source) => sourceMatchesDomain(source, domain));
   const found = competitors.map(normalizeHost).filter((host) => host && host !== normalizeHost(domain) && (namesDomain(text, host) || sources.some((source) => sourceMatchesDomain(source, host))));
   return { mentioned, cited, competitors: [...new Set(found)] };

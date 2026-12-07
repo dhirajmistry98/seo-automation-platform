@@ -77,7 +77,11 @@ export async function POST(request: Request, context: Context) {
   const summary = summarize(results);
   const voice = shareOfVoice(results, domain);
   const now = new Date();
-  await db.collection("ai_visibility_runs").insertOne({ organizationId: website.organizationId, websiteDomain: domain, userId: session.user.id, brand, createdAt: now, questionCount: questions.length, summary, results }).catch(() => undefined);
+  try {
+    await db.collection("ai_visibility_runs").insertOne({ organizationId: website.organizationId, websiteDomain: domain, userId: session.user.id, brand, createdAt: now, questionCount: questions.length, summary, results });
+  } catch {
+    return fail("AI answers were received but the check could not be saved. Try again.", 503);
+  }
   // Same shape the dashboard overview already reads, so its AI card shows the latest multi-engine check.
   const answered = results.filter((row) => row.answered);
   await db.collection("ai_answer_reports").insertOne({ organizationId: website.organizationId, websiteDomain: domain, brand, createdAt: now, summary: { answered: answered.length, mentioned: answered.filter((row) => row.mentioned).length, cited: answered.filter((row) => row.cited).length, platforms: summary.filter((item) => item.answered).map((item) => ({ label: item.label })) } }).catch(() => undefined);

@@ -160,6 +160,15 @@ test("ai visibility: look-alike domains are not citations and absent brands are 
   } finally { calls.restore(); }
 }));
 
+test("ai visibility: a brand substring inside another name is not a mention", withKeys({ PERPLEXITY_API_KEY: KEYS.PERPLEXITY_API_KEY }, async () => {
+  setup();
+  const calls = fakeFetch(() => ({ choices: [{ message: { content: "Example Company sells furniture." } }], citations: [] }));
+  try {
+    const r = (await json(await post({ questions: Q }))).results[0];
+    assert.equal(r.mentioned, false);
+  } finally { calls.restore(); }
+}));
+
 test("ai visibility: competitor mentions give a share of voice", withKeys({ PERPLEXITY_API_KEY: KEYS.PERPLEXITY_API_KEY }, async () => {
   setup({ site: { competitorDomains: ["rival.com", "other.io"] } });
   const calls = fakeFetch(() => ({ choices: [{ message: { content: "Rival and Example Co both work; rival.com is cheaper." } }], citations: [] }));

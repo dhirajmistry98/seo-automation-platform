@@ -1,5 +1,5 @@
 export const faqs = [
-  ["How are SEO Health and Authority different?", "SEO Health is based on documented technical and on-page rules. The SEO Authority Index is a separate proprietary measure and is not equivalent to third-party scores."],
+  ["How are SEO Health and Authority different?", "SEO Health is the percentage of crawled pages without critical errors or warnings. The SEO Authority Index is a separate proprietary estimate and is not equivalent to third-party scores."],
   ["What does AI visibility mean in this workspace?", "GEO, AEO and LLMO readiness scores describe technical and content-structure signals found in your latest crawl. AI mention reports are separate third-party snapshots. Neither type guarantees rankings, citations or answers in an AI product."],
   ["How do I begin local SEO for a location anywhere in the world?", "Add and verify your website, then choose a country and a provider-supported city or region with the matching language in website settings or research. Location availability and metrics depend on the data provider; some reports are country-level and some services cover only selected markets."],
   ["Can I use the application without WordPress?", "Yes. The application is designed as a central SEO workspace. WordPress is only needed for direct site management through the plugin."],

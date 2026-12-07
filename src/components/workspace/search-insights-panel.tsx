@@ -229,15 +229,15 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
         </p>
         {tab === "Positions" && <>
           <div className="gin-grid">
-            <article className="gin-stat"><small>Visibility</small><RingScore value={data.totals.visibility} suffix="%" label="Visibility" size={72} /><em>previous {data.previousTotals.visibility ?? "—"}{data.previousTotals.visibility === null ? "" : "%"}</em></article>
+            <article className="gin-stat"><small>Top-10 query impression share</small><RingScore value={data.totals.visibility} suffix="%" label="Top-10 query impression share" size={72} /><em>previous {data.previousTotals.visibility ?? "—"}{data.previousTotals.visibility === null ? "" : "%"}</em></article>
             <Stat label="Clicks" value={data.totals.clicks} before={data.previousTotals.clicks} />
             <Stat label="Impressions" value={data.totals.impressions} before={data.previousTotals.impressions} />
             <Stat label="Average position" value={data.totals.position} before={data.previousTotals.position} lowerIsBetter />
             <Stat label="Keywords" value={data.totals.keywords} before={data.previousTotals.keywords} />
           </div>
-          <p className="gin-empty">These totals cover up to 5,000 reported queries per period. Visibility estimates the share of possible clicks captured at their average positions.</p>
+          <p className="gin-empty">These totals cover up to 5,000 reported queries per period. The share counts impressions on queries whose average Google position was 1–10; it is not a predicted click rate.</p>
           <div className="gin-grid is-wide">
-            <article className="gin-card"><LineChart points={data.trend.map((d) => ({ label: d.date.slice(5), value: d.visibility ?? 0 }))} label="Daily visibility" unit="%" /></article>
+            <article className="gin-card"><LineChart points={data.trend.map((d) => ({ label: d.date.slice(5), value: d.visibility ?? 0 }))} label="Daily top-10 query share" unit="%" /></article>
             <article className="gin-card"><LineChart points={data.trend.map((d) => ({ label: d.date.slice(5), value: d.clicks }))} label="Daily clicks" /></article>
           </div>
           {data.trendTruncated && <p className="gin-empty">Your site has more data than one request returns, so the daily trend covers the first 25,000 rows.</p>}

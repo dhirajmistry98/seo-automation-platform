@@ -188,7 +188,7 @@ test("hreflang audit checks reciprocal links and tolerates malformed alternate U
   assert.ok(source.issues.some((item) => item.ruleId === "hreflang.return_missing"));
 });
 
-test("page health scores expose weighted categories based on page-level findings", () => {
+test("page health reports whether critical or warning checks failed", () => {
   const page = auditHtml("https://site.test/", "https://site.test/", 200,
     "<html><head><title>Site home page with a useful title</title><meta name='description' content='A useful summary for this public website and its visitors.'></head><body><h1>Home</h1><h2>Section</h2></body></html>", new Headers());
   const score = getPageHealthScore(page);
@@ -197,13 +197,15 @@ test("page health scores expose weighted categories based on page-level findings
   assert.equal(score.components.externalLinkQuality, undefined, "unmeasured link quality must not add free score points");
 });
 
-test("site health reflects repeated warnings and reports attempted URL fetch coverage", () => {
+test("site health is the exact share of crawled pages without critical errors or warnings", () => {
   const pages = Array.from({ length: 100 }, (_, index) => ({
     url: `https://site.test/${index}`,
     issues: index < 26 ? [{ ruleId: "metadata.description_missing", severity: "warning" }] : [],
   }));
   const score = getHealthScoreDetails(pages, { failedPages: 20 });
-  assert.ok(score.score < 95, `26 affected pages should not still score ${score.score}`);
+  assert.equal(score.score, 74);
+  assert.equal(score.cleanPages, 74);
+  assert.equal(score.affectedPages, 26);
   assert.equal(score.confidence, 83);
   assert.match(score.confidenceNote, /20 failed/);
 });

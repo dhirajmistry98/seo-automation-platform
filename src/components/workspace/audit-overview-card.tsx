@@ -70,14 +70,15 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     <header className="aud-head"><div><p className="workspace-eyebrow"><span /> SITE AUDIT</p><h2>{domain}</h2></div>
       <p>Saved crawl from {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}. <a href="#audit-progress">Run audit again to check the live site.</a></p></header>
 
-    {data.scoreVersion !== "seo-health-v3" && <p className="aud-sub" role="status">This saved report uses the earlier scoring method. Run a new audit to calculate the updated score.</p>}
+    {data.scoreVersion !== "seo-health-v4" && <p className="aud-sub" role="status">This saved report uses an earlier scoring method. Run a new audit to calculate the observed clean-page rate.</p>}
 
     <div className="aud-top" id="audit-statistics">
       <article className="aud-card aud-health">
         <h3>Site health</h3>
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
+        {data.scoreVersion === "seo-health-v4" && data.cleanPages !== null && <small>{data.cleanPages} of {data.pageCount} crawled pages passed</small>}
         <small>{data.previousScore === null ? "No earlier result to compare" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
-        <small>Calculated from crawl checks, issue severity and affected pages. Search rankings are not part of this score.</small>
+        <small>Share of crawled pages without a critical error or warning. Notices and Search rankings are not part of this score.</small>
       </article>
       <div className="aud-tiles">
         <article className="aud-card aud-tile is-error"><h3>Critical errors</h3><strong>{counts.critical}</strong><Delta value={deltas?.critical ?? null} /></article>

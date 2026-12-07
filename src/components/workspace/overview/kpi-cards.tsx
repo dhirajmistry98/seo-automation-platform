@@ -6,7 +6,7 @@ export function KpiCards({ data }: { data: OverviewData }) {
   const { websites, openTaskCount, connectedCount, latestAudit } = data;
   const kpis = [
     { href: "/dashboard/websites", icon: Globe2, label: "WEBSITES", value: websites.length, note: websites.length ? "In your workspace" : "Add your first website" },
-    { href: "/dashboard/tools", icon: HeartPulse, label: "SEO HEALTH", value: latestAudit?.score ?? "—", note: latestAudit ? "Latest completed audit" : "Available after an audit" },
+    { href: latestAudit ? `/dashboard/tools/audit?site=${encodeURIComponent(latestAudit.websiteDomain)}` : "/dashboard/tools", icon: HeartPulse, label: "SEO HEALTH", value: latestAudit?.score ?? "—", note: latestAudit ? `${latestAudit.websiteDomain} · ${latestAudit.scoreVersion === "seo-health-v4" ? `${latestAudit.cleanPages ?? "—"}/${latestAudit.pageCount} clean pages` : "rerun for current method"}` : "Available after an audit" },
     { href: "/dashboard/tools", icon: ClipboardList, label: "OPEN TASKS", value: openTaskCount, note: openTaskCount ? "Need attention" : "No open tasks" },
     { href: "/dashboard/integrations", icon: Link2, label: "CONNECTED SOURCES", value: connectedCount || "—", note: connectedCount ? "Google data connections" : "Connect a reporting source" },
   ];

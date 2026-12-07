@@ -2,6 +2,7 @@ import { completedAudits } from "@/lib/seo/audit-history";
 import type { Db } from "mongodb";
 import { buildOverview, type OverviewInput } from "@/lib/seo/site-overview";
 import { loadKeywordStrategy } from "@/lib/seo/keyword-strategy-data";
+import { observedMentions, type MentionSummary } from "@/lib/ai/visibility/metrics";
 
 type Site = { organizationId?: unknown; domain?: unknown; name?: unknown; [key: string]: unknown };
 type Rows = Array<{ keys?: string[]; clicks?: number; impressions?: number; position?: number }>;
@@ -11,7 +12,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
   const domain = String(site.domain ?? "").toLowerCase();
   const scope = { organizationId: site.organizationId, websiteDomain: domain } as never;
   const safe = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, issues, strategy] = await Promise.all([
+  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, aiRuns, issues, strategy] = await Promise.all([
     safe(completedAudits(db, scope as object, 20), []),
     safe(db.collection("seo_scores").find(scope).sort({ scoredAt: -1 }).limit(20).toArray(), []),
     safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
@@ -19,19 +20,27 @@ export async function loadSiteOverview(db: Db, site: Site) {
     safe(db.collection("google_analytics_reports").find(scope).sort({ generatedAt: -1 }).limit(1).toArray(), []),
     safe(db.collection("pagespeed_results").find(scope).sort({ retrievedAt: -1 }).limit(30).project({ strategy: 1, categories: 1, retrievedAt: 1, labMetrics: 1 }).toArray(), []),
     safe(db.collection("seo_visibility_reports").find(scope).sort({ calculatedAt: -1 }).limit(1).project({ scores: 1 }).toArray(), []),
-    safe(db.collection("ai_answer_reports").find(scope).sort({ createdAt: -1 }).limit(1).project({ summary: 1 }).toArray(), []),
-    safe(db.collection("seo_issues").find({ ...(scope as object), status: "open" } as never).project({ title: 1, severity: 1, ruleId: 1, pageUrl: 1 }).limit(5000).toArray(), []),
+    safe(db.collection("ai_answer_reports").find(scope).sort({ createdAt: -1 }).limit(1).project({ summary: 1, createdAt: 1 }).toArray(), []),
+    safe(db.collection("ai_visibility_runs").find(scope).sort({ createdAt: -1 }).limit(1).project({ summary: 1, createdAt: 1 }).toArray(), []),
+    safe(db.collection("seo_issues").find({ ...(scope as object), status: "open" } as never).project({ title: 1, severity: 1, ruleId: 1, pageUrl: 1, auditId: 1 }).limit(5000).toArray(), []),
     safe(loadKeywordStrategy(db, site), null),
   ]);
 
 
   const latest = reports[0] as { rows?: Rows; startDate?: string; endDate?: string; generatedAt?: Date } | undefined;
-  const search: OverviewInput["search"] = latest?.rows?.length ? {
-    queries: latest.rows.flatMap((row) => row.keys?.[0] ? [{ query: String(row.keys[0]), clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 }] : []),
-    history: ((dateReports[0]?.rows ?? []) as Rows).flatMap((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.keys?.[0] || "") ? [{ date: row.keys![0], clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0 }] : []),
-    startDate: latest.startDate ?? null, endDate: latest.endDate ?? null,
-    // The older of the two saved reports, so a refresh runs when either is out of date.
-    fetchedAt: [latest.generatedAt, dateReports[0]?.generatedAt as Date | undefined].filter((date): date is Date => Boolean(date)).sort((a, b) => +a - +b)[0] ?? null,
+  const date = dateReports[0] as { rows?: Rows; startDate?: string; endDate?: string; generatedAt?: Date } | undefined;
+  const samePeriod = Boolean(date?.rows?.length && (!latest || (date?.startDate === latest.startDate && date?.endDate === latest.endDate)));
+  const dateRows = samePeriod ? (date?.rows ?? []) : [];
+  const dateImpressions = dateRows.reduce((sum, row) => sum + (Number(row.impressions) || 0), 0);
+  const search: OverviewInput["search"] = latest?.rows?.length || dateRows.length ? {
+    queries: (latest?.rows ?? []).flatMap((row) => row.keys?.[0] ? [{ query: String(row.keys[0]), clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 }] : []),
+    history: dateRows.flatMap((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.keys?.[0] || "") ? [{ date: row.keys![0], clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0 }] : []),
+    totalClicks: dateRows.length ? dateRows.reduce((sum, row) => sum + (Number(row.clicks) || 0), 0) : null,
+    totalImpressions: dateRows.length ? dateImpressions : null,
+    totalPosition: dateImpressions ? dateRows.reduce((sum, row) => sum + (Number(row.position) || 0) * (Number(row.impressions) || 0), 0) / dateImpressions : null,
+    totalsSource: dateRows.length ? "date" : "query_rows",
+    startDate: latest?.startDate ?? date?.startDate ?? null, endDate: latest?.endDate ?? date?.endDate ?? null,
+    fetchedAt: [latest?.generatedAt, ...(dateRows.length ? [date?.generatedAt] : [])].filter((value): value is Date => Boolean(value)).sort((a, b) => +a - +b)[0] ?? null,
   } : null;
 
   const speedBy = (strategyName: string) => {
@@ -45,20 +54,26 @@ export async function loadSiteOverview(db: Db, site: Site) {
     return Object.fromEntries(entries.filter((entry): entry is [string, string] => entry[1] !== null));
   };
   // The newest finished crawl, so health matches the trend even when only the crawl job recorded it.
-  const audit = crawls[0] as { score?: number; pageCount?: number; issueCounts?: { critical: number; warning: number; notice: number }; completedAt?: Date } | undefined;
+  const audit = crawls[0] as { auditId?: string; score?: number; cleanPages?: number; scoreVersion?: string; pageCount?: number; issueCounts?: { critical: number; warning: number; notice: number }; completedAt?: Date } | undefined;
+  const scoreVersion = audit?.scoreVersion ?? null;
   const readiness = (visibility[0] as { scores?: OverviewInput["readiness"] } | undefined)?.scores ?? null;
-  const summary = (answers[0] as { summary?: { answered: number; mentioned: number; cited: number } } | undefined)?.summary ?? null;
+  const answerReport = answers[0] as { summary?: { answered: number; mentioned: number; cited: number; platforms?: Array<{ label: string }> }; createdAt?: Date } | undefined;
+  const runReport = aiRuns[0] as { summary?: MentionSummary[]; createdAt?: Date } | undefined;
+  const runIsNewer = Array.isArray(runReport?.summary) && (!answerReport?.createdAt || new Date(runReport.createdAt ?? 0).getTime() >= new Date(answerReport.createdAt).getTime());
+  const summary = runIsNewer && runReport?.summary
+    ? { ...observedMentions(runReport.summary), platforms: runReport.summary.filter((row) => row.answered > 0).map((row) => ({ label: row.label })), checkedAt: runReport.createdAt ?? null }
+    : answerReport?.summary ? { ...answerReport.summary, checkedAt: answerReport.createdAt ?? null } : null;
   const comparison = (ga4[0] as { report?: { comparison?: OverviewInput["ga4"] } } | undefined)?.report?.comparison ?? null;
 
   const input: OverviewInput = {
-    audit: audit && typeof audit.score === "number" && audit.issueCounts ? { score: audit.score, pageCount: Number(audit.pageCount) || 0, issueCounts: audit.issueCounts, completedAt: audit.completedAt ?? null } : null,
+    audit: audit && typeof audit.score === "number" && audit.issueCounts ? { score: audit.score, cleanPages: typeof audit.cleanPages === "number" ? audit.cleanPages : null, scoreVersion, pageCount: Number(audit.pageCount) || 0, issueCounts: audit.issueCounts, completedAt: audit.completedAt ?? null } : null,
     // Saved scores, plus crawls that have a score but no separate score record.
-    healthHistory: [...scores, ...crawls.filter((crawl) => !scores.some((row) => row.auditId === crawl.auditId)).map((crawl) => ({ score: crawl.score, scoredAt: crawl.completedAt }))]
+    healthHistory: [...scores.filter((row) => (row.version ?? null) === scoreVersion), ...crawls.filter((crawl) => (crawl.scoreVersion ?? null) === scoreVersion && !scores.some((row) => row.auditId === crawl.auditId)).map((crawl) => ({ score: crawl.score, scoredAt: crawl.completedAt }))]
       .flatMap((row) => typeof row.score === "number" && row.scoredAt ? [{ date: row.scoredAt as Date, score: row.score as number }] : []),
     search, ga4: comparison,
     speed: { mobile: speedBy("mobile"), desktop: speedBy("desktop"), metrics: { mobile: metricsFor("mobile"), desktop: metricsFor("desktop") }, history: speeds.flatMap((row) => typeof row.categories?.performance === "number" ? [{ date: row.retrievedAt as Date, performance: row.categories.performance as number }] : []) },
     readiness, answers: summary,
-    openIssues: issues.flatMap((row) => row.title ? [{ title: String(row.title), severity: String(row.severity || "notice"), ruleId: row.ruleId ? String(row.ruleId) : undefined, pageUrl: row.pageUrl ? String(row.pageUrl) : undefined }] : []),
+    openIssues: issues.flatMap((row) => row.auditId === audit?.auditId && row.title ? [{ title: String(row.title), severity: String(row.severity || "notice"), ruleId: row.ruleId ? String(row.ruleId) : undefined, pageUrl: row.pageUrl ? String(row.pageUrl) : undefined }] : []),
     competitors: Array.isArray(site.competitorDomains) ? (site.competitorDomains as unknown[]).filter((item): item is string => typeof item === "string") : [],
     strategy: strategy ? { quickWins: strategy.strategy.quickWins.length, contentGaps: strategy.strategy.contentGaps.length } : null,
   };

@@ -317,27 +317,22 @@ export function addCrossPageIssues(pages: AuditedPage[]) {
   }
 }
 
-const severityPenalty: Record<SeoIssue["severity"], number> = { critical: 30, warning: 12, notice: 3 };
 const scoreCategories = [
-  { key: "technical", weight: 25, matches: (id: string) => id === "technical.http_error" || id === "technical.mixed_content" || id.startsWith("technical.url_") || id.startsWith("technical.server") || id.startsWith("technical.https") || id.startsWith("technical.redirect") },
-  { key: "onPage", weight: 25, matches: (id: string) => id.startsWith("metadata.") || id.startsWith("headings.") || id.startsWith("images.") || id.startsWith("schema.") },
-  { key: "indexabilityAndCrawlability", weight: 20, matches: (id: string) => id.startsWith("indexability.") || id.startsWith("technical.noindex") || id === "technical.nofollow" || id.startsWith("hreflang.") || id.startsWith("technical.canonical") || id.startsWith("technical.robots") || id.startsWith("technical.sitemap") || id.startsWith("technical.duplicate") },
-  { key: "content", weight: 15, matches: (id: string) => id.startsWith("content.") },
-  { key: "internalLinking", weight: 10, matches: (id: string) => id.startsWith("internal.") },
+  { key: "technical", matches: (id: string) => id === "technical.http_error" || id === "technical.mixed_content" || id.startsWith("technical.url_") || id.startsWith("technical.server") || id.startsWith("technical.https") || id.startsWith("technical.redirect") },
+  { key: "onPage", matches: (id: string) => id.startsWith("metadata.") || id.startsWith("headings.") || id.startsWith("images.") || id.startsWith("schema.") },
+  { key: "indexabilityAndCrawlability", matches: (id: string) => id.startsWith("indexability.") || id.startsWith("technical.noindex") || id === "technical.nofollow" || id.startsWith("hreflang.") || id.startsWith("technical.canonical") || id.startsWith("technical.robots") || id.startsWith("technical.sitemap") || id.startsWith("technical.duplicate") },
+  { key: "content", matches: (id: string) => id.startsWith("content.") },
+  { key: "internalLinking", matches: (id: string) => id.startsWith("internal.") },
 ];
 
 export function getPageHealthScore(page: AuditedPage) {
   const components: Record<string, number> = {};
   for (const definition of scoreCategories) {
-    const relevantIssues = new Map(page.issues.filter((item) => definition.matches(item.ruleId)).map((item) => [item.ruleId, item]));
-    const penalties = [...relevantIssues.values()].reduce((sum, item) => sum + severityPenalty[item.severity], 0);
-    components[definition.key] = Math.max(0, 100 - penalties);
+    components[definition.key] = page.issues.some((item) => item.severity !== "notice" && definition.matches(item.ruleId)) ? 0 : 100;
   }
-  // Only measured crawl categories contribute to this score.
-  const score = Math.round((
-    components.technical * 0.25 + components.onPage * 0.25 + components.indexabilityAndCrawlability * 0.2 +
-    components.content * 0.15 + components.internalLinking * 0.1
-  ) / 0.95);
+  // A page passes when no critical or warning rule fired. Notices stay visible
+  // in the findings list without changing this observed pass/fail measure.
+  const score = page.issues.some((item) => item.severity !== "notice") ? 0 : 100;
   return { score, components };
 }
 
@@ -345,32 +340,16 @@ export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPa
   if (!pages.length) return null;
   const pageScores = pages.map(getPageHealthScore);
   const components = Object.fromEntries(scoreCategories.map(({ key }) => [key, Math.round(pageScores.reduce((sum, item) => sum + item.components[key], 0) / pageScores.length)]));
-  const pageAverage = Math.round((
-    components.technical * 0.25 + components.onPage * 0.25 + components.indexabilityAndCrawlability * 0.2 +
-    components.content * 0.15 + components.internalLinking * 0.1
-  ) / 0.95);
-  // A page average hides a repeated problem on a large site. Count each rule once,
-  // then increase its site-wide cost with the number of affected pages.
-  const byRule = new Map<string, { severity: SeoIssue["severity"]; pages: Set<string> }>();
-  for (const page of pages) for (const finding of page.issues) {
-    const entry = byRule.get(finding.ruleId) ?? { severity: finding.severity, pages: new Set<string>() };
-    entry.pages.add(page.url);
-    byRule.set(finding.ruleId, entry);
-  }
-  const burden = { critical: 0, warning: 0, notice: 0 };
-  for (const finding of byRule.values()) {
-    const base = finding.severity === "critical" ? 8 : finding.severity === "warning" ? 2 : 0.5;
-    burden[finding.severity] += base * (1 + Math.log2(finding.pages.size));
-  }
-  const sitePenalty = Math.min(50, burden.critical) + Math.min(35, burden.warning) + Math.min(6, burden.notice);
-  const score = Math.max(0, Math.min(pageAverage, Math.round(100 - sitePenalty)));
+  const cleanPages = pageScores.filter((page) => page.score === 100).length;
+  const affectedPages = pages.length - cleanPages;
+  const score = Math.round(100 * cleanPages / pages.length);
   const failed = Math.max(0, coverage.failedPages ?? 0);
   const blocked = Math.max(0, coverage.skippedByRobots ?? 0);
   // Keep the persisted field for older consumers, but give it a measured meaning:
   // the share of attempted URLs for which the crawler obtained HTML.
   const confidence = Math.round(100 * pages.length / (pages.length + failed + blocked));
   const confidenceNote = `Fetched ${pages.length} HTML page${pages.length === 1 ? "" : "s"}${failed ? `; ${failed} failed` : ""}${blocked ? `; ${blocked} blocked by robots.txt` : ""}. External link quality is not measured.`;
-  return { score, components, confidence, confidenceNote };
+  return { score, cleanPages, affectedPages, components, confidence, confidenceNote };
 }
 
 export function calculateHealthScore(pages: AuditedPage[]) {

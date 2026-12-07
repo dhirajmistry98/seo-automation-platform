@@ -12,7 +12,7 @@ export type WorkspaceWebsite = { businessNap?: { name?: string; address?: string
   detectedCms?: { name: string; confidence: "high" | "likely"; evidence: string } | null;
   createdAt?: Date;
   verifiedAt?: Date;
-  lastAudit?: { auditId: string; score: number; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string } | null;
+  lastAudit?: { auditId: string; score: number; cleanPages?: number; affectedPages?: number; scoreVersion?: string; completedAt?: Date; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string } | null;
 };
 
 export type WorkspaceMembership = { organizationId: ObjectId; userId: string; role: string };

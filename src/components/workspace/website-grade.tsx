@@ -40,9 +40,9 @@ function Radar({ categories }: { categories: SiteGrade["categories"] }) {
   </svg>;
 }
 
-export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
+export function WebsiteGrade({ initialUrl, publicMode = false }: { initialUrl: string; publicMode?: boolean }) {
   const [url, setUrl] = useState(initialUrl);
-  const [pages, setPages] = useState(10);
+  const [pages, setPages] = useState(publicMode ? 5 : 10);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<SiteGrade | null>(null);
@@ -53,7 +53,7 @@ export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
     event?.preventDefault();
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/website-grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, pages }) });
+      const response = await fetch(publicMode ? "/api/public/website-grade" : "/api/website-grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, pages }) });
       const data = await readJson(response);
       if (!response.ok) { setReport(null); setError(data.error || "The report could not be created."); }
       else { setReport(data as unknown as SiteGrade); setTab("Results"); setCategory(""); }
@@ -76,12 +76,12 @@ export function WebsiteGrade({ initialUrl }: { initialUrl: string }) {
   return <div className="wg">
     <form className="wg-form" onSubmit={run}>
       <label className="wg-url">Website or page address<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="example.com" required maxLength={2048} /></label>
-      <label>Pages to check<select value={pages} onChange={(event) => setPages(Number(event.target.value))}><option value={1}>This page only</option><option value={5}>Up to 5</option><option value={10}>Up to 10</option><option value={25}>Up to 25</option><option value={50}>Up to 50</option><option value={100}>Up to 100 (slower)</option></select></label>
+      <label>Pages to check<select value={pages} onChange={(event) => setPages(Number(event.target.value))}><option value={1}>This page only</option><option value={5}>Up to 5</option><option value={10}>Up to 10</option>{!publicMode && <><option value={25}>Up to 25</option><option value={50}>Up to 50</option><option value={100}>Up to 100 (slower)</option></>}</select></label>
       <button type="submit" disabled={busy}>{busy ? "Checking…" : report ? "Check again" : "Check website"}</button>
     </form>
     {error && <p className="wg-error" role="alert">{error}</p>}
     {busy && <p className="wg-note" role="status">Reading the pages. {pages > 25 ? "Large reports can take close to a minute, and stop at the time limit." : "This can take up to a minute."}</p>}
-    {!report && !busy && !error && <p className="wg-note">Enter a website to get its grade, the problems found on each page and how to fix them.</p>}
+    {!report && !busy && !error && <p className="wg-note">Enter a website to get its grade, the problems found on each page and how to fix them.{publicMode ? " No account needed; check up to 10 pages." : ""}</p>}
     {report && <>
       <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Social" ? ` (${report.social.count})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>
       <header className="wg-title"><h2>Audit results for {report.domain}</h2><button type="button" onClick={() => window.print()}>Print or save PDF</button></header>

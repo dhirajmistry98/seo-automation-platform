@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, FileSearch, Gauge, ListTodo, LoaderCircle, ChevronDown } from "lucide-react";
 import { CrawlProgressPanel } from "@/components/workspace/crawl-progress-panel";
 import { readJson } from "@/lib/read-json";
 import { VerificationBox, type Verification, type VerificationMethod } from "@/components/workspace/verification-box";
 import { useSavedReportAutoRefresh, WEEKLY_REPORT_REFRESH_MS } from "@/lib/use-saved-report-auto-refresh";
 
-export type AuditSummary = { auditId: string; score: number; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string };
+export type AuditSummary = { auditId: string; score: number; confidence: number; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; confidenceNote: string; completedAt?: string | Date; scoreVersion?: string };
 type SeoTask = { _id: string; title: string; description: string; severity: string; status: "todo" | "in_progress" | "done"; pageUrl: string; assigneeId: string; dueDate: string; comments: Array<{ userId: string; text: string; createdAt: string }> };
 type TaskMember = { id: string; label: string };
 type Device = "mobile" | "desktop";
@@ -19,6 +20,7 @@ export type ToolSection = "all" | "audit" | "pagespeed" | "plan";
 const VERIFIED_MESSAGE: Record<VerificationMethod, string> = { dns_txt: "Domain ownership verified with DNS TXT.", html_meta: "Domain ownership verified with the homepage meta tag.", html_file: "Domain ownership verified with the uploaded file." };
 
 export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canManageSite, canManageTasks, canRunAudit, section = "all" }: { section?: ToolSection; domain: string; siteUrl: string; verifiedAt?: string | Date | null; lastAudit?: AuditSummary | null; canManageSite: boolean; canManageTasks: boolean; canRunAudit: boolean }) {
+  const router = useRouter();
   const [verification, setVerification] = useState<Verification | null>(null);
   const [verified, setVerified] = useState(Boolean(verifiedAt));
   const [summary, setSummary] = useState<AuditSummary | null>(lastAudit ?? null);
@@ -89,6 +91,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
           if (data.summary) setSummary(data.summary);
           setMessage(`Audit complete · ${data.summary?.pageCount ?? data.progress?.pagesScanned ?? 0} pages scanned.`);
           setCrawlJob(null);
+          router.refresh();
           setTasksOpen(true);
           void fetch(`/api/sites/${encodeURIComponent(domain)}/tasks`, { cache: "no-store" }).then(async (response) => response.ok ? readJson(response) as Promise<{ tasks: SeoTask[]; members?: TaskMember[] }> : null).then((taskData) => { if (!stopped && taskData) { setTasks(taskData.tasks || []); setTaskMembers(taskData.members || []); } }).catch(() => undefined);
           void fetch(`/api/sites/${encodeURIComponent(domain)}/crawl-jobs`, { cache: "no-store" }).then((response) => response.ok ? readJson(response) : null).then((history) => { if (!stopped && history) setRecentCrawls(history.jobs || []); }).catch(() => undefined);
@@ -103,7 +106,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     void poll();
     const timer = window.setInterval(() => void poll(), 2_000);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [crawlJob?.jobId, domain]);
+  }, [crawlJob?.jobId, domain, router]);
 
   async function verify(verificationMethod: VerificationMethod) {
     setBusy("verify"); setMessage("");
@@ -223,7 +226,7 @@ export function SiteAuditControls({ domain, siteUrl, verifiedAt, lastAudit, canM
     </div>}
     {showAudit && crawlJob && <CrawlProgressPanel job={crawlJob} onCancel={cancelCrawl} />}
     {showAudit && recentCrawls.length > 0 && <div className="site-crawl-history"><strong>Recent crawls</strong>{recentCrawls.map((job) => <div key={job.jobId}><span>{job.createdAt ? new Date(job.createdAt).toLocaleString() : "Crawl"}</span><span className={`site-crawl-status status-${job.status}`}>{job.status.replaceAll("_", " ")}</span><span>{job.summary ? `${job.summary.pageCount} pages · SEO Health ${job.summary.score}` : job.error || `${job.progress?.pagesScanned ?? 0} pages scanned`}</span></div>)}</div>}
-    {showAudit && summary && <div className="site-audit-result"><strong>SEO Health {summary.score}<small>/100</small></strong><span>{summary.pageCount} pages · {summary.issueCounts.critical} critical · {summary.issueCounts.warning} warnings · {summary.issueCounts.notice} notices</span><small>{summary.confidence}% data confidence · {summary.confidenceNote}</small></div>}
+    {showAudit && summary && <div className="site-audit-result"><strong>SEO Health {summary.score}<small>/100</small></strong><span>{summary.pageCount} pages · {summary.issueCounts.critical} critical · {summary.issueCounts.warning} warnings · {summary.issueCounts.notice} notices</span><small>{summary.completedAt ? `Crawled ${new Date(summary.completedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · ` : ""}{summary.scoreVersion === "seo-health-v3" ? `${summary.confidence}% of attempted URLs fetched · ` : ""}{summary.confidenceNote}{summary.scoreVersion !== "seo-health-v3" ? " Run the audit again to use the updated scoring method." : ""}</small></div>}
     {showAudit && <div className="site-plan-actions">
       {canManageTasks && summary && <button type="button" className="site-plan-button is-primary" onClick={generateTasks} disabled={busy !== null || tasks.length > 0}>{busy === "tasks" ? <><LoaderCircle className="site-spin" size={16} aria-hidden="true" /> Creating plan…</> : tasks.length ? <><CheckCircle2 size={16} aria-hidden="true" /> Action plan ready</> : <><ListTodo size={16} aria-hidden="true" /> Create SEO action plan</>}</button>}
       <button type="button" className="site-plan-button" aria-expanded={tasksOpen} onClick={() => { if (tasksOpen) { setTasksOpen(false); return; } setTasksOpen(true); loadTasks().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load tasks.")); }}>{tasksOpen ? "Hide SEO tasks" : "View SEO tasks"} <ChevronDown className="site-plan-chevron" size={16} aria-hidden="true" /></button>

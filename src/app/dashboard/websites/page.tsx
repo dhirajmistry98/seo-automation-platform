@@ -81,7 +81,7 @@ export default async function WebsitesPage({ searchParams }: { searchParams: Pro
           <Link className="workspace-site-settings" href={`/dashboard/tools/audit?site=${encodeURIComponent(site.domain)}&view=graded`}>Graded report</Link>
           <a className="workspace-site-settings" href={`/api/sites/${encodeURIComponent(site.domain)}/report?format=csv`}><Download size={14} /> Export report</a>
           {(canAudit || canManage || canManageTasks) && <SiteAuditControls domain={site.domain} siteUrl={site.url} verifiedAt={site.verifiedAt} lastAudit={site.lastAudit} canManageSite={canManage} canManageTasks={canManageTasks} canRunAudit={canAudit} />}
-          {site.lastAudit && <SiteIssueManager domain={site.domain} canManage={canManageIssues} />}
+          {site.lastAudit && <SiteIssueManager domain={site.domain} auditId={site.lastAudit.auditId} canManage={canManageIssues} />}
         </article>;
       })}</div> : <div className="workspace-site-empty"><span><Globe2 size={18} /></span><div><strong>{workspace.available ? "You haven’t added a website yet" : "Your websites can’t load right now"}</strong><p>{workspace.available ? "Type your website address in the box at the top of this page and press “Add a website”. Your site will then appear here." : "We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support."}</p></div></div>}
     </section>

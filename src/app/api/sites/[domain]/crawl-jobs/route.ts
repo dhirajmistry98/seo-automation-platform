@@ -100,7 +100,7 @@ export async function GET(request: Request, context: Context) {
   const job = await db.collection("seo_crawl_jobs").findOne({ ...scope, jobId }, { projection: { _id: 0, jobId: 1, auditId: 1, status: 1, progress: 1, attemptCount: 1, nextAttemptAt: 1, error: 1, updatedAt: 1, createdAt: 1, leaseUntil: 1, lastAttemptAt: 1 } });
   if (!job) return NextResponse.json({ error: "Crawl job not found." }, { status: 404, headers: noStore });
   if (needsWorker(job)) startCrawlWorker(db, jobId);
-  const summary = job.status === "completed" ? await db.collection("seo_audits").findOne({ auditId: job.auditId }, { projection: { _id: 0, auditId: 1, score: 1, confidence: 1, confidenceNote: 1, pageCount: 1, issueCounts: 1 } }) : null;
+  const summary = job.status === "completed" ? await db.collection("seo_audits").findOne({ auditId: job.auditId }, { projection: { _id: 0, auditId: 1, score: 1, confidence: 1, confidenceNote: 1, pageCount: 1, issueCounts: 1, completedAt: 1, scoreVersion: 1 } }) : null;
   return NextResponse.json({ ...job, summary }, { headers: noStore });
 }
 

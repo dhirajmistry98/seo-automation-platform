@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildAuditOverview, classifyPage } from "../src/lib/seo/audit-overview.ts";
 
 const issue = (ruleId, severity = "warning") => ({ ruleId, title: ruleId, severity });
-const page = (url, status, issues = [], finalUrl) => ({ url, finalUrl, status, issues });
+const page = (url, status, issues = [], finalUrl, hreflangCount = 0) => ({ url, finalUrl, status, hreflangCount, issues });
 const counts = { critical: 1, warning: 2, notice: 3 };
 
 test("audit overview: pages are classified broken, redirect, issues or healthy in that order", () => {
@@ -28,7 +28,15 @@ test("audit overview: a theme score is the share of pages without an issue in th
   const themes = Object.fromEntries(buildAuditOverview({ pages, counts }).themes.map((t) => [t.key, t]));
   assert.equal(themes.https.percent, 75);
   assert.equal(themes.https.pagesWithIssues, 1);
-  assert.equal(themes.international.percent, 100);
+  assert.equal(themes.international.percent, null, "a single-language site does not get an invented international score");
+  const withAlternates = buildAuditOverview({ pages: [page("https://a.com/en", 200, [], undefined, 2)], counts }).themes;
+  assert.equal(withAlternates.find((theme) => theme.key === "international").percent, 100);
+});
+
+test("audit overview: document language warnings stay in on-page SEO when no alternates exist", () => {
+  const themes = buildAuditOverview({ pages: [page("https://a.com/", 200, [issue("metadata.language_missing")])], counts }).themes;
+  assert.equal(themes.find((theme) => theme.key === "international").percent, null);
+  assert.equal(themes.find((theme) => theme.key === "onPage").percent, 0);
 });
 
 test("audit overview: each rule belongs to exactly one theme", () => {

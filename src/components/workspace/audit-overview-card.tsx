@@ -6,7 +6,7 @@ import { consoleUrl } from "@/lib/google/console";
 type Data = NonNullable<Awaited<ReturnType<typeof loadAuditOverview>>>;
 
 const tone = (value: number | null) => (value === null ? "none" : value >= 80 ? "good" : value >= 50 ? "ok" : "bad");
-const when = (value: Date | null) => (value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(value) : "—");
+const when = (value: Date | null) => (value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(value) : "—");
 function Delta({ value }: { value: number | null }) {
   if (value === null || value === 0) return <small className="aud-delta">{value === 0 ? "no change" : "no earlier result to compare"}</small>;
   return <small className={`aud-delta ${value < 0 ? "is-better" : "is-worse"}`}>{value > 0 ? "+" : ""}{value} since last crawl</small>;
@@ -68,26 +68,30 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
       <a href="#audit-overview">Overview</a><a href="#audit-issues">Issues</a><a href="#audit-crawled-pages">Crawled Pages</a><a href="#audit-statistics">Statistics</a><a href="#audit-compare">Compare Crawls</a><a href="#audit-progress">Progress</a>
     </nav>
     <header className="aud-head"><div><p className="workspace-eyebrow"><span /> SITE AUDIT</p><h2>{domain}</h2></div>
-      <p>Last crawl {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}</p></header>
+      <p>Saved crawl from {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}. <a href="#audit-progress">Run audit again to check the live site.</a></p></header>
+
+    {data.scoreVersion !== "seo-health-v3" && <p className="aud-sub" role="status">This saved report uses the earlier scoring method. Run a new audit to calculate the updated score.</p>}
 
     <div className="aud-top" id="audit-statistics">
       <article className="aud-card aud-health">
         <h3>Site health</h3>
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
         <small>{data.previousScore === null ? "No earlier result to compare" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
+        <small>Calculated from crawl checks, issue severity and affected pages. Search rankings are not part of this score.</small>
       </article>
       <div className="aud-tiles">
-        <article className="aud-card aud-tile is-error"><h3>Errors</h3><strong>{counts.critical}</strong><Delta value={deltas?.critical ?? null} /></article>
+        <article className="aud-card aud-tile is-error"><h3>Critical errors</h3><strong>{counts.critical}</strong><Delta value={deltas?.critical ?? null} /></article>
         <article className="aud-card aud-tile is-warn"><h3>Warnings</h3><strong>{counts.warning}</strong><Delta value={deltas?.warning ?? null} /></article>
         <article className="aud-card aud-tile is-info"><h3>Notices</h3><strong>{counts.notice}</strong><Delta value={deltas?.notice ?? null} /></article>
       </div>
     </div>
+    <p className="aud-sub">These are findings on crawled pages, not live counters. One rule can appear on several pages; 0 critical errors can still mean there are warnings to fix.</p>
 
     <article className="aud-card">
       <h3>Thematic reports</h3>
-      <p className="aud-sub">Each score is the share of crawled pages with no issue in that area.</p>
+      <p className="aud-sub">Each applicable score is the share of crawled pages with no issue in that area. International SEO is not scored when no alternate-language links were detected.</p>
       <ul className="aud-themes">
-        {themes.map((theme) => <li key={theme.key}><RingScore value={theme.percent} suffix="%" label={theme.label} size={58} /><div><strong>{theme.label}</strong><small>{theme.percent === null ? "No pages crawled" : theme.pagesWithIssues === 0 ? "No issues found" : `${theme.pagesWithIssues} of ${total} pages affected`}</small></div></li>)}
+        {themes.map((theme) => <li key={theme.key}><RingScore value={theme.percent} suffix="%" label={theme.label} size={58} /><div><strong>{theme.label}</strong><small>{theme.percent === null ? total && theme.key === "international" ? "Not applicable · no hreflang alternates detected" : "No pages crawled" : theme.pagesWithIssues === 0 ? "No issues found" : `${theme.pagesWithIssues} of ${total} pages affected`}</small></div></li>)}
         <li><RingScore value={speed.mobile} suffix="%" label="Mobile speed" size={58} /><div><strong>Mobile speed</strong><small>{speed.mobile === null ? "Run a PageSpeed check" : "Google PageSpeed score"}</small></div></li>
         <li><RingScore value={speed.desktop} suffix="%" label="Desktop speed" size={58} /><div><strong>Desktop speed</strong><small>{speed.desktop === null ? "Run a PageSpeed check" : "Google PageSpeed score"}</small></div></li>
       </ul>
@@ -130,8 +134,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
         <ol className="aud-expert-list">
           <li><div><strong>Submit your sitemap and request indexing</strong><p>Send the sitemap in Search Console, then inspect each new or changed page and request indexing.</p></div><span className="aud-expert-links"><a href={consoleUrl("sitemaps", `sc-domain:${domain}`)} target="_blank" rel="noopener noreferrer">Open Sitemaps ↗</a><a href={consoleUrl("inspect", `sc-domain:${domain}`)} target="_blank" rel="noopener noreferrer">Inspect URLs ↗</a></span></li>
           <li><div><strong>Link new pages from your homepage and blog</strong><p>Add relevant internal links so visitors and crawlers can discover the new pages.</p></div><Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></li>
-          <li><div><strong>Keep building relevant backlinks</strong><p>Your shared report identifies links as the biggest gap. Prioritize useful editorial mentions and links from reputable sites.</p></div><Link href={`/dashboard/research/${encodeURIComponent(domain)}#research-imports`}>Review backlink data</Link></li>
-          <li><div><strong>Recheck this long-tail query after Search Console updates</strong><p>“can i test technical seo audit software on my site before subscribing?” <span className="aud-expert-query">Shared position: 7.3</span></p></div><a href={consoleUrl("performance/search-analytics", `sc-domain:${domain}`)} target="_blank" rel="noopener noreferrer">Open Search Console ↗</a></li>
+          <li><div><strong>Review your backlink coverage</strong><p>Compare referring domains with your search market and pursue relevant editorial mentions where useful.</p></div><Link href={`/dashboard/research/${encodeURIComponent(domain)}#research-imports`}>Review backlink data</Link></li>
           <li><div><strong>Track conversions</strong><p>Measure whether organic visits lead to signups, so you can prioritize pages that bring qualified traffic.</p></div><Link href={`/dashboard/integrations?site=${encodeURIComponent(domain)}`}>Review integrations</Link></li>
         </ol>
       </article>
@@ -170,7 +173,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
         <thead><tr><th>Issue</th><th>Type</th><th>Pages</th><th>How to fix</th></tr></thead>
         <tbody>{topIssues.map((issue) => <tr key={issue.ruleId}><td>{issue.title}</td><td><span className={`aud-sev is-${issue.severity}`}>{issue.severity === "critical" ? "Error" : issue.severity === "warning" ? "Warning" : "Notice"}</span></td><td>{issue.pages}</td><td>{issue.recommendation || "Review the affected pages, correct this issue, then run another crawl to verify the fix."}</td></tr>)}</tbody>
       </table></div>}
-      <p className="aud-sub">Open an issue below to see the affected pages and mark it fixed. <Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></p>
+      <p className="aud-sub"><a href="#audit-issue-actions">Review all saved findings by severity</a> to see affected pages and verify fixes. <Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></p>
     </article>
   </section>;
 }

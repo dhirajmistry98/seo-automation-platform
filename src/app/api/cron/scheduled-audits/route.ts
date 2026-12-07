@@ -51,16 +51,16 @@ export async function POST(request: Request) {
   }
   const startedAt = now; const auditId = randomUUID(); const ownerId = typeof site.ownerId === "string" ? site.ownerId : "system";
   try {
-    const { pages, skippedByRobots } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || 10, 10), { sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords });
+    const { pages, skippedByRobots, failedPages } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || 10, 10), { sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords });
     if (!pages.length) throw new Error("No crawlable HTML pages were found.");
-    const scoreDetails = getHealthScoreDetails(pages);
+    const scoreDetails = getHealthScoreDetails(pages, { failedPages, skippedByRobots });
     if (!scoreDetails) throw new Error("No score could be calculated.");
     const completedAt = new Date();
     const issueCounts = pages.flatMap((page) => page.issues).reduce((counts, item) => { counts[item.severity]++; return counts; }, { critical: 0, warning: 0, notice: 0 });
     const cmsCandidates = pages.flatMap((page) => page.cmsDetection ? [page.cmsDetection] : []);
     const cmsGroups = cmsCandidates.reduce((groups, item) => groups.set(item.name, [...(groups.get(item.name) ?? []), item]), new Map<string, typeof cmsCandidates>());
     const detectedCms = [...cmsGroups.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[1][0] ?? null;
-    const summary = { auditId, status: "completed", score: scoreDetails.score, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, detectedCms, startedAt, completedAt, scoreVersion: "seo-health-v1", source: "scheduled_first_party_crawler" };
+    const summary = { auditId, status: "completed", score: scoreDetails.score, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, startedAt, completedAt, scoreVersion: "seo-health-v3", source: "scheduled_first_party_crawler" };
     await db.collection("seo_audits").insertOne({ ...summary, ownerId, organizationId: site.organizationId, websiteDomain: site.domain });
     await db.collection("seo_pages").insertMany(pages.map((page) => ({ ...page, ownerId, organizationId: site.organizationId, websiteDomain: site.domain, auditId, crawledAt: completedAt })));
     const findings = pages.flatMap((page) => page.issues.map((item) => ({ ...item, ownerId, organizationId: site.organizationId, websiteDomain: site.domain, auditId, pageUrl: page.url })));

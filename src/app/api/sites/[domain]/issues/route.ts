@@ -27,10 +27,24 @@ export async function GET(request: Request, context: Context) {
   const params = new URL(request.url).searchParams;
   const status = params.get("status");
   const severity = params.get("severity");
+  const auditId = params.get("auditId");
   const filter: Record<string, unknown> = { organizationId: website.organizationId, websiteDomain: domain };
   if (["open", "ignored", "resolved"].includes(status || "")) filter.status = status;
   if (["critical", "warning", "notice"].includes(severity || "")) filter.severity = severity;
-  const issues = await db.collection("seo_issues").find(filter).sort({ severity: 1, lastDetectedAt: -1 }).limit(500).toArray();
+  if (auditId) {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(auditId)) return NextResponse.json({ error: "Invalid audit ID." }, { status: 400 });
+    filter.auditId = auditId;
+  }
+  const issues = await db.collection("seo_issues").aggregate([
+    { $match: filter },
+    { $addFields: { severityPriority: { $switch: { branches: [
+      { case: { $eq: ["$severity", "critical"] }, then: 0 },
+      { case: { $eq: ["$severity", "warning"] }, then: 1 },
+    ], default: 2 } } } },
+    { $sort: { severityPriority: 1, lastDetectedAt: -1 } },
+    { $limit: 500 },
+    { $project: { severityPriority: 0 } },
+  ]).toArray();
   return NextResponse.json({ issues: issues.map((item) => ({ ...item, _id: String(item._id) })) }, { headers: { "Cache-Control": "no-store" } });
 }
 

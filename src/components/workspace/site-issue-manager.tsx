@@ -214,25 +214,27 @@ function WpFixPanel({ domain, issue, wpPost, onResolved }: WpFixPanelProps) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function SiteIssueManager({ domain, canManage }: { domain: string; canManage: boolean }) {
+export function SiteIssueManager({ domain, auditId, canManage }: { domain: string; auditId?: string; canManage: boolean }) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [wpPosts, setWpPosts] = useState<Map<string, WpPost>>(new Map());
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
   const [issueNote, setIssueNote] = useState<{ id: string; text: string } | null>(null);
+  const [severityFilter, setSeverityFilter] = useState("all");
+  const issuePath = `/api/sites/${encodeURIComponent(domain)}/issues${auditId ? `?auditId=${encodeURIComponent(auditId)}` : ""}`;
 
   const load = useCallback(async () => {
-    const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/issues`, { cache: "no-store" });
+    const response = await fetch(issuePath, { cache: "no-store" });
     const data = await readJson(response);
     if (!response.ok) throw new Error(data.error || "Could not load audit issues.");
     setIssues(data.issues || []);
-  }, [domain]);
+  }, [issuePath]);
 
   useEffect(() => {
     let active = true;
     // Load issues and WP posts in parallel
     Promise.all([
-      fetch(`/api/sites/${encodeURIComponent(domain)}/issues`, { cache: "no-store" }).then((r) => readJson(r)),
+      fetch(issuePath, { cache: "no-store" }).then((r) => readJson(r)),
       fetch(`/api/sites/${encodeURIComponent(domain)}/wordpress-content`, { cache: "no-store" }).then((r) => r.ok ? readJson(r) : { posts: [] }),
     ]).then(([issuesData, wpData]) => {
       if (!active) return;
@@ -246,7 +248,7 @@ export function SiteIssueManager({ domain, canManage }: { domain: string; canMan
       setWpPosts(postMap);
     }).catch((err) => { if (active) setMessage(err instanceof Error ? err.message : "Could not load issues."); });
     return () => { active = false; };
-  }, [domain]);
+  }, [domain, issuePath]);
 
   async function change(issue: Issue, action: "resolve" | "ignore" | "reopen") {
     setBusyId(issue._id); setMessage(""); setIssueNote(null);
@@ -277,20 +279,26 @@ export function SiteIssueManager({ domain, canManage }: { domain: string; canMan
   }
 
   const open = issues.filter((i) => i.status === "open");
-  const ordered = [...open, ...issues.filter((i) => i.status !== "open")];
+  const priority: Record<string, number> = { critical: 0, warning: 1, notice: 2 };
+  const byPriority = (a: Issue, b: Issue) => (priority[a.severity] ?? 3) - (priority[b.severity] ?? 3);
+  const ordered = [...open.sort(byPriority), ...issues.filter((i) => i.status !== "open").sort(byPriority)];
+  const visible = severityFilter === "all" ? ordered : ordered.filter((issue) => issue.severity === severityFilter);
 
   return (
     <details className="site-issue-manager" id="audit-issue-actions">
       <summary>
-        <AlertTriangle size={14} /> Audit issues{" "}
+        <AlertTriangle size={14} /> Latest audit findings{" "}
         <span>{open.length} open · {issues.filter((i) => i.status === "resolved").length} resolved · {issues.length} total</span>
       </summary>
       <div className="site-issue-content">
+        <label className="site-issue-filter">Show findings <select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}><option value="all">All</option><option value="critical">Critical errors</option><option value="warning">Warnings</option><option value="notice">Notices</option></select></label>
         {!issues.length ? (
           <p className="site-control-message">Run an audit to populate findings.</p>
+        ) : !visible.length ? (
+          <p className="site-control-message">No {severityFilter} findings are saved for this website.</p>
         ) : (
           <div className="site-issue-list">
-            {ordered.slice(0, 100).map((issue) => (
+            {visible.slice(0, 100).map((issue) => (
               <article key={issue._id}>
                 <div className="site-issue-main">
                   <span className={`site-issue-severity is-${issue.severity}`}>{issue.severity}</span>

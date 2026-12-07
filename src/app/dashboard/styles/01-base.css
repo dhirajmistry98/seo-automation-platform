@@ -156,6 +156,8 @@
 .site-issue-manager summary:focus-visible { outline: 3px solid rgb(255 106 0 / 34%); outline-offset: -3px; }
 .site-issue-manager summary span { margin-left: auto; color: #70675e; font-size: 11px; font-weight: 500; }
 .site-issue-content { border-top: 1px solid #ded8d1; padding: 9px; }
+.site-issue-filter { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; color: #423b34; font-size: 12px; font-weight: 600; }
+.site-issue-filter select { max-width: 100%; border: 1px solid #ded8d1; border-radius: 6px; background: #fff; color: inherit; padding: 5px 8px; }
 .site-issue-list { display: grid; gap: 6px; max-height: 420px; overflow: auto; }
 .site-issue-list article { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border: 1px solid #ded8d1; background: white; padding: 9px; }
 .site-issue-main { display: grid; min-width: 0; gap: 4px; }

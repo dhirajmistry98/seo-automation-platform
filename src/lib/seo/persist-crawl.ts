@@ -17,7 +17,7 @@ export async function persistCrawlResult(input: {
   const { db, site, ownerId, auditId, pages, skippedByRobots, failedPages, searchAccess, startedAt } = input;
   const domain = String(site.domain);
   if (!pages.length) throw new Error("No crawlable HTML pages were found.");
-  const scoreDetails = getHealthScoreDetails(pages);
+  const scoreDetails = getHealthScoreDetails(pages, { failedPages, skippedByRobots });
   if (!scoreDetails) throw new Error("No score could be calculated.");
   const issueCounts = pages.flatMap((page) => page.issues).reduce((counts, item) => {
     counts[item.severity]++;
@@ -27,7 +27,7 @@ export async function persistCrawlResult(input: {
   const cmsGroups = cmsCandidates.reduce((groups, item) => groups.set(item.name, [...(groups.get(item.name) ?? []), item]), new Map<string, typeof cmsCandidates>());
   const detectedCms = [...cmsGroups.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[1][0] ?? null;
   const completedAt = new Date();
-  const summary = { auditId, status: "completed", score: scoreDetails.score, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, searchAccess, startedAt, completedAt, scoreVersion: "seo-health-v2", source: "first_party_crawler" };
+  const summary = { auditId, status: "completed", score: scoreDetails.score, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, searchAccess, startedAt, completedAt, scoreVersion: "seo-health-v3", source: "first_party_crawler" };
   const siteData = { ownerId, organizationId: site.organizationId, websiteDomain: domain };
   await db.collection("seo_pages").bulkWrite(pages.map((page) => ({
     updateOne: {

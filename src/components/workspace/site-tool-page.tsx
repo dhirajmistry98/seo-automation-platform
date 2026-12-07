@@ -38,7 +38,7 @@ export async function SiteToolPage({ section, path, eyebrow, title, description,
         <div className="workspace-site-identity"><strong>{site.name || site.domain}</strong><small>{site.domain} · {site.verifiedAt ? "Verified" : "Verify ownership to use this tool"}</small></div>
         <Link className="workspace-site-settings" href="/dashboard/websites">Website settings</Link>
         {(canAudit || canManage || canManageTasks) ? <SiteAuditControls key={`${section}-${site.domain}`} section={section} domain={site.domain} siteUrl={site.url} verifiedAt={site.verifiedAt} lastAudit={site.lastAudit} canManageSite={canManage} canManageTasks={canManageTasks} canRunAudit={canAudit} /> : <p className="workspace-integration-locked">Your role on this website is read-only. Ask an administrator to run this tool.</p>}
-        {section !== "pagespeed" && site.lastAudit && <SiteIssueManager domain={site.domain} canManage={canManageIssues} />}
+        {section !== "pagespeed" && site.lastAudit && <SiteIssueManager domain={site.domain} auditId={site.lastAudit.auditId} canManage={canManageIssues} />}
       </article>}
     </section> : <section className="workspace-section"><div className="workspace-site-empty"><div><strong>{workspace.available ? "Add your website to use this tool" : "This tool can’t load right now"}</strong><p>{workspace.available ? "Add your website, confirm you own it, and this tool will be ready." : "We can’t reach your saved data right now. Please refresh in a minute."}</p></div>{workspace.available && <Link href="/dashboard/websites">Add your website</Link>}</div></section>}
   </>;

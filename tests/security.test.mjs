@@ -194,7 +194,18 @@ test("page health scores expose weighted categories based on page-level findings
   const score = getPageHealthScore(page);
   assert.ok(score.score >= 0 && score.score <= 100);
   assert.ok(score.components.onPage < 100);
-  assert.equal(score.components.externalLinkQuality, 100);
+  assert.equal(score.components.externalLinkQuality, undefined, "unmeasured link quality must not add free score points");
+});
+
+test("site health reflects repeated warnings and reports attempted URL fetch coverage", () => {
+  const pages = Array.from({ length: 100 }, (_, index) => ({
+    url: `https://site.test/${index}`,
+    issues: index < 26 ? [{ ruleId: "metadata.description_missing", severity: "warning" }] : [],
+  }));
+  const score = getHealthScoreDetails(pages, { failedPages: 20 });
+  assert.ok(score.score < 95, `26 affected pages should not still score ${score.score}`);
+  assert.equal(score.confidence, 83);
+  assert.match(score.confidenceNote, /20 failed/);
 });
 
 test("Google secrets are authenticated encrypted and OAuth state is hashed", () => {

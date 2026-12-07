@@ -333,25 +333,44 @@ export function getPageHealthScore(page: AuditedPage) {
     const penalties = [...relevantIssues.values()].reduce((sum, item) => sum + severityPenalty[item.severity], 0);
     components[definition.key] = Math.max(0, 100 - penalties);
   }
-  // External link quality needs provider data. Keep its specified 5% neutral and expose the gap through confidence.
-  components.externalLinkQuality = 100;
-  const score = Math.round(
+  // Only measured crawl categories contribute to this score.
+  const score = Math.round((
     components.technical * 0.25 + components.onPage * 0.25 + components.indexabilityAndCrawlability * 0.2 +
-    components.content * 0.15 + components.internalLinking * 0.1 + components.externalLinkQuality * 0.05,
-  );
+    components.content * 0.15 + components.internalLinking * 0.1
+  ) / 0.95);
   return { score, components };
 }
 
-export function getHealthScoreDetails(pages: AuditedPage[]) {
+export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPages?: number; skippedByRobots?: number } = {}) {
   if (!pages.length) return null;
   const pageScores = pages.map(getPageHealthScore);
   const components = Object.fromEntries(scoreCategories.map(({ key }) => [key, Math.round(pageScores.reduce((sum, item) => sum + item.components[key], 0) / pageScores.length)]));
-  components.externalLinkQuality = 100;
-  const score = Math.round(
+  const pageAverage = Math.round((
     components.technical * 0.25 + components.onPage * 0.25 + components.indexabilityAndCrawlability * 0.2 +
-    components.content * 0.15 + components.internalLinking * 0.1 + components.externalLinkQuality * 0.05,
-  );
-  return { score, components, confidence: 83, confidenceNote: "External link quality is not included until a backlink or link provider is connected." };
+    components.content * 0.15 + components.internalLinking * 0.1
+  ) / 0.95);
+  // A page average hides a repeated problem on a large site. Count each rule once,
+  // then increase its site-wide cost with the number of affected pages.
+  const byRule = new Map<string, { severity: SeoIssue["severity"]; pages: Set<string> }>();
+  for (const page of pages) for (const finding of page.issues) {
+    const entry = byRule.get(finding.ruleId) ?? { severity: finding.severity, pages: new Set<string>() };
+    entry.pages.add(page.url);
+    byRule.set(finding.ruleId, entry);
+  }
+  const burden = { critical: 0, warning: 0, notice: 0 };
+  for (const finding of byRule.values()) {
+    const base = finding.severity === "critical" ? 8 : finding.severity === "warning" ? 2 : 0.5;
+    burden[finding.severity] += base * (1 + Math.log2(finding.pages.size));
+  }
+  const sitePenalty = Math.min(50, burden.critical) + Math.min(35, burden.warning) + Math.min(6, burden.notice);
+  const score = Math.max(0, Math.min(pageAverage, Math.round(100 - sitePenalty)));
+  const failed = Math.max(0, coverage.failedPages ?? 0);
+  const blocked = Math.max(0, coverage.skippedByRobots ?? 0);
+  // Keep the persisted field for older consumers, but give it a measured meaning:
+  // the share of attempted URLs for which the crawler obtained HTML.
+  const confidence = Math.round(100 * pages.length / (pages.length + failed + blocked));
+  const confidenceNote = `Fetched ${pages.length} HTML page${pages.length === 1 ? "" : "s"}${failed ? `; ${failed} failed` : ""}${blocked ? `; ${blocked} blocked by robots.txt` : ""}. External link quality is not measured.`;
+  return { score, components, confidence, confidenceNote };
 }
 
 export function calculateHealthScore(pages: AuditedPage[]) {

@@ -3,12 +3,12 @@
  * A theme score is the share of crawled pages that have no issue in that area, so every number can be explained.
  */
 export type Severity = "critical" | "warning" | "notice";
-export type PageLite = { url: string; finalUrl?: string; status: number; issues: Array<{ ruleId: string; title: string; severity: Severity; recommendation?: string }> };
+export type PageLite = { url: string; finalUrl?: string; status: number; hreflangCount?: number; issues: Array<{ ruleId: string; title: string; severity: Severity; recommendation?: string }> };
 export type Counts = { critical: number; warning: number; notice: number };
 
 const THEMES = [
   { key: "https", label: "HTTPS", matches: (id: string) => id === "technical.https_missing" || id === "technical.mixed_content" },
-  { key: "international", label: "International SEO", matches: (id: string) => id.startsWith("hreflang.") || id === "metadata.language_missing" },
+  { key: "international", label: "International SEO", matches: (id: string) => id.startsWith("hreflang.") },
   { key: "internalLinking", label: "Internal linking", matches: (id: string) => id.startsWith("internal.") },
   { key: "markup", label: "Markup", matches: (id: string) => id.startsWith("schema.") || id.startsWith("metadata.og_") || id === "metadata.twitter_card_missing" },
   { key: "crawlability", label: "Crawlability", matches: (id: string) => id.startsWith("technical.") },
@@ -35,6 +35,9 @@ export function buildAuditOverview(input: { pages: PageLite[]; skippedByRobots?:
   for (const page of pages) breakdown[classifyPage(page)] += 1;
 
   const themes: ThemeScore[] = THEMES.map((theme) => {
+    if (theme.key === "international" && !pages.some((page) => (page.hreflangCount ?? 0) > 0 || page.issues.some((issue) => issue.ruleId.startsWith("hreflang.")))) {
+      return { key: theme.key, label: theme.label, percent: null, pagesWithIssues: 0 };
+    }
     const claimed = (id: string) => THEMES.find((candidate) => candidate.matches(id))?.key === theme.key;
     const withIssues = pages.filter((page) => page.issues.some((issue) => claimed(issue.ruleId))).length;
     return { key: theme.key, label: theme.label, percent: total ? Math.round(((total - withIssues) / total) * 100) : null, pagesWithIssues: withIssues };

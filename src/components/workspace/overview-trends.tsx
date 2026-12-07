@@ -72,7 +72,7 @@ export function OverviewTrends({ domain, imports, scores, today, gaProperty, can
       </div>
       {!picked && days === 1 && <p className="date-range-note">This shows one complete reporting day ending {endDate}; these Google reports do not return hourly data.</p>}
     </div>}
-    {live && <GoogleTrends key={source} domain={domain} source={source} country={country} startDate={startDate} endDate={endDate} defaultProperty={source === "analytics" ? gaProperty : undefined} canConnect={canConnect} />}
+    {live && <GoogleTrends key={`${source}-${domain}`} domain={domain} source={source} country={country} startDate={startDate} endDate={endDate} defaultProperty={source === "analytics" ? gaProperty : undefined} canConnect={canConnect} />}
     {source === "imported" && <>
       <div className="import-actions">{options.length > 0 && <label>Source and snapshot<select value={imported?.id} onChange={(e) => setChosen(e.target.value)}>{options.map((r) => <option value={r.id} key={r.id}>{r.provider} · {r.device} · {r.observedDate}</option>)}</select></label>}<Link href={`/dashboard/research/${encodeURIComponent(domain)}#research-imports`}>Import domain history</Link></div>
       <TrendExplorer key={`imported-${market}-${chosen}`} tabs={[importedTrendTab(imported?.rows || [], imported?.provider || "Imported data")]} hideTabs />

@@ -45,16 +45,21 @@ test("google refresh: temporary provider errors do not disconnect the account", 
   } finally { globalThis.fetch = original; }
 });
 
-test("google status: verification reports the rejected service separately from the other connections", async () => {
+test("google status: verification checks only the requested service", async () => {
   const world = setup({ perms: ["integrations.manage"] });
-  world.collections.google_connections = [{ _id: "connection-1", service: "analytics", status: "connected", refreshTokenEncrypted: encryptGoogleSecret("old-refresh"), accessTokenEncrypted: encryptGoogleSecret("cached-access"), accessTokenExpiresAt: new Date(Date.now() + 3_600_000) }];
+  world.collections.google_connections = [
+    { _id: "connection-1", service: "analytics", status: "connected", refreshTokenEncrypted: encryptGoogleSecret("old-refresh"), accessTokenEncrypted: encryptGoogleSecret("cached-access"), accessTokenExpiresAt: new Date(Date.now() + 3_600_000) },
+    { _id: "connection-2", service: "search_console", status: "connected", refreshTokenEncrypted: encryptGoogleSecret("search-refresh") },
+  ];
   const original = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+  let requests = 0;
+  globalThis.fetch = async () => { requests += 1; return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }); };
   try {
-    const response = await connectionStatus(req("/api/integrations/google/status?domain=example.com&verify=1", { method: "GET" }));
+    const response = await connectionStatus(req("/api/integrations/google/status?domain=example.com&service=analytics&verify=1", { method: "GET" }));
     assert.equal(response.status, 200);
     const { services } = await response.json();
     assert.equal(services.find((service) => service.service === "analytics").status, "reconnect_required");
-    assert.equal(services.find((service) => service.service === "search_console").status, "disconnected");
+    assert.equal(services.find((service) => service.service === "search_console").status, "connected");
+    assert.equal(requests, 1);
   } finally { globalThis.fetch = original; }
 });

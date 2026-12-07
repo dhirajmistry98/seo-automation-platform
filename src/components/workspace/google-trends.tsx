@@ -44,6 +44,7 @@ function Chart({ dates, lines, label }: { dates: string[]; lines: Array<{ name: 
 }
 
 type Property = { id: string; name: string };
+type ConnectionStatus = "connected" | "disconnected" | "reconnect_required";
 type Props = { domain: string; source: "analytics" | "search"; country: string; startDate: string; endDate: string; defaultProperty?: string; canConnect: boolean };
 
 /** Metric cards and a daily chart read live from Google for the chosen market and dates. */
@@ -55,28 +56,38 @@ export function GoogleTrends({ domain, source, country, startDate, endDate, defa
   const [metricKey, setMetricKey] = useState("");
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [listError, setListError] = useState("");
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus | null>(null);
   const [attempt, setAttempt] = useState(0);
   const storageKey = `google-property:${source}:${domain}`;
 
   useEffect(() => {
     let active = true;
-    fetch(`${base}/${source === "analytics" ? "analytics" : "search-console"}`, { cache: "no-store" })
-      .then(async (response) => {
-        const data = await readJson(response);
-        if (!response.ok) throw new Error(data.error || "Google properties could not be listed.");
-        const list: Property[] = source === "analytics"
-          ? ((data.properties || []) as Array<{ property: string; displayName: string }>).map((item) => ({ id: item.property, name: item.displayName }))
-          : ((data.properties || []) as Array<{ siteUrl: string }>).map((item) => ({ id: item.siteUrl, name: item.siteUrl }));
-        if (!active) return;
-        let saved = "";
-        try { saved = localStorage.getItem(storageKey) || ""; } catch {}
-        // With several Analytics properties and no earlier choice, ask: guessing could show another website's traffic.
-        const chosen = [saved, defaultProperty].find((id) => list.some((item) => item.id === id)) || (list.length === 1 || source === "search" ? list[0]?.id : "");
-        setProperties(list); setProperty(chosen || "");
-      })
-      .catch((caught) => { if (active) setListError(caught instanceof Error ? caught.message : "Google properties could not be listed."); });
+    const service = source === "analytics" ? "analytics" : "search_console";
+    const load = async () => {
+      const statusResponse = await fetch(`/api/integrations/google/status?domain=${encodeURIComponent(domain)}&service=${service}${canConnect ? "&verify=1" : ""}`, { cache: "no-store" });
+      const statusData = await readJson(statusResponse);
+      if (!statusResponse.ok) throw new Error(statusData.error || "Could not verify the Google connection.");
+      const connection = (statusData.services as Array<{ service: string; status: ConnectionStatus; checkFailed?: boolean }> | undefined)?.find((item) => item.service === service);
+      if (!connection || connection.checkFailed) throw new Error(`Could not verify ${source === "analytics" ? "Google Analytics" : "Search Console"} right now.`);
+      if (!active) return;
+      setConnectionStatus(connection.status);
+      if (connection.status !== "connected") return;
+      const response = await fetch(`${base}/${source === "analytics" ? "analytics" : "search-console"}`, { cache: "no-store" });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error || "Google properties could not be listed.");
+      const list: Property[] = source === "analytics"
+        ? ((data.properties || []) as Array<{ property: string; displayName: string }>).map((item) => ({ id: item.property, name: item.displayName }))
+        : ((data.properties || []) as Array<{ siteUrl: string }>).map((item) => ({ id: item.siteUrl, name: item.siteUrl }));
+      if (!active) return;
+      let saved = "";
+      try { saved = localStorage.getItem(storageKey) || ""; } catch {}
+      // With several Analytics properties and no earlier choice, ask: guessing could show another website's traffic.
+      const chosen = [saved, defaultProperty].find((id) => list.some((item) => item.id === id)) || (list.length === 1 || source === "search" ? list[0]?.id : "");
+      setProperties(list); setProperty(chosen || "");
+    };
+    void load().catch((caught) => { if (active) setListError(caught instanceof Error ? caught.message : "Google properties could not be listed."); });
     return () => { active = false; };
-  }, [base, source, storageKey, defaultProperty, attempt]);
+  }, [base, domain, source, storageKey, defaultProperty, canConnect, attempt]);
 
   const key = `${property}|${country}|${startDate}|${endDate}|${attempt}`;
   useEffect(() => {
@@ -93,13 +104,15 @@ export function GoogleTrends({ domain, source, country, startDate, endDate, defa
 
   const name = source === "analytics" ? "Google Analytics" : "Search Console";
   const connectHref = `/api/integrations/google/${source === "analytics" ? "analytics" : "search_console"}/authorize?domain=${encodeURIComponent(domain)}`;
-  const connectionAction = (error: string) => /not connected|sign-in has expired|reconnect .* to continue/i.test(error) && canConnect
-    ? <a href={connectHref}>{/sign-in has expired|reconnect .* to continue/i.test(error) ? "Reconnect" : "Connect"} {name}</a>
-    : <Link href="/dashboard/integrations">Check {name} connection</Link>;
-  const retry = () => { setListError(""); setResult(null); setAttempt((value) => value + 1); };
-  if (listError) return <div className="gtrend-note" role="alert"><p>{listError}</p><p>{connectionAction(listError)} {!/sign-in has expired|reconnect .* to continue/i.test(listError) && <button type="button" onClick={retry}>Try again</button>}</p></div>;
+  const connectionAction = () => canConnect
+    ? <a href={connectHref}>{connectionStatus === "disconnected" ? "Connect" : "Reconnect"} {name} directly for {domain}</a>
+    : <Link href="/dashboard/integrations">Ask an integration manager to connect {name}</Link>;
+  const retry = () => { setProperties(null); setProperty(""); setConnectionStatus(null); setListError(""); setResult(null); setAttempt((value) => value + 1); };
+  const connectionError = (error: string) => /not connected|sign-in has expired|reconnect .* to continue/i.test(error);
+  if (listError) return <div className="gtrend-note" role="alert"><p>{listError}</p><p>{connectionError(listError) ? connectionAction() : <button type="button" onClick={retry}>Try again</button>}</p></div>;
+  if (connectionStatus === "disconnected" || connectionStatus === "reconnect_required") return <div className="gtrend-note" role="alert"><p>{name} {connectionStatus === "reconnect_required" ? "needs to be reconnected" : "is not connected"} for {domain}.</p><p>{connectionAction()}</p></div>;
   if (!properties) return <p className="gtrend-note" role="status">Connecting to {name}…</p>;
-  if (!properties.length) return <p className="gtrend-note">The connected Google account has no {name} property for {domain}. <Link href="/dashboard/integrations">Check the connection</Link></p>;
+  if (!properties.length) return <p className="gtrend-note">The connected Google account has no {name} property for {domain}. Add a property or use an account that can access it. {connectionAction()}</p>;
 
   const current = result?.key === key ? result : null;
   const data = current?.data;
@@ -111,7 +124,7 @@ export function GoogleTrends({ domain, source, country, startDate, endDate, defa
       {properties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select></label>}
     {property && !current && <p className="gtrend-note" role="status">Loading {name} data…</p>}
-    {current?.error && <div className="gtrend-note" role="alert"><p>{current.error}</p>{/not connected|sign-in has expired|reconnect .* to continue/i.test(current.error) ? connectionAction(current.error) : <button type="button" onClick={retry}>Try again</button>}</div>}
+    {current?.error && <div className="gtrend-note" role="alert"><p>{current.error}</p>{connectionError(current.error) ? connectionAction() : <button type="button" onClick={retry}>Try again</button>}</div>}
     {data && metric && <>
       <div className="gtrend-cards">{data.metrics.map((item) => {
         const good = item.change === null || item.change === 0 ? "" : (item.change > 0) !== Boolean(item.lowerIsBetter) ? "is-up" : "is-down";

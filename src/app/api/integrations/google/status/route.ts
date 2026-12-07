@@ -10,6 +10,8 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const domain = query.get("domain")?.toLowerCase() || "";
   const verify = query.get("verify") === "1";
+  const verifyService = query.get("service");
+  if (verifyService && !isGoogleService(verifyService)) return NextResponse.json({ error: "Unknown Google integration." }, { status: 400 });
   const db = (await clientPromise).db();
   const { website } = await findAccessibleWebsite(db, session.user.id, domain, verify ? "integrations.manage" : "websites.read");
   if (!website) return NextResponse.json({ error: "Website not found." }, { status: 404 });
@@ -18,7 +20,7 @@ export async function GET(request: Request) {
   const checkFailed = new Set<string>();
   if (verify) await Promise.all(connections.map(async (item) => {
     const service = String(item.service);
-    if (item.status !== "connected" || !isGoogleService(service)) return;
+    if (item.status !== "connected" || !isGoogleService(service) || verifyService && service !== verifyService) return;
     try { await getGoogleAccessToken(db, website.organizationId, domain, service, true); }
     catch (error) {
       if (error instanceof Error && error.message.includes(`Reconnect ${GOOGLE_SERVICES[service].label} to continue.`)) reconnectRequired.add(service);

@@ -26,6 +26,23 @@ export function distribution(rows: Metric[]) {
   return BUCKETS.map((label, index) => ({ label, count: counts[index] }));
 }
 
+/** Keywords inside each top band now and before, those that entered or left it, and how many moved up or down. */
+export function rankingBands(current: Metric[], previous: Metric[]) {
+  const bands = [3, 10, 20, 100].map((limit) => {
+    const inside = (rows: Metric[]) => new Set(rows.filter((row) => row.position > 0 && row.position <= limit).map((row) => row.key));
+    const now = inside(current), before = inside(previous);
+    return { label: `Top ${limit}`, count: now.size, previous: before.size, added: [...now].filter((key) => !before.has(key)).length, lost: [...before].filter((key) => !now.has(key)).length };
+  });
+  const prior = new Map(previous.map((row) => [row.key, round1(row.position)]));
+  let improved = 0, declined = 0;
+  for (const row of current) {
+    const was = prior.get(row.key), is = round1(row.position);
+    if (was === undefined) continue;
+    if (is < was) improved += 1; else if (is > was) declined += 1;
+  }
+  return { bands, improved, declined };
+}
+
 /** Position changes for queries seen in both periods with enough impressions to be meaningful. Positive change = moved up. */
 export function movements(current: Metric[], previous: Metric[], minImpressions = 10) {
   const before = new Map(previous.map((row) => [row.key, row]));

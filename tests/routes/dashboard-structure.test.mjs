@@ -15,7 +15,7 @@ function staticPages(dir = root, out = []) {
   return out;
 }
 // Pages that are deliberately not in the sidebar: invite links, and the small tools opened from the Tools hub.
-const REACHED_ELSEWHERE = new Set(["/dashboard/invitations/accept", "/dashboard/tools/schema", "/dashboard/tools/hreflang", "/dashboard/tools/redirects"]);
+const REACHED_ELSEWHERE = new Set(["/dashboard/tools/audit/page-report", "/dashboard/invitations/accept", "/dashboard/tools/schema", "/dashboard/tools/hreflang", "/dashboard/tools/redirects"]);
 
 test("nav: every link points at a page that exists", () => {
   for (const item of NAV_ITEMS) {

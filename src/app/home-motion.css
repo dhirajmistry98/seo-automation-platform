@@ -18,6 +18,8 @@
 .home-graded-report .wg-broken { border-color: rgba(248, 113, 113, .5); }
 @media (max-width: 700px) { .home-graded-report .wg-form { grid-template-columns: minmax(0, 1fr) minmax(120px, 160px); } .home-graded-report .wg-form button { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .home-graded-report .wg-form { grid-template-columns: 1fr; } .home-graded-report .wg-form button { grid-column: auto; } }
+.home-graded-report .home-report-form { grid-template-columns: minmax(0, 1fr) auto; }
+@media (max-width: 480px) { .home-graded-report .home-report-form { grid-template-columns: 1fr; } }
 @media print { .home-graded-report { border-color: #e6ddd3; background: #fff; color: #1d1a17; box-shadow: none; } .home-graded-report .wg { --wg-line: #e6ddd3; --wg-card: #fff; --wg-ink: #1d1a17; --wg-muted: #6f665e; } .home-graded-report-label { color: #a84208; } }
 
 /* Scroll reveal. */

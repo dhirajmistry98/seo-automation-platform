@@ -1,6 +1,7 @@
 import type { Db } from "mongodb";
 import { buildAuditOverview, type Counts, type PageLite } from "@/lib/seo/audit-overview";
 import { completedAudits } from "@/lib/seo/audit-history";
+import { rankPages } from "@/lib/seo/audit-pages";
 
 type Site = { organizationId: unknown; domain: string; rankTrackingCountryCode?: string; rankTrackingCountryName?: string };
 type AuditDoc = { auditId: string; score?: number; cleanPages?: number; affectedPages?: number; scoreVersion?: string; issueCounts?: Counts; pageCount?: number; completedAt?: Date; skippedByRobots?: number };
@@ -8,10 +9,13 @@ type AuditDoc = { auditId: string; score?: number; cleanPages?: number; affected
 const validCounts = (value: unknown): value is Counts => !!value && typeof value === "object" && ["critical", "warning", "notice"].every((key) => Number.isFinite((value as Record<string, unknown>)[key]));
 
 /** Latest completed crawl, the one before it, and the stored pages, shaped for the audit overview. Null until a crawl has finished. */
-export async function loadAuditOverview(db: Db, site: Site) {
+export async function loadAuditOverview(db: Db, site: Site, auditId?: string) {
   const scope = { organizationId: site.organizationId, websiteDomain: site.domain } as never;
   const audits = await completedAudits(db, scope as object) as AuditDoc[];
-  const latest = audits[0];
+  // "latest" is the crawl being viewed: the newest unless an earlier date was picked.
+  const index = Math.max(0, audits.findIndex((item) => item.auditId === auditId));
+  const latest = audits[index];
+  const before = audits[index + 1];
   if (!latest || typeof latest.score !== "number" || !validCounts(latest.issueCounts)) return null;
   const [pages, speeds, visibilityReports, backlinkReports, savedBacklinks] = await Promise.all([
     db.collection("seo_pages").find({ ...(scope as object), auditId: latest.auditId } as never).limit(500).project({ _id: 0, url: 1, finalUrl: 1, status: 1, hreflang: 1, issues: 1 }).toArray(),
@@ -24,7 +28,7 @@ export async function loadAuditOverview(db: Db, site: Site) {
     url: String(page.url), finalUrl: typeof page.finalUrl === "string" ? page.finalUrl : undefined, status: Number(page.status) || 0, hreflangCount: Array.isArray(page.hreflang) ? page.hreflang.length : 0,
     issues: Array.isArray(page.issues) ? page.issues.flatMap((item: Record<string, unknown>) => typeof item.ruleId === "string" ? [{ ruleId: item.ruleId, title: String(item.title || item.ruleId), severity: (["critical", "warning", "notice"].includes(String(item.severity)) ? item.severity : "notice") as PageLite["issues"][number]["severity"], ...(typeof item.recommendation === "string" && item.recommendation.trim() ? { recommendation: item.recommendation.trim() } : {}) }] : []) : [],
   }));
-  const previous = audits[1] && validCounts(audits[1].issueCounts) ? audits[1].issueCounts : null;
+  const previous = before && validCounts(before.issueCounts) ? before.issueCounts : null;
   const overview = buildAuditOverview({ pages: lite, skippedByRobots: latest.skippedByRobots, previous, counts: latest.issueCounts });
   const speed = (strategy: string) => {
     const row = speeds.find((item) => item.strategy === strategy) as { categories?: { performance?: number | null } } | undefined;
@@ -61,8 +65,11 @@ export async function loadAuditOverview(db: Db, site: Site) {
   const geographies = [...domainsByCountry.values()].map(({ country, domains }) => ({ country, referringDomains: domains.size }))
     .sort((a, b) => b.referringDomains - a.referringDomains || a.country.localeCompare(b.country)).slice(0, 5);
   return {
-    score: latest.score, cleanPages: typeof latest.cleanPages === "number" ? latest.cleanPages : null, affectedPages: typeof latest.affectedPages === "number" ? latest.affectedPages : null, scoreVersion: latest.scoreVersion ?? null, counts: latest.issueCounts, completedAt: latest.completedAt ?? null, previousCompletedAt: audits[1]?.completedAt ?? null, pageCount: Number(latest.pageCount) || lite.length,
-    pagesSampled: lite.length, previousScore: audits[1]?.scoreVersion === latest.scoreVersion && typeof audits[1]?.score === "number" ? audits[1].score : null,
+    auditId: latest.auditId,
+    audits: audits.map((item) => ({ auditId: item.auditId, completedAt: item.completedAt ?? null })),
+    pagesToImprove: rankPages(lite.flatMap((page) => page.issues.map((item) => ({ ...item, pageUrl: page.url })))),
+    score: latest.score, cleanPages: typeof latest.cleanPages === "number" ? latest.cleanPages : null, affectedPages: typeof latest.affectedPages === "number" ? latest.affectedPages : null, scoreVersion: latest.scoreVersion ?? null, counts: latest.issueCounts, completedAt: latest.completedAt ?? null, previousCompletedAt: before?.completedAt ?? null, pageCount: Number(latest.pageCount) || lite.length,
+    pagesSampled: lite.length, previousScore: before?.scoreVersion === latest.scoreVersion && typeof before?.score === "number" ? before.score : null,
     history: audits.filter((audit) => audit.scoreVersion === latest.scoreVersion && typeof audit.score === "number" && audit.completedAt).reverse().map((audit) => ({ date: audit.completedAt as Date, score: audit.score as number })),
     speed: { mobile: speed("mobile"), desktop: speed("desktop") },
     radar: {

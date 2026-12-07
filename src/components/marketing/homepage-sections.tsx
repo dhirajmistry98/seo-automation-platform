@@ -8,7 +8,7 @@ import clientPromise from "@/lib/mongodb";
 import { LISTABLE_CREATOR_STATUS, profileTier } from "@/lib/marketplace/core";
 import { ScrollCue } from "./scroll-cue";
 import { HomeMotion } from "./home-motion";
-import { WebsiteGrade } from "@/components/workspace/website-grade";
+import "@/components/workspace/website-grade.css";
 import { BrandLogo } from "./brand-logo";
 import { TrackedLink } from "@/components/analytics/tracked-link";
 import { faqs } from "@/lib/marketing-faqs";
@@ -74,10 +74,15 @@ export function HeroSection() {
             <span className="landing-hero-word">SEO</span>{" "}<span className="landing-hero-word">audits,</span>{" "}<span className="landing-hero-word">keyword</span>{" "}<span className="landing-hero-word">tracking</span><br />
             <em><span className="landing-hero-word">and</span>{" "}<span className="landing-hero-word">AI</span>{" "}<span className="landing-hero-word">search</span>{" "}<span className="landing-hero-word">readiness</span>{" "}<span className="landing-hero-word">in</span>{" "}<span className="landing-hero-word">one</span>{" "}<span className="landing-hero-word">workspace.</span></em>
           </h1>
-          <p className="landing-hero-lede"><strong>SEARCH, UNDERSTOOD.</strong> Get a <a href="#graded-report">graded report</a> for your website, <Link href="/blog/keyword-research-and-rank-tracking">track keyword rankings</Link> with Search Console, and <Link href="/blog/check-ai-search-readiness-geo-aeo-llmo">prepare for AI search</Link>.</p>
+          <p className="landing-hero-lede"><strong>SEARCH, UNDERSTOOD.</strong> Get a <Link href="/free-seo-report">graded report</Link> for your website, <Link href="/blog/keyword-research-and-rank-tracking">track keyword rankings</Link> with Search Console, and <Link href="/blog/check-ai-search-readiness-geo-aeo-llmo">prepare for AI search</Link>.</p>
           <section id="graded-report" className="home-graded-report" aria-label="Free graded SEO report">
             <p className="home-graded-report-label">FREE GRADED REPORT</p>
-            <WebsiteGrade initialUrl="" publicMode />
+            <div className="wg">
+              <form className="wg-form home-report-form" action="/free-seo-report">
+                <label className="wg-url">Website or page address<input name="url" placeholder="example.com" required maxLength={2048} /></label>
+                <button type="submit">Get free report</button>
+              </form>
+            </div>
           </section>
           <div className="landing-hero-actions">
             <Link href={ROUTES.signIn} className="button-primary">Explore the workspace</Link>
@@ -451,7 +456,7 @@ export function SiteFooter({ updated }: { updated?: string } = {}) {
   const groups = [
     { title: "Explore", links: [["Home", "/#home"], ["Features", "/#features"], ["Marketplace", "/#marketplace"], ["Integrations", "/#integrations"], ["FAQ", "/#faq"]] },
     { title: "Products", links: [["SEO Application", "/#application"], ["WordPress Plugin", "/#wordpress"], ["Influencer Marketing", "/#marketplace"], ["Expert Services", "/#marketplace"]] },
-    { title: "Learn", links: [["Blog", "/blog"], ["Graded report", "/#graded-report"], ["Practical guide", "/guide"], ["Get started", "/guide#first-steps"]] },
+    { title: "Learn", links: [["Blog", "/blog"], ["Graded report", "/free-seo-report"], ["Practical guide", "/guide"], ["Get started", "/guide#first-steps"]] },
     ...(SOCIAL_PROFILES.length ? [{ title: "Follow", links: SOCIAL_PROFILES.map((profile) => [profile.label, profile.url]) }] : []),
     { title: "Account", links: [["Sign in", ROUTES.signIn], ["Create account", ROUTES.signIn], ["Terms and Conditions", "/terms"], ["Privacy Policy", "/privacy"]] },
   ];
@@ -499,7 +504,7 @@ export function LatestGuides() {
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <h2 id="home-guides-title">Free guides and tools</h2>
         <div className="home-guides-grid">
-          <Link href="/#graded-report"><strong>Free graded report</strong><span>Grade up to 10 pages and get fixes for the issues found. No account needed.</span></Link>
+          <Link href="/free-seo-report"><strong>Free graded report</strong><span>Grade up to 10 pages and get fixes for the issues found. No account needed.</span></Link>
           {posts.map((post) => <Link key={post.slug} href={`/blog/${post.slug}`}><strong>{post.metaTitle}</strong><span>{post.excerpt}</span></Link>)}
         </div>
         <Link href="/blog" className="home-guides-all">All articles <ArrowRight size={14} aria-hidden="true" /></Link>

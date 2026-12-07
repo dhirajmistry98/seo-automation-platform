@@ -11,10 +11,10 @@ import { loadAuditOverview } from "@/lib/seo/audit-overview-data";
 import { getWorkspaceData, websiteRole } from "@/lib/workspace-data";
 import { hasOrganizationPermission } from "@/lib/organizations";
 
-type Props = { section: Exclude<ToolSection, "all">; path: string; eyebrow: string; title: string; description: string; selectedSite?: string; view?: string };
+type Props = { section: Exclude<ToolSection, "all">; path: string; eyebrow: string; title: string; description: string; selectedSite?: string; view?: string; auditId?: string };
 
 /** One dedicated page per site tool: pick a website, then use only that tool's controls. */
-export async function SiteToolPage({ section, path, eyebrow, title, description, selectedSite, view }: Props) {
+export async function SiteToolPage({ section, path, eyebrow, title, description, selectedSite, view, auditId }: Props) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const workspace = await getWorkspaceData(session.user.id);
@@ -25,7 +25,7 @@ export async function SiteToolPage({ section, path, eyebrow, title, description,
   const canAudit = hasOrganizationPermission(role, "audit.run");
   const canManageTasks = hasOrganizationPermission(role, "tasks.manage");
   const canManageIssues = hasOrganizationPermission(role, "issues.manage");
-  const auditOverview = section === "audit" && site && workspace.db ? await loadAuditOverview(workspace.db, { organizationId: site.organizationId, domain: site.domain }).catch(() => null) : null;
+  const auditOverview = section === "audit" && site && workspace.db ? await loadAuditOverview(workspace.db, { organizationId: site.organizationId, domain: site.domain }, auditId).catch(() => null) : null;
   return <>
     <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> {eyebrow}</p><h1>{title}</h1><p>{description}</p></div><Link href="/dashboard/tools" className="workspace-outline-link"><ArrowLeft size={15} /> All SEO tools</Link></header>
     {!workspace.available && <div className="workspace-alert" role="status">We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support.</div>}

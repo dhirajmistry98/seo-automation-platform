@@ -1,0 +1,70 @@
+import Link from "next/link";
+import type { Db } from "mongodb";
+import { ColumnChart, LineChart } from "@/components/workspace/charts";
+import { loadSiteOverview } from "@/lib/seo/site-overview-data";
+import { backlinkTotals, positioning, type BacklinkRow, type OverviewRow } from "@/lib/seo/domain-report";
+import type { MentionSummary } from "@/lib/ai/visibility/metrics";
+
+const n = (value: number | null | undefined) => (typeof value === "number" ? value.toLocaleString("en-IN") : "—");
+const day = (value: unknown) => (value ? new Date(String(value instanceof Date ? value.toISOString() : value)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+function Stat({ label, value, note, href }: { label: string; value: string; note: string; href: string }) {
+  return <article className="gin-stat"><small>{label}</small><strong><Link href={href}>{value}</Link></strong><em>{note}</em></article>;
+}
+
+function PositioningMap({ points, own }: { points: ReturnType<typeof positioning>; own: string }) {
+  const maxX = Math.max(1, ...points.map((p) => p.keywords)), maxY = Math.max(1, ...points.map((p) => p.traffic));
+  return <svg viewBox="0 0 600 320" width="100%" role="img" aria-label={points.map((p) => `${p.domain}: ${p.keywords} organic keywords, ${p.traffic} organic traffic`).join("; ")}>
+    <line x1="60" y1="270" x2="580" y2="270" stroke="currentColor" opacity=".3" /><line x1="60" y1="20" x2="60" y2="270" stroke="currentColor" opacity=".3" />
+    <text x="580" y="305" textAnchor="end" fill="currentColor" fontSize="12">Organic keywords (max {n(maxX)}) →</text>
+    <text x="8" y="14" fill="currentColor" fontSize="12">↑ Organic traffic (max {n(maxY)})</text>
+    {points.map((p) => {
+      const x = 60 + (p.keywords / maxX) * 480, y = 270 - (p.traffic / maxY) * 230;
+      return <g key={p.domain}><circle cx={x} cy={y} r="9" fill={p.domain === own ? "#e8630a" : "#5b5bd6"} opacity=".85"><title>{`${p.domain}: ${n(p.keywords)} keywords, ${n(p.traffic)} traffic (${p.provider}, ${p.date})`}</title></circle><text x={x} y={y - 14} textAnchor="middle" fill="currentColor" fontSize="12">{p.domain}</text></g>;
+    })}
+  </svg>;
+}
+
+export async function DomainReport({ db, site }: { db: Db; site: { organizationId?: unknown; domain: string } }) {
+  const scope = { organizationId: site.organizationId, websiteDomain: site.domain } as never;
+  const research = (kind: string, extra: object = {}) => db.collection("seo_research_reports").find({ ...(scope as object), kind, ...extra } as never).sort({ fetchedAt: -1 }).limit(50);
+  const [overview, backlinkReport, trendReports, pageReport, aiRun, authority] = await Promise.all([
+    loadSiteOverview(db, site),
+    research("import_backlinks", { targetDomain: site.domain }).limit(1).next(),
+    research("import_overview").project({ targetDomain: 1, provider: 1, result: 1 }).toArray(),
+    db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "page", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(1).next(),
+    db.collection("ai_visibility_runs").find(scope).sort({ createdAt: -1 }).limit(1).next(),
+    db.collection("seo_authority_scores").find(scope).sort({ calculatedAt: -1 }).limit(1).next(),
+  ]);
+  const search = overview.search;
+  const links = backlinkReport ? backlinkTotals((backlinkReport.result ?? []) as BacklinkRow[]) : null;
+  const linkNote = backlinkReport ? `${backlinkReport.provider || "Imported"} · ${day(backlinkReport.observedDate || backlinkReport.fetchedAt)}` : "Import a backlink CSV";
+  const searchNote = search?.endDate ? `${day(search.startDate)} – ${day(search.endDate)}` : "Connect Search Console";
+  const seen = Array.isArray(pageReport?.rows) ? pageReport.rows.length : null;
+  const engines = Array.isArray(aiRun?.summary) ? (aiRun.summary as MentionSummary[]) : [];
+  const points = positioning(trendReports as Array<{ targetDomain?: unknown; provider?: unknown; result?: OverviewRow[] }>);
+  const history = overview.trends.search;
+  const encoded = encodeURIComponent(site.domain);
+  const searchHref = `/dashboard/search-insights?site=${encoded}`, importHref = `/dashboard/research/${encoded}#research-imports`, aiHref = `/dashboard/visibility/${encoded}`;
+  const dist = search?.distribution;
+
+  return <section className="workspace-panel gin" aria-label={`Domain report for ${site.domain}`}>
+    <h3>SEO · {site.domain}</h3>
+    <div className="gin-grid">
+      <Stat label="SEO Authority Index" value={n(authority?.score as number | undefined)} note={authority?.calculatedAt ? day(authority.calculatedAt) : "Not calculated yet"} href={`/dashboard/report/${encoded}`} />
+      <Stat label="Organic clicks" value={n(search?.clicks)} note={searchNote} href={searchHref} />
+      <Stat label="Organic keywords" value={n(search?.keywords)} note={searchNote} href={searchHref} />
+      <Stat label="Pages seen in Google" value={n(seen)} note={seen === null ? "Run a Pages report in Search Console" : `${day(pageReport?.startDate)} – ${day(pageReport?.endDate)}`} href={`/dashboard/integrations?site=${encoded}`} />
+      <Stat label="Referring domains" value={n(links?.referringDomains)} note={linkNote} href={importHref} />
+      <Stat label="Backlinks" value={n(links?.backlinks)} note={linkNote} href={importHref} />
+    </div>
+    <h3>AI search{aiRun?.createdAt ? ` · checked ${day(aiRun.createdAt)}` : ""}</h3>
+    {engines.length ? <div className="gin-scroll"><table className="gin-table"><thead><tr><th>Engine</th><th>Answers</th><th>Mentions</th><th>Citations</th></tr></thead><tbody>{engines.map((row) => <tr key={row.engine}><td>{row.label}</td><td>{row.answered}</td><td>{row.mentioned}</td><td>{row.cited}</td></tr>)}</tbody></table></div> : <p className="gin-empty"><Link href={aiHref}>Run an AI answer check</Link></p>}
+    <div className="gin-grid is-wide">
+      <article className="gin-card"><LineChart points={history.map((row) => ({ label: day(row.date), value: row.clicks }))} label="Organic clicks by day" empty="No daily Search Console data yet." /></article>
+      <article className="gin-card"><h3>Keywords by position</h3><ColumnChart label="Keywords by Google position" data={dist ? [{ label: "Top 3", value: dist.top3 }, { label: "4–10", value: dist.pos4to10 }, { label: "11–20", value: dist.pos11to20 }, { label: "21–50", value: dist.pos21to50 }, { label: "51–100", value: dist.pos51to100 }] : []} empty="No ranking data yet." /></article>
+    </div>
+    <h3>Competitive positioning map</h3>
+    {points.length ? <><PositioningMap points={points} own={site.domain} /><p className="gin-empty">{points.map((p) => `${p.domain}: ${p.provider}, ${p.date}`).join(" · ")}{points.length < 2 ? ". Import a competitor's domain history to compare." : ""}</p></> : <p className="gin-empty">Competitor traffic is not available from Google. <Link href={importHref}>Import domain trend history</Link> for your site and each competitor to draw this map.</p>}
+  </section>;
+}

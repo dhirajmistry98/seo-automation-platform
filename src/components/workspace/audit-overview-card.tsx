@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 import type { loadAuditOverview } from "@/lib/seo/audit-overview-data";
 import { consoleUrl } from "@/lib/google/console";
+import { PagesToImprove } from "@/components/workspace/pages-to-improve";
 
 type Data = NonNullable<Awaited<ReturnType<typeof loadAuditOverview>>>;
 
@@ -70,7 +71,11 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     <header className="aud-head"><div><p className="workspace-eyebrow"><span /> SITE AUDIT</p><h2>{domain}</h2></div>
       <p>Saved crawl from {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}. <a href="#audit-progress">Run audit again to check the live site.</a></p></header>
 
-    {data.scoreVersion !== "seo-health-v4" && <p className="aud-sub" role="status">This saved report uses an earlier scoring method. Run a new audit to calculate the observed clean-page rate.</p>}
+    {data.audits.length > 1 && <form className="gin-filters" method="get">
+      <input type="hidden" name="site" value={domain} />
+      <label>Crawl date<select name="audit" defaultValue={data.auditId} key={data.auditId}>{data.audits.map((item) => <option key={item.auditId} value={item.auditId}>{when(item.completedAt)}</option>)}</select></label>
+      <button type="submit">Show</button>
+    </form>}
 
     <div className="aud-top" id="audit-statistics">
       <article className="aud-card aud-health">
@@ -78,7 +83,6 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
         {data.scoreVersion === "seo-health-v4" && data.cleanPages !== null && <small>{data.cleanPages} of {data.pageCount} crawled pages passed</small>}
         <small>{data.previousScore === null ? "No earlier result to compare" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
-        <small>Share of crawled pages without a critical error or warning. Notices and Search rankings are not part of this score.</small>
       </article>
       <div className="aud-tiles">
         <article className="aud-card aud-tile is-error"><h3>Critical errors</h3><strong>{counts.critical}</strong><Delta value={deltas?.critical ?? null} /></article>
@@ -86,11 +90,9 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
         <article className="aud-card aud-tile is-info"><h3>Notices</h3><strong>{counts.notice}</strong><Delta value={deltas?.notice ?? null} /></article>
       </div>
     </div>
-    <p className="aud-sub">These are findings on crawled pages, not live counters. One rule can appear on several pages; 0 critical errors can still mean there are warnings to fix.</p>
 
     <article className="aud-card">
       <h3>Thematic reports</h3>
-      <p className="aud-sub">Each applicable score is the share of crawled pages with no issue in that area. International SEO is not scored when no alternate-language links were detected.</p>
       <ul className="aud-themes">
         {themes.map((theme) => <li key={theme.key}><RingScore value={theme.percent} suffix="%" label={theme.label} size={58} /><div><strong>{theme.label}</strong><small>{theme.percent === null ? total && theme.key === "international" ? "Not applicable · no hreflang alternates detected" : "No pages crawled" : theme.pagesWithIssues === 0 ? "No issues found" : `${theme.pagesWithIssues} of ${total} pages affected`}</small></div></li>)}
         <li><RingScore value={speed.mobile} suffix="%" label="Mobile speed" size={58} /><div><strong>Mobile speed</strong><small>{speed.mobile === null ? "Run a PageSpeed check" : "Google PageSpeed score"}</small></div></li>
@@ -99,7 +101,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     </article>
 
     <article className="aud-card aud-radar-card">
-      <div><h3>SEO health by category</h3><p className="aud-sub">On-page SEO and Links use crawl checks; GEO uses the readiness scan; Usability uses mobile PageSpeed accessibility as a proxy; Performance uses its mobile score. Missing sources stay blank.</p></div>
+      <div><h3>SEO health by category</h3></div>
       <div className="aud-radar-layout">
         <AuditRadar metrics={radar} />
         <ul className="aud-radar-legend">{radar.map((metric) => <li key={metric.label}><span><i className={metric.score === null ? "is-empty" : ""} />{metric.label}</span><strong>{metric.score === null ? "—" : `${metric.score}/100`}</strong><small>{metric.source}</small></li>)}</ul>
@@ -107,7 +109,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     </article>
 
     <section className="aud-recommendations" aria-labelledby="aud-recommendations-title">
-      <header><p className="workspace-eyebrow"><span /> RECOMMENDATIONS</p><h3 id="aud-recommendations-title">What to improve next</h3><p>Priorities below are based on the latest saved crawl and connected data.</p></header>
+      <header><p className="workspace-eyebrow"><span /> RECOMMENDATIONS</p><h3 id="aud-recommendations-title">What to improve next</h3></header>
       <div className="aud-recommendation-grid">
         <article className="aud-card">
           <h3>Technical and GEO priorities</h3>
@@ -166,6 +168,12 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
           })}
         </tbody></table></div>
       </> : <p className="aud-sub">A crawl comparison will appear after this site has a second completed audit.</p>}
+    </article>
+
+    <article className="aud-card gin" id="audit-pages-to-improve">
+      <h3>Pages to improve</h3>
+      <p className="aud-sub">Crawled {when(data.completedAt)}. Select a page to see each issue and how to fix it.</p>
+      <PagesToImprove domain={domain} auditId={data.auditId} pages={data.pagesToImprove} />
     </article>
 
     <article className="aud-card" id="audit-issues">

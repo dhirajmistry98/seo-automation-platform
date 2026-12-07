@@ -4,6 +4,7 @@
  */
 import type { QueryRow } from "@/lib/seo/keyword-strategy";
 import { buildIdeas } from "@/lib/seo/ideas";
+import { rankPages } from "@/lib/seo/audit-pages";
 
 export type OverviewInput = {
   audit: { score: number; cleanPages?: number | null; scoreVersion?: string | null; pageCount: number; issueCounts: { critical: number; warning: number; notice: number }; completedAt?: string | Date | null } | null;
@@ -112,6 +113,7 @@ export function buildOverview(input: OverviewInput) {
     trends: { search: history, health: [...input.healthHistory].sort((a, b) => +new Date(a.date) - +new Date(b.date)), speed: [...speed.history].sort((a, b) => +new Date(a.date) - +new Date(b.date)) },
     recommendations, missing,
     ideas: buildIdeas(input.openIssues),
+    pagesToImprove: rankPages(input.openIssues),
     needsDataProvider: ["Backlinks and referring domains", "Domain authority score", "Competitor overview", "Estimated competitor traffic"],
   };
 }

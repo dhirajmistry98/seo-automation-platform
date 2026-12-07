@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { readJson } from "@/lib/read-json";
 import type { SiteGrade } from "@/lib/seo/grade-server";
 import "./website-grade.css";
@@ -40,7 +40,7 @@ function Radar({ categories }: { categories: SiteGrade["categories"] }) {
   </svg>;
 }
 
-export function WebsiteGrade({ initialUrl, publicMode = false }: { initialUrl: string; publicMode?: boolean }) {
+export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }: { initialUrl: string; publicMode?: boolean; autoRun?: boolean }) {
   const [url, setUrl] = useState(initialUrl);
   const [pages, setPages] = useState(publicMode ? 5 : 10);
   const [busy, setBusy] = useState(false);
@@ -60,6 +60,13 @@ export function WebsiteGrade({ initialUrl, publicMode = false }: { initialUrl: s
     } catch { setError("Could not reach the server."); }
     finally { setBusy(false); }
   }
+  // A visitor who typed an address on another page gets the report without clicking again.
+  useEffect(() => {
+    if (!autoRun || !initialUrl) return;
+    const timer = setTimeout(() => void run(), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const issues = report?.issues.filter((item) => !category || item.category === category) ?? [];
   const headline = !report ? "" : report.score >= 85 ? "Your website is in good shape" : report.score >= 65 ? "Your website could be better" : "Your website needs work";
   const open = (name: string) => { setCategory(name); setTab("Recommendations"); };

@@ -154,6 +154,27 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   const body = strip((html.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i)?.[1] ?? html));
   const wordCount = body ? body.split(/\s+/).length : 0;
   const issues: SeoIssue[] = [];
+  if (status >= 400) {
+    issues.push(issue("technical.http_error", "Page returns an HTTP error", "critical", "The requested page did not return a successful response.", "Fix the page or its redirect so it returns the intended status.", `HTTP ${status}`));
+    return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks: [], externalLinks: [], images: [], structuredData: [], searchSignals, hreflang: [], cmsDetection, issues };
+  }
+  const anchors = [...html.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)].flatMap(([, tag, inner]) => {
+    const href = attr(tag, "href");
+    if (!href) return [];
+    try {
+      const target = new URL(href, base);
+      if (!["http:", "https:"].includes(target.protocol)) return [];
+      const named = Boolean(strip(inner) || attr(tag, "aria-label")?.trim() || attr(tag, "title")?.trim() || [...inner.matchAll(/<img\b[^>]*>/gi)].some(([img]) => attr(img, "alt")?.trim()));
+      return [{ href: target.href, internal: target.hostname === base.hostname, nofollow: /\bnofollow\b/i.test(attr(tag, "rel") ?? ""), named }];
+    } catch { return []; }
+  });
+  const sample = (list: Array<{ href: string }>) => [...new Set(list.map((item) => item.href))].slice(0, 5).join(", ");
+  const nofollowInternal = anchors.filter((item) => item.internal && item.nofollow);
+  if (nofollowInternal.length) issues.push(issue("internal.nofollow_link", "Nofollow on internal links", "warning", "Some links to your own pages carry rel=\"nofollow\".", "Remove nofollow from links that point to your own pages.", `${nofollowInternal.length} link${nofollowInternal.length === 1 ? "" : "s"}: ${sample(nofollowInternal)}`));
+  const unnamed = anchors.filter((item) => !item.named);
+  if (unnamed.length) issues.push(issue("internal.empty_anchor", "Links with no anchor text", "notice", "Some links have no text, label or image description.", "Add descriptive link text, an aria-label, or alt text on the linked image.", `${unnamed.length} link${unnamed.length === 1 ? "" : "s"}: ${sample(unnamed)}`));
+  const textRatio = html.length ? strip(html).length / html.length : 0;
+  if (html.length > 2000 && textRatio <= 0.1) issues.push(issue("content.low_text_ratio", "Low text to HTML ratio", "notice", "Visible text is 10% or less of the page code.", "Remove unused markup and inline code, or add useful content.", `${Math.round(textRatio * 1000) / 10}% text`));
   const resourceTags = [...html.matchAll(/<(?:script|img|iframe|video|audio|source|link)\b[^>]*>/gi)].map(([tag]) => tag);
   const hasMixedContent = new URL(finalUrl).protocol === "https:" && resourceTags.some((tag) => {
     const isStylesheet = /<link\b/i.test(tag) && (attr(tag, "rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet");
@@ -161,16 +182,15 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
     if (!resourceUrl || (/^<link\b/i.test(tag) && !isStylesheet)) return false;
     try { return new URL(resourceUrl, finalUrl).protocol === "http:"; } catch { return false; }
   });
-  if (hasMixedContent) issues.push(issue("technical.mixed_content", "Page loads insecure resources", "warning", "One or more scripts, images, frames, media files, or stylesheets use HTTP on an HTTPS page.", "Serve page resources over HTTPS or remove unused insecure resources.", "HTTP subresources detected on an HTTPS page"));
-  if (hreflang.some((item) => !/^(?:[a-z]{2,3}(?:-[a-z0-9]{2,8})*|x-default)$/i.test(item.language))) issues.push(issue("hreflang.language_invalid", "Invalid hreflang language code", "warning", "At least one alternate link uses a language label that does not match a common language-tag format.", "Use a valid BCP 47 language tag or x-default for the intended alternate.", hreflang.map((item) => item.language).join(", ")));
-  if (hreflang.some((item) => { try { return !["http:", "https:"].includes(new URL(item.url).protocol); } catch { return true; } })) issues.push(issue("hreflang.url_invalid", "Invalid hreflang URL", "warning", "At least one alternate-language URL is not a valid HTTP or HTTPS URL.", "Use a public HTTP or HTTPS URL for each alternate language page.", "An invalid alternate URL was found"));
+  if (hasMixedContent) issues.push(issue("technical.mixed_content", "Page loads insecure resources", "critical", "One or more scripts, images, frames, media files, or stylesheets use HTTP on an HTTPS page.", "Serve page resources over HTTPS or remove unused insecure resources.", "HTTP subresources detected on an HTTPS page"));
+  if (hreflang.some((item) => !/^(?:[a-z]{2,3}(?:-[a-z0-9]{2,8})*|x-default)$/i.test(item.language))) issues.push(issue("hreflang.language_invalid", "Invalid hreflang language code", "critical", "At least one alternate link uses a language label that does not match a common language-tag format.", "Use a valid BCP 47 language tag or x-default for the intended alternate.", hreflang.map((item) => item.language).join(", ")));
+  if (hreflang.some((item) => { try { return !["http:", "https:"].includes(new URL(item.url).protocol); } catch { return true; } })) issues.push(issue("hreflang.url_invalid", "Invalid hreflang URL", "critical", "At least one alternate-language URL is not a valid HTTP or HTTPS URL.", "Use a public HTTP or HTTPS URL for each alternate language page.", "An invalid alternate URL was found"));
   if (wordCount > 0 && wordCount < 150) issues.push(issue("content.thin", "Page has little visible text", "notice", "This page has fewer than 150 visible words; treat this as a review signal, not a search-engine minimum.", "Check whether the page fully answers its purpose and add useful detail only where it helps visitors.", `${wordCount} visible words`));
   const normalizedTitleAndH1 = [title, ...rawHeadings.filter((heading) => heading.level === 1).map((heading) => heading.text)].join(" ").toLowerCase();
   const missingPrimaryKeywords = [...new Set((options.primaryKeywords ?? []).map((keyword) => keyword.trim()).filter((keyword) => keyword.length > 1))]
     .filter((keyword) => !normalizedTitleAndH1.includes(keyword.toLowerCase()))
     .slice(0, 30);
   if (missingPrimaryKeywords.length) issues.push(issue("content.primary_keyword_missing", "Configured keywords are absent from the title and H1", "notice", "Some website keywords configured by the user were not found in this page’s title or main heading. This is a review prompt, not a requirement to force keywords into copy.", "Review whether this page should target these terms. Keep titles and headings accurate and natural.", missingPrimaryKeywords.join(", ")));
-  if (status >= 400) issues.push(issue("technical.http_error", "Page returns an HTTP error", "critical", "The requested page did not return a successful response.", "Fix the page or its redirect so it returns the intended status.", `HTTP ${status}`));
   if (!title) issues.push(issue("metadata.title_missing", "Missing page title", "critical", "Search engines and browsers receive no title for this page.", "Write a clear, page-specific title that describes the main topic.", "No <title> element found"));
   else if (title.length < 15) issues.push(issue("metadata.title_short", "Title may be too short", "notice", "A very short title may not give searchers enough context.", "Check that the title names the page topic and is distinct from other pages.", `${title.length} characters`));
   else if (title.length > 60) issues.push(issue("metadata.title_long", "Title may be too long", "notice", "Long titles can be truncated in search results.", "Review whether the most useful wording can fit earlier in the title.", `${title.length} characters`));
@@ -185,13 +205,13 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (!/\bcharset\s*=/i.test(head)) issues.push(issue("metadata.charset_missing", "Missing character encoding", "warning", "The document head does not declare its character encoding.", "Declare UTF-8 near the start of the document head.", "No charset declaration found"));
   if (!/\bname\s*=\s*["']?viewport\b/i.test(head)) issues.push(issue("metadata.viewport_missing", "Missing viewport metadata", "warning", "Mobile browsers may render the page at a desktop width.", "Add a viewport declaration suitable for responsive layouts.", "No viewport meta tag found"));
   if (!(attr(htmlTag, "lang") ?? "").trim()) issues.push(issue("metadata.language_missing", "Missing document language", "warning", "Assistive technology and search engines cannot infer the page language reliably.", "Add the primary content language to the html lang attribute.", "No html lang attribute found"));
-  if (canonicalTags.length > 1) issues.push(issue("technical.canonical_duplicate", "Multiple canonical links", "warning", "More than one canonical link was found.", "Keep one canonical link that identifies the preferred URL.", `${canonicalTags.length} canonical links found`));
+  if (canonicalTags.length > 1) issues.push(issue("technical.canonical_duplicate", "Multiple canonical links", "critical", "More than one canonical link was found.", "Keep one canonical link that identifies the preferred URL.", `${canonicalTags.length} canonical links found`));
   if (canonical) {
     try {
       const canonicalUrl = new URL(canonical, finalUrl);
       if (!(["http:", "https:"].includes(canonicalUrl.protocol))) throw new Error("invalid protocol");
       if (canonicalUrl.origin !== new URL(finalUrl).origin) issues.push(issue("technical.canonical_cross_origin", "Canonical points to another origin", "warning", "The canonical link declares a different origin as the preferred page.", "Confirm the cross-origin canonical is intentional and controlled by you.", canonicalUrl.href));
-    } catch { issues.push(issue("technical.canonical_invalid", "Invalid canonical URL", "warning", "The canonical link is not a valid HTTP or HTTPS URL.", "Replace it with the intended absolute or same-site relative URL.", canonical.slice(0, 300))); }
+    } catch { issues.push(issue("technical.canonical_invalid", "Invalid canonical URL", "critical", "The canonical link is not a valid HTTP or HTTPS URL.", "Replace it with the intended absolute or same-site relative URL.", canonical.slice(0, 300))); }
   }
   const h1s = headings.filter((h) => h.level === 1);
   if (!h1s.length) issues.push(issue("headings.h1_missing", "Missing H1 heading", "critical", "The page has no non-empty H1 heading.", "Add one visible, descriptive H1 that identifies the page's main subject.", "No non-empty H1 found"));
@@ -208,7 +228,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (/\bnoindex\b/i.test(robots)) issues.push(issue("technical.noindex", "Page is marked noindex", "warning", "A robots directive prevents this page from appearing in search results.", "Confirm this page should remain excluded; otherwise remove the noindex directive.", robots));
   if (/\bnofollow\b/i.test(robots)) issues.push(issue("technical.nofollow", "Page is marked nofollow", "notice", "A robots directive tells crawlers not to follow links on this page.", "Confirm the nofollow directive is intentional for this page.", robots));
   if (!canonical) issues.push(issue("technical.canonical_missing", "Missing canonical URL", "notice", "No canonical link was detected.", "Add a canonical URL if this page has duplicate or parameterized versions.", "No canonical link found"));
-  if (structuredData.some((json) => { try { JSON.parse(json); return false; } catch { return true; } })) issues.push(issue("schema.jsonld_invalid", "Invalid JSON-LD", "warning", "At least one JSON-LD block is not valid JSON.", "Correct the JSON syntax and validate the structured data against its schema type.", "JSON.parse failed for a JSON-LD block"));
+  if (structuredData.some((json) => { try { JSON.parse(json); return false; } catch { return true; } })) issues.push(issue("schema.jsonld_invalid", "Invalid JSON-LD", "critical", "At least one JSON-LD block is not valid JSON.", "Correct the JSON syntax and validate the structured data against its schema type.", "JSON.parse failed for a JSON-LD block"));
   if (new URL(finalUrl).protocol === "http:") issues.push(issue("technical.https_missing", "Page is not served over HTTPS", "warning", "This page is served over an unencrypted HTTP connection.", "Enable HTTPS and redirect public HTTP requests to the secure URL.", finalUrl));
   return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks, externalLinks, images, structuredData, searchSignals, hreflang, cmsDetection, issues };
 }
@@ -264,7 +284,7 @@ export function addCrossPageIssues(pages: AuditedPage[]) {
     }
     for (const group of groups.values()) {
       if (group.length < 2) continue;
-      for (const page of group) page.issues.push(issue(ruleId, `Duplicate ${label}`, "warning", `This ${label} is shared by ${group.length} crawled pages.`, `Write unique ${label}s that describe the individual pages.`, group.map((item) => item.url).join(", ")));
+      for (const page of group) page.issues.push(issue(ruleId, `Duplicate ${label}`, "critical", `This ${label} is shared by ${group.length} crawled pages.`, `Write unique ${label}s that describe the individual pages.`, group.map((item) => item.url).join(", ")));
     }
   };
   duplicateValues("title", "metadata.title_duplicate", "title");

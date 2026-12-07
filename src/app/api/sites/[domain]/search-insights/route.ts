@@ -5,7 +5,7 @@ import { guardSitePost, failure, noStore } from "@/lib/security/site-request";
 import { searchConsoleLookup } from "@/lib/integrations/free-research";
 import { googleApiError } from "@/lib/integrations/google";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
-import { brandSplit, contentDecay, dailyTrend, distribution, landingPages, lowCtr, movements, toMetrics, totals, trackedKeywords, type GscRow } from "@/lib/seo/search-insights";
+import { brandSplit, contentDecay, dailyTrend, distribution, landingPages, lowCtr, movements, rankingBands, toMetrics, totals, trackedKeywords, type GscRow } from "@/lib/seo/search-insights";
 
 export const maxDuration = 60;
 type Context = { params: Promise<{ domain: string }> };
@@ -75,7 +75,7 @@ export async function POST(request: Request, context: Context) {
       totals: totals(now), previousTotals: totals(before),
       distribution: distribution(now), previousDistribution: distribution(before),
       trend: dailyTrend(daily), trendTruncated: daily.length >= 25000,
-      tracked: trackedKeywords(keywords, now, before), movements: movements(now, before),
+      tracked: trackedKeywords(keywords, now, before), movements: movements(now, before), rankings: rankingBands(now, before),
       decay: contentDecay(pageNow, pageBefore), lowCtr: lowCtr(now),
       brand: brandSplit(now, domain, typeof website.name === "string" ? website.name : undefined),
       landing: landingPages(pageNow, ga4Rows), analyticsRange: ga4Rows.length ? ga4?.report?.dateRange ?? null : null,

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { movements } from "@/lib/seo/search-insights";
+import { RankingsDistribution, type Rankings } from "@/components/workspace/rankings-distribution";
 import { COUNTRIES } from "@/lib/seo/countries";
 import { defaultReportRange } from "@/lib/integrations/google-reports";
 import { LineChart, RingScore } from "@/components/workspace/charts";
@@ -22,6 +23,7 @@ type Data = {
   brand: { terms: string[]; brand: Totals; nonBrand: Totals };
   landing: Array<{ page: string; clicks: number; impressions: number; position: number; analytics: { sessions: number; engagementRate: number; conversions: number } | null }>;
   analyticsRange: { startDate: string; endDate: string } | null;
+  rankings?: Rankings;
 };
 type Vitals = { origin: string; formFactor: string; generatedAt?: string; message?: string; metrics: Array<{ id: string; label: string; unit: string; latest: number | null; rating: string | null; points: Array<{ date: string; value: number }> }> };
 
@@ -219,7 +221,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
     </div>
     {isFieldSpeed && <FieldSpeed domain={domain} />}
     {!isFieldSpeed && <>
-      {error && <p role="alert" className="gin-error">{error}</p>}
+      {error && <p role="alert" className="gin-error">{error}{/reconnect/i.test(error) && <> <a href={`/api/integrations/google/search_console/authorize?domain=${encodeURIComponent(domain)}`}>Reconnect Search Console</a></>}</p>}
       {restoring && !data ? <p className="gin-empty" role="status">Loading your saved position report…</p> : !data ? <div className="gin-start"><strong>No report saved yet</strong><p>Run this report once. Your latest filters and results will be saved for your next visit.</p></div> : <>
         <p className="gin-empty" role="status">
           {data.period.startDate} to {data.period.endDate} · {DEVICES[data.filters.device]} · {data.filters.country.toUpperCase() || "All countries"}<br />
@@ -235,14 +237,12 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
             <Stat label="Average position" value={data.totals.position} before={data.previousTotals.position} lowerIsBetter />
             <Stat label="Keywords" value={data.totals.keywords} before={data.previousTotals.keywords} />
           </div>
-          <p className="gin-empty">These totals cover up to 5,000 reported queries per period. The share counts impressions on queries whose average Google position was 1–10; it is not a predicted click rate.</p>
           <div className="gin-grid is-wide">
             <article className="gin-card"><LineChart points={data.trend.map((d) => ({ label: d.date.slice(5), value: d.visibility ?? 0 }))} label="Daily top-10 query share" unit="%" /></article>
             <article className="gin-card"><LineChart points={data.trend.map((d) => ({ label: d.date.slice(5), value: d.clicks }))} label="Daily clicks" /></article>
           </div>
           {data.trendTruncated && <p className="gin-empty">Your site has more data than one request returns, so the daily trend covers the first 25,000 rows.</p>}
-          <h3>Ranking distribution</h3>
-          <Table head={["Position", "Keywords now", "Previous"]} empty="" rows={data.distribution.map((b, i) => [b.label, n(b.count), n(data.previousDistribution[i].count)])} />
+          <RankingsDistribution labels={data.distribution.map((b) => b.label)} previous={data.previousDistribution.map((b) => b.count)} current={data.distribution.map((b) => b.count)} rankings={data.rankings} dates={[`${data.previousPeriod.startDate} to ${data.previousPeriod.endDate}`, `${data.period.startDate} to ${data.period.endDate}`]} />
           <h3>Your tracked keywords</h3>
           <Table head={["Keyword", "Position", "Previous", "Clicks", "Impressions"]} empty="Add primary keywords in website settings to track them here." rows={data.tracked.map((k) => [k.keyword, k.position ?? "Not seen", k.previous ?? "—", n(k.clicks), n(k.impressions)])} />
         </>}

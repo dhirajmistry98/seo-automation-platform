@@ -190,7 +190,11 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       if (await config.shouldCancel?.()) throw new CrawlCancelledError();
       pagesAttempted++;
       const result = await safeGet(canonicalUrl);
-      if (!/text\/html|application\/xhtml\+xml/i.test(result.response.headers.get("content-type") ?? "")) continue;
+      const status = result.response.status;
+      // A rate limit says nothing about the page, so it is a failed attempt rather than a site error.
+      if (status === 429) { failedPages++; continue; }
+      // Error responses are kept whatever their type, or broken URLs never appear as errors.
+      if (status < 400 && !/text\/html|application\/xhtml\+xml/i.test(result.response.headers.get("content-type") ?? "")) continue;
       const page = auditHtml(canonicalUrl, result.finalUrl, result.response.status, result.body, result.response.headers, { primaryKeywords: config.primaryKeywords });
       pages.push(page);
       for (const link of page.internalLinks) if (queue.length < cap * 4) addToQueue(link);

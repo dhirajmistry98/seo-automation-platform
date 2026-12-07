@@ -52,7 +52,7 @@ test("assistant: per-user rate limit returns 429 with Retry-After", async () => 
   assert.equal(res.status, 429);
   assert.equal(res.headers.get("retry-after"), "42");
   assert.equal(t.rateCalls[0].scope, "assistant");
-  assert.equal(t.rateCalls[0].identity, "user-1");
+  assert.equal(t.rateCalls[0].identity, "user:user-1");
 });
 
 test("assistant: happy path answers and keeps rules in the system prompt, not the user turn", async () => {
@@ -64,7 +64,7 @@ test("assistant: happy path answers and keeps rules in the system prompt, not th
     assert.equal((await json(res)).answer, "Yes, you can use it without WordPress.");
     const sent = calls[0].body;
     const system = sent.systemInstruction?.parts?.[0]?.text ?? sent.system_instruction?.parts?.[0]?.text ?? "";
-    assert.match(system, /ONLY from the KNOWLEDGE block/);
+    assert.match(system, /Use only the SEO STUDIO KNOWLEDGE below/);
     assert.match(system, /I can only help with questions about SEO Studio/);
     assert.match(JSON.stringify(sent.contents), /Can I use it without WordPress/);
   } finally { calls.restore(); }

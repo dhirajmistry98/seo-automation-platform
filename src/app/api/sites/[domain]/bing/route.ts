@@ -18,15 +18,27 @@ export async function GET(_request: Request, context: Context) {
   if (!session?.user?.id) return failure("Authentication required.", 401);
   const domain = decodeURIComponent((await context.params).domain).toLowerCase();
   const db = (await clientPromise).db();
-  const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
+  const query = new URL(_request.url).searchParams;
+  const verify = query.get("verify") === "1";
+  const { website } = await findAccessibleWebsite(db, session.user.id, domain, verify ? "integrations.manage" : "reports.read");
   if (!website) return failure("Website not found.", 404);
-  if (new URL(_request.url).searchParams.get("action") === "performance") {
+  if (query.get("action") === "performance") {
     await ensureSeoIndexes(db);
     const saved = await db.collection("seo_bing_performance_reports").findOne({ organizationId: website.organizationId, websiteDomain: domain }, { projection: { report: 1, _id: 0 } });
     return ok({ report: saved?.report ?? null });
   }
   const saved = await db.collection(COLLECTION).findOne({ organizationId: website.organizationId, websiteDomain: domain });
-  return ok({ connected: Boolean(saved), siteUrl: saved?.siteUrl ?? null });
+  if (!saved || !verify) return ok({ connected: Boolean(saved), siteUrl: saved?.siteUrl ?? null });
+  let key: string;
+  try { key = decryptSecret(String(saved.keyEncrypted)); }
+  catch { return ok({ connected: false, needsReconnect: true, siteUrl: saved.siteUrl ?? null }); }
+  try {
+    const siteUrl = findBingSite(await bingCall("GetUserSites", key), domain);
+    return ok({ connected: Boolean(siteUrl), needsReconnect: !siteUrl, siteUrl: siteUrl ?? saved.siteUrl ?? null });
+  } catch (error) {
+    if (error instanceof BingError && error.status === 400) return ok({ connected: false, needsReconnect: true, siteUrl: saved.siteUrl ?? null });
+    return ok({ connected: true, checkFailed: true, siteUrl: saved.siteUrl ?? null });
+  }
 }
 
 export async function POST(request: Request, context: Context) {

@@ -9,16 +9,16 @@ type Performance = { queries: Row[]; pages: Row[]; traffic: Array<{ date: string
 type Sitemaps = { sitemaps: Array<{ url: string; status: string; urls: number; crawled: string | null }>; quota: { daily: number | null; monthly: number | null } };
 const n = (value: number) => value.toLocaleString("en");
 
-function useBing(domain: string) {
+function useBing(domain: string, canConnect = false) {
   const endpoint = `/api/sites/${encodeURIComponent(domain)}/bing`;
-  const [status, setStatus] = useState<{ connected: boolean; siteUrl: string | null } | null>(null);
+  const [status, setStatus] = useState<{ connected: boolean; siteUrl: string | null; needsReconnect?: boolean; checkFailed?: boolean } | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    fetch(endpoint, { signal: controller.signal }).then(async (response) => { const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not check the connection."); setStatus(data); })
+    fetch(`${endpoint}${canConnect ? "?verify=1" : ""}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => { const data = await readJson(response); if (!response.ok) throw new Error(data.error || "Could not check the connection."); setStatus(data); })
       .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Could not check the connection."); });
     return () => controller.abort();
-  }, [endpoint]);
+  }, [endpoint, canConnect]);
   async function send<T>(action: string, body: Record<string, unknown> = {}): Promise<T | null> {
     setBusy(true); setError("");
     try {
@@ -49,8 +49,8 @@ function Table({ title, label, rows }: { title: string; label: string; rows: Row
   return <><h3>{title}</h3>{rows.length ? <div className="gin-scroll"><table className="gin-table"><thead><tr><th>{label}</th><th>Clicks</th><th>Impressions</th><th>Avg. position</th></tr></thead><tbody>{rows.map((row) => <tr key={row.name}><td>{row.name}</td><td>{n(row.clicks)}</td><td>{n(row.impressions)}</td><td>{row.position ?? "—"}</td></tr>)}</tbody></table></div> : <p className="gin-empty">Bing returned no data yet.</p>}</>;
 }
 
-export function BingPerformance({ domain }: { domain: string }) {
-  const { status, setStatus, busy, error, send } = useBing(domain);
+export function BingPerformance({ domain, canConnect }: { domain: string; canConnect: boolean }) {
+  const { status, setStatus, busy, error, send } = useBing(domain, canConnect);
   const [data, setData] = useState<Performance | null>(null);
   useEffect(() => {
     if (!status?.connected) return;
@@ -71,8 +71,9 @@ export function BingPerformance({ domain }: { domain: string }) {
   async function disconnect() { if (window.confirm("Disconnect Bing from this website?") && await send("disconnect")) { setData(null); setStatus({ connected: false, siteUrl: null }); } }
   return <section className="workspace-panel gin" aria-label="Bing search performance">
     {error && <p role="alert" className="gin-error">{error}</p>}
-    {!status ? !error && <p className="gin-empty">Checking the connection…</p> : !status.connected ? <Connect domain={domain} busy={busy} onConnect={(apiKey) => void connect(apiKey)} /> : <>
+    {!status ? !error && <p className="gin-empty">Checking the connection…</p> : !status.connected ? canConnect ? <>{status.needsReconnect && <p role="status" className="gin-error">Bing rejected the saved key or this site is no longer verified. Enter a current key for a verified site.</p>}<Connect domain={domain} busy={busy} onConnect={(apiKey) => void connect(apiKey)} /></> : <p className="gin-empty">Bing is not connected. Ask a website admin to connect it.</p> : <>
       <div className="gin-filters"><p className="gin-empty">Connected to <strong>{status.siteUrl}</strong></p>
+        {status.checkFailed && <p role="status" className="gin-empty">Bing could not verify the saved key right now. Try again later.</p>}
         <button type="button" disabled={busy} onClick={() => void load()}>{busy ? "Loading…" : data ? "Refresh report" : "Load report"}</button>
         <button type="button" disabled={busy} onClick={() => void disconnect()}>Disconnect</button>
       </div>
@@ -85,8 +86,8 @@ export function BingPerformance({ domain }: { domain: string }) {
   </section>;
 }
 
-export function BingSubmit({ domain, siteUrl }: { domain: string; siteUrl: string }) {
-  const { status, busy, error, send } = useBing(domain);
+export function BingSubmit({ domain, siteUrl, canConnect }: { domain: string; siteUrl: string; canConnect: boolean }) {
+  const { status, busy, error, send } = useBing(domain, canConnect);
   const base = siteUrl.replace(/\/$/, "");
   const [data, setData] = useState<Sitemaps | null>(null), [sitemap, setSitemap] = useState(`${base}/sitemap.xml`), [page, setPage] = useState(""), [notice, setNotice] = useState("");
   async function load() { const result = await send<Sitemaps>("sitemaps"); if (result) setData(result); }
@@ -96,7 +97,8 @@ export function BingSubmit({ domain, siteUrl }: { domain: string; siteUrl: strin
   }
   return <section className="workspace-panel gin" aria-label="Send sitemaps and pages to Bing">
     {error && <p role="alert" className="gin-error">{error}</p>}{notice && <p role="status" className="gin-empty">{notice}</p>}
-    {!status ? !error && <p className="gin-empty">Checking the connection…</p> : !status.connected ? <div className="gin-start"><strong>Bing is not connected</strong><p><a href={`/dashboard/bing?site=${encodeURIComponent(domain)}`}>Connect it on the Bing performance page</a> first.</p></div> : <>
+    {!status ? !error && <p className="gin-empty">Checking the connection…</p> : !status.connected ? <div className="gin-start"><strong>{status.needsReconnect ? "Bing needs reconnection" : "Bing is not connected"}</strong><p><a href={`/dashboard/bing?site=${encodeURIComponent(domain)}`}>{status.needsReconnect ? "Enter a current key" : "Connect it"} on the Bing performance page</a> first.</p></div> : <>
+      {status.checkFailed && <p role="status" className="gin-empty">Bing could not verify the saved key right now. Try again later.</p>}
       <form className="gin-filters" onSubmit={(e) => void submit(e, "submit-sitemap", sitemap)}><label className="is-long">Sitemap address<input type="url" required maxLength={500} value={sitemap} onChange={(e) => setSitemap(e.target.value)} /></label><button type="submit" disabled={busy}>Send sitemap</button></form>
       <form className="gin-filters" onSubmit={(e) => void submit(e, "submit-url", page)}><label className="is-long">New or changed page<input type="url" required maxLength={500} value={page} onChange={(e) => setPage(e.target.value)} placeholder={`${base}/new-page`} /></label><button type="submit" disabled={busy}>Send page</button></form>
       <h3>Sitemaps Bing knows</h3>

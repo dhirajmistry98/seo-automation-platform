@@ -57,10 +57,11 @@ export const organizationInvitation = machine({
 export const googleConnection = machine({
   collection: "google_connections",
   field: "status",
-  description: "Stored Google OAuth connection for one website and service. Reconnecting refreshes it in place.",
+  description: "Stored Google OAuth connection for one website and service. A rejected refresh grant requires a new authorization.",
   initial: ["connected"],
   transitions: {
-    connected: ["connected"],
+    connected: ["connected", "reconnect_required"],
+    reconnect_required: ["connected"],
   },
 });
 

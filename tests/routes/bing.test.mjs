@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, req, ctx, json } from "../support/harness.mjs";
 import { bingDate, findBingSite, isBingKey, sameHost, summarize } from "../../src/lib/integrations/bing.ts";
+import { encryptGoogleSecret } from "../../src/lib/integrations/google.ts";
 
 process.env.GOOGLE_TOKEN_ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString("base64");
 const { GET, POST } = await import("../../src/app/api/sites/[domain]/bing/route.ts");
@@ -42,6 +43,16 @@ test("bing: a rejected key and a missing site are explained without leaking the 
   setup({ perms: ["integrations.manage"] });
   await bing(() => [{ ErrorCode: 3, Message: "InvalidApiKey" }, 400], async () => { const r = await post("connect", { apiKey: KEY }); assert.equal(r.status, 400); assert.ok(!(await r.text()).includes(KEY)); });
   await bing(() => [{ d: [] }], async () => assert.equal((await post("connect", { apiKey: KEY })).status, 409));
+});
+test("bing: verification distinguishes an invalid key from a temporary outage", async () => {
+  const t = setup({ perms: ["integrations.manage"] });
+  t.collections.seo_bing_connections = [{ siteUrl: "https://example.com/", keyEncrypted: encryptGoogleSecret(KEY) }];
+  await bing(() => [{ ErrorCode: 3, Message: "InvalidApiKey" }, 400], async () => {
+    assert.deepEqual(await json(await GET(req(`${U}?verify=1`, { method: "GET" }), ctx())), { connected: false, needsReconnect: true, siteUrl: "https://example.com/" });
+  });
+  await bing(() => [{ error: "unavailable" }, 503], async () => {
+    assert.deepEqual(await json(await GET(req(`${U}?verify=1`, { method: "GET" }), ctx())), { connected: true, checkFailed: true, siteUrl: "https://example.com/" });
+  });
 });
 test("bing: reports need a connection; submissions stay on the website's own domain", async () => {
   setup({ perms: ["reports.read"] }); assert.equal((await post("performance")).status, 409);

@@ -8,6 +8,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   await connection();
   const { site } = await searchParams;
   return <SiteDataPage selected={site} path="/dashboard/bing/submit" eyebrow="BING SEARCH" title="Sitemaps and pages" description="Tell Bing about your sitemap and about new or changed pages.">
-    {(current) => <BingSubmit key={current.domain} domain={current.domain} siteUrl={String(current.url ?? `https://${current.domain}`)} />}
+    {(current, access) => <BingSubmit key={current.domain} domain={current.domain} siteUrl={String(current.url ?? `https://${current.domain}`)} canConnect={access.canConnect} />}
   </SiteDataPage>;
 }

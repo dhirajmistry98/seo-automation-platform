@@ -85,11 +85,12 @@ export function googleRefreshMessage(label: string, reason?: string) {
   return `Google could not renew the ${label} sign-in just now. Try again in a minute, and reconnect ${label} if it keeps happening.`;
 }
 
-export async function getGoogleAccessToken(db: Db, organizationId: unknown, domain: string, service: GoogleService) {
-  const connection = await db.collection("google_connections").findOne({ organizationId, domain, service, status: "connected" });
-  if (!connection?.refreshTokenEncrypted) throw new Error(`${GOOGLE_SERVICES[service].label} is not connected.`);
+export async function getGoogleAccessToken(db: Db, organizationId: unknown, domain: string, service: GoogleService, forceRefresh = false) {
+  const connection = await db.collection("google_connections").findOne({ organizationId, domain, service });
+  if (connection?.status === "reconnect_required") throw new Error(googleRefreshMessage(GOOGLE_SERVICES[service].label, "invalid_grant"));
+  if (connection?.status !== "connected" || !connection.refreshTokenEncrypted) throw new Error(`${GOOGLE_SERVICES[service].label} is not connected.`);
   const expiresAt = connection.accessTokenExpiresAt instanceof Date ? connection.accessTokenExpiresAt.getTime() : 0;
-  if (expiresAt > Date.now() + 60_000 && connection.accessTokenEncrypted) return decryptGoogleSecret(connection.accessTokenEncrypted);
+  if (!forceRefresh && expiresAt > Date.now() + 60_000 && connection.accessTokenEncrypted) return decryptGoogleSecret(connection.accessTokenEncrypted);
   const config = googleClientConfig();
   const refreshToken = decryptGoogleSecret(connection.refreshTokenEncrypted);
   const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }), cache: "no-store", signal: AbortSignal.timeout(12_000) });
@@ -97,10 +98,14 @@ export async function getGoogleAccessToken(db: Db, organizationId: unknown, doma
   if (!response.ok || !body.access_token) {
     // Google's short reason code only: it holds no token or personal data.
     console.warn("google token refresh failed", service, response.status, String(body.error ?? "unknown").slice(0, 60));
+    if (body.error === "invalid_grant") await db.collection("google_connections").updateOne(
+      { _id: connection._id, status: "connected", refreshTokenEncrypted: connection.refreshTokenEncrypted },
+      { $set: { status: "reconnect_required", reconnectRequiredAt: new Date() }, $unset: { accessTokenEncrypted: "", accessTokenExpiresAt: "" } },
+    );
     throw new Error(googleRefreshMessage(GOOGLE_SERVICES[service].label, body.error));
   }
   const accessTokenExpiresAt = new Date(Date.now() + (body.expires_in ?? 3600) * 1000);
-  await db.collection("google_connections").updateOne({ _id: connection._id }, { $set: { accessTokenEncrypted: encryptGoogleSecret(body.access_token), accessTokenExpiresAt, lastRefreshedAt: new Date() } });
+  await db.collection("google_connections").updateOne({ _id: connection._id, status: "connected", refreshTokenEncrypted: connection.refreshTokenEncrypted }, { $set: { accessTokenEncrypted: encryptGoogleSecret(body.access_token), accessTokenExpiresAt, lastRefreshedAt: new Date() } });
   return body.access_token;
 }
 

@@ -8,6 +8,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   await connection();
   const { site } = await searchParams;
   return <SiteDataPage selected={site} path="/dashboard/bing" eyebrow="BING SEARCH" title="Bing performance" description="Your clicks, impressions, searches and pages from Bing Webmaster Tools.">
-    {(current) => <BingPerformance key={current.domain} domain={current.domain} />}
+    {(current, access) => <BingPerformance key={current.domain} domain={current.domain} canConnect={access.canConnect} />}
   </SiteDataPage>;
 }

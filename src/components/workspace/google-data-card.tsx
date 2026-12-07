@@ -7,7 +7,7 @@ import { readJson } from "@/lib/read-json";
 import { GoogleIndexingPanel } from "@/components/workspace/google-indexing-panel";
 import { useSavedReportAutoRefresh } from "@/lib/use-saved-report-auto-refresh";
 
-type Service = { service: string; label: string; status: string; providerEmail?: string | null };
+type Service = { service: string; label: string; status: string; checkFailed?: boolean; providerEmail?: string | null };
 type Property = { siteUrl: string; permissionLevel?: string };
 type SearchRow = { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number };
 type SearchComparison = { keys: string[]; clicks: { current: number; previous: number; changePercent: number | null } };
@@ -30,6 +30,8 @@ function latestDateRange(startDate?: string, endDate?: string, lagDays = 1) {
 }
 export function GoogleDataCard({ domain, canConnect }: { domain: string; canConnect: boolean }) {
   const [services, setServices] = useState<Service[]>([]);
+  const [servicesLoaded, setServicesLoaded] = useState(false);
+  const [servicesFailed, setServicesFailed] = useState(false);
   const [properties, setProperties] = useState<Property[]>([]);
   const [otherProperties, setOtherProperties] = useState<string[]>([]);
   const [propertiesLoaded, setPropertiesLoaded] = useState(false);
@@ -68,29 +70,29 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
   const [merchantRegisterId, setMerchantRegisterId] = useState("");
   const [busy, setBusy] = useState(false);
   // null until the check finishes, so a connected site never flashes "Not connected".
-  const [bing, setBing] = useState<{ connected: boolean; siteUrl: string | null; failed?: boolean } | null>(null);
+  const [bing, setBing] = useState<{ connected: boolean; siteUrl: string | null; needsReconnect?: boolean; checkFailed?: boolean; failed?: boolean } | null>(null);
   useEffect(() => {
     let active = true;
-    fetch(`/api/sites/${encodeURIComponent(domain)}/bing`, { cache: "no-store" })
+    fetch(`/api/sites/${encodeURIComponent(domain)}/bing${canConnect ? "?verify=1" : ""}`, { cache: "no-store" })
       .then(async (response) => {
         const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || "Could not check the Bing connection.");
-        if (active) setBing({ connected: Boolean(data.connected), siteUrl: data.siteUrl || null });
+        if (active) setBing({ connected: Boolean(data.connected), siteUrl: data.siteUrl || null, needsReconnect: Boolean(data.needsReconnect), checkFailed: Boolean(data.checkFailed) });
       })
       .catch(() => { if (active) setBing({ connected: false, siteUrl: null, failed: true }); });
     return () => { active = false; };
-  }, [domain]);
+  }, [domain, canConnect]);
   useEffect(() => {
     let active = true;
-    fetch(`/api/integrations/google/status?domain=${encodeURIComponent(domain)}`, { cache: "no-store" })
+    fetch(`/api/integrations/google/status?domain=${encodeURIComponent(domain)}${canConnect ? "&verify=1" : ""}`, { cache: "no-store" })
       .then(async (response) => {
         const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || "Could not read Google connections.");
-        if (active) setServices(data.services || []);
+        if (active) { setServices(data.services || []); setServicesLoaded(true); setServicesFailed(false); }
       })
-      .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Could not read Google connections."); });
+      .catch((error) => { if (active) { setServicesLoaded(true); setServicesFailed(true); setMessage(error instanceof Error ? error.message : "Could not read Google connections."); } });
     return () => { active = false; };
-  }, [domain]);
+  }, [domain, canConnect]);
   useEffect(() => {
     if (!services.some((item) => item.service === "search_console" && item.status === "connected")) return;
     let active = true;
@@ -289,11 +291,12 @@ export function GoogleDataCard({ domain, canConnect }: { domain: string; canConn
   useSavedReportAutoRefresh(merchantGeneratedAt, autoRefreshMerchant);
   useSavedReportAutoRefresh(businessGeneratedAt, autoRefreshBusinessProfile);
 
-  const connectedCount = services.filter((item) => item.status === "connected").length + (bing?.connected ? 1 : 0);
-  const bingStatus = !bing ? "Checking…" : bing.failed ? "Could not check the connection" : bing.connected ? `Connected${bing.siteUrl ? ` to ${bing.siteUrl}` : ""}` : "Not connected";
-  return <details className="google-data-card"><summary><span className="google-card-icon"><BarChart3 size={17} /></span><span className="google-card-title"><strong>Google &amp; Bing integrations</strong><small>Search Console, Analytics, Merchant Center, Business Profile and Bing</small></span><span className="google-card-status" data-connected={connectedCount > 0}>{connectedCount > 0 ? `${connectedCount} connected` : "Not connected"}</span><ChevronDown className="google-card-chevron" size={16} aria-hidden="true" /></summary>
+  const connectedCount = services.filter((item) => item.status === "connected" && !item.checkFailed).length + (bing?.connected && !bing.checkFailed ? 1 : 0);
+  const verificationUnavailable = servicesFailed || services.some((item) => item.checkFailed) || Boolean(bing?.failed || bing?.checkFailed);
+  const bingStatus = !bing ? "Checking…" : bing.failed || bing.checkFailed ? "Could not verify now" : bing.needsReconnect ? "Reconnect required — key rejected or verified site missing" : bing.connected ? `Connected${bing.siteUrl ? ` to ${bing.siteUrl}` : ""}` : "Not connected";
+  return <details className="google-data-card"><summary><span className="google-card-icon"><BarChart3 size={17} /></span><span className="google-card-title"><strong>Google &amp; Bing integrations</strong><small>Search Console, Analytics, Merchant Center, Business Profile and Bing</small></span><span className="google-card-status" data-connected={connectedCount > 0}>{connectedCount > 0 ? `${connectedCount} connected` : !servicesLoaded || !bing ? "Checking…" : verificationUnavailable ? "Verification unavailable" : "Not connected"}</span><ChevronDown className="google-card-chevron" size={16} aria-hidden="true" /></summary>
     <div className="google-data-content"><p>Connect Google and Bing data for this website. Google access is approved on Google&apos;s consent screen; Bing uses your Bing Webmaster Tools API key. Saved reports refresh automatically once a day after the first run; Google may delay newly reported data.</p>
-      <div className="google-service-list">{services.map((item) => <article key={item.service}><div><strong>{item.label}</strong><small>{item.status === "connected" ? `Connected${item.providerEmail ? ` as ${item.providerEmail}` : ""}` : "Not connected"}</small></div>{canConnect ? <a href={`/api/integrations/google/${item.service}/authorize?domain=${encodeURIComponent(domain)}`}>{item.status === "connected" ? "Reconnect" : "Connect"} <ExternalLink size={12} /></a> : <small>{item.status === "connected" ? "Available" : "Admin access required"}</small>}</article>)}<article><div><strong>Bing Webmaster Tools</strong><small>{bingStatus}</small></div>{canConnect || bing?.connected ? <Link href={`/dashboard/bing?site=${encodeURIComponent(domain)}`}>{bing?.connected ? "Manage" : "Connect"} <ArrowRight size={12} aria-hidden="true" /></Link> : <small>Admin access required</small>}</article></div>
+      <div className="google-service-list">{services.map((item) => <article key={item.service}><div><strong>{item.label}</strong><small>{item.status === "reconnect_required" ? "Reconnect required — Google rejected the saved sign-in" : item.checkFailed ? "Could not verify now — try again later" : item.status === "connected" ? `Connected${item.providerEmail ? ` as ${item.providerEmail}` : ""}` : "Not connected"}</small></div>{canConnect ? <a href={`/api/integrations/google/${item.service}/authorize?domain=${encodeURIComponent(domain)}`}>{item.status === "connected" || item.status === "reconnect_required" ? "Reconnect" : "Connect"} <ExternalLink size={12} /></a> : <small>{item.status === "connected" ? "Available" : "Admin access required"}</small>}</article>)}<article><div><strong>Bing Webmaster Tools</strong><small>{bingStatus}</small></div>{canConnect || bing?.connected ? <Link href={`/dashboard/bing?site=${encodeURIComponent(domain)}`}>{bing?.connected ? "Manage" : bing?.needsReconnect ? "Reconnect" : "Connect"} <ArrowRight size={12} aria-hidden="true" /></Link> : <small>Admin access required</small>}</article></div>
       {services.some((item) => item.service === "search_console" && item.status === "connected") && <div className="google-search-report"><div className="google-report-controls"><label>Property<select value={property} onChange={(event) => setProperty(event.target.value)}>{properties.map((item) => <option value={item.siteUrl} key={item.siteUrl}>{item.siteUrl}</option>)}</select></label><label>Group by<select value={dimension} onChange={(event) => setDimension(event.target.value)}>{["query", "page", "country", "device", "date"].map((item) => <option key={item}>{item}</option>)}</select></label><button type="button" disabled={busy || !property} onClick={runReport}>{busy ? <LoaderCircle className="site-spin" size={13} /> : <RefreshCw size={13} />} {searchReportLoaded ? "Refresh Search Console report" : "Run Search Console report"}</button></div>
         {propertiesLoaded && !properties.length && <p className="google-data-message">No Search Console property for <strong>{domain}</strong> was found in the connected Google account.{otherProperties.length ? ` This account can see: ${otherProperties.join(", ")}.` : " This account has no verified Search Console properties."} Add and verify {domain} in Google Search Console (or ask its owner to add this account as a user), then reload this page.</p>}
         {property && <GoogleIndexingPanel key={property} domain={domain} property={property} siteUrl={property.startsWith("http") ? property : `https://${domain}/`} canManage={canConnect} />}

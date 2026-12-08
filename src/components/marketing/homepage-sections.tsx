@@ -208,14 +208,48 @@ export function ProductsSection() {
             <p>Website health, keyword research and your own Search Console data in one practical workspace.</p>
             <AppExample />
           </article>
-          <article id="wordpress" className="landing-sp-card">
+          <article className="landing-sp-card">
             <span className="landing-sp-pill">Product 02 · WordPress plugin</span>
             <h3>Make <strong>approved updates</strong> where you publish.</h3>
             <p>Manage metadata and technical SEO settings in WordPress, with a review step and a visible change history.</p>
             <PluginExample />
+            <Link href="#wordpress" className="landing-sp-card-link">Explore the WordPress plugin <ArrowRight size={16} aria-hidden="true" /></Link>
           </article>
         </div>
         <p id="ecosystem" className="landing-sp-note"><strong>Connected by authorization.</strong> Shared data and product synchronization depend on implementation and the access you approve.</p>
+      </div>
+    </section>
+  );
+}
+
+export function WordPressSection() {
+  const steps = [
+    { number: "01", title: "Install the connector", text: "Download the plugin from your workspace and activate it on your WordPress site." },
+    { number: "02", title: "Connect your website", text: "Verify your website, then pair the plugin with a private token for that site." },
+    { number: "03", title: "Manage supported updates", text: "Work on titles, descriptions, sitemaps and redirects from your connected workspace." },
+  ];
+
+  return (
+    <section id="wordpress" className="landing-wordpress" aria-labelledby="landing-wordpress-title">
+      <div className="landing-wordpress-inner mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="landing-wordpress-copy">
+          <p className="landing-wordpress-eyebrow"><Blocks size={17} aria-hidden="true" /> WORDPRESS PLUGIN</p>
+          <h2 id="landing-wordpress-title">Your SEO workspace, <em>connected to WordPress.</em></h2>
+          <p className="landing-wordpress-lede">Install the SEO Studio plugin on a site you control, then manage supported on-page and technical SEO settings in one place. Review changes before they are applied and keep a visible history of your work.</p>
+          <Link href="/dashboard/wordpress" className="landing-wordpress-cta">Open WordPress tools <ArrowUpRight size={18} aria-hidden="true" /></Link>
+          <p className="landing-wordpress-requirements">Requires WordPress 6.2+, PHP 8.0+ and a verified website.</p>
+        </div>
+        <div className="landing-wordpress-flow" aria-label="How to get started with the WordPress plugin">
+          <p className="landing-wordpress-flow-label">GET STARTED IN THREE STEPS</p>
+          <ol>
+            {steps.map((step) => (
+              <li key={step.number}>
+                <span>{step.number}</span>
+                <div><h3>{step.title}</h3><p>{step.text}</p></div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );
@@ -520,6 +554,7 @@ export function HomePageContent() {
       <TickerSection />
       <PrinciplesSection />
       <ProductsSection />
+      <WordPressSection />
       <ServicesSection />
       <MarketplaceSection />
       <FeaturesSection />

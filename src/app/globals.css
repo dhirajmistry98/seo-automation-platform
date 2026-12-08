@@ -1907,8 +1907,35 @@ h1, h2, h3, h4, .font-heading, [class*="font-heading"], .hero-title, .section-ti
 .landing-sp-approve b { border-radius: 999px; background: var(--hot); padding: 9px 18px; color: #fff; font-size: 12px; font-weight: 600; }
 .landing-sp-note { max-width: 70ch; margin: 28px 0 0; color: rgba(255,255,255,.45); font-size: 13px; line-height: 1.6; }
 .landing-sp-note strong { color: rgba(255,255,255,.75); font-weight: 600; }
+.landing-sp-card-link { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin-top: 22px; color: #ff9b5c; font-size: 13px; font-weight: 650; text-decoration: none; }
+.landing-sp-card-link:hover { color: #ffc29c; }
+.landing-sp-card-link:focus-visible { outline: 2px solid #ff9b5c; outline-offset: 4px; }
 
-.landing-svc { padding-top: 0; scroll-margin-top: 88px; }
+/* A dedicated destination for the WordPress navigation link. */
+.landing-wordpress { background: var(--brand-cream); padding: clamp(64px, 8vw, 106px) 0; color: #201b18; }
+.landing-wordpress-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .88fr); align-items: center; gap: clamp(40px, 7vw, 100px); }
+.landing-wordpress-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 24px; color: #b84508; font-size: 11px; font-weight: 750; letter-spacing: .14em; }
+.landing-wordpress h2 { max-width: 12ch; margin: 0; font-family: var(--font-display); font-size: clamp(38px, 5vw, 66px); font-weight: 400; letter-spacing: -.045em; line-height: 1.04; }
+.landing-wordpress h2 em { color: #c24d0a; font-style: normal; }
+.landing-wordpress-lede { max-width: 56ch; margin: 26px 0 0; color: #625a54; font-size: clamp(15px, 1.5vw, 17px); line-height: 1.7; }
+.landing-wordpress-cta { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 52px; margin-top: 30px; border-radius: 999px; background: #e85002; padding: 0 23px; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; transition: background .2s ease, transform .2s ease; }
+.landing-wordpress-cta:hover { background: #bb3f02; transform: translateY(-2px); }
+.landing-wordpress-cta:focus-visible { outline: 2px solid #201b18; outline-offset: 4px; }
+.landing-wordpress-requirements { margin: 15px 0 0; color: #726961; font-size: 12px; line-height: 1.5; }
+.landing-wordpress-flow { border-radius: 26px; background: #171411; padding: clamp(26px, 4vw, 42px); color: #fff; box-shadow: 0 24px 60px rgba(34, 21, 13, .13); }
+.landing-wordpress-flow-label { margin: 0 0 25px; color: #ff9b5c; font-size: 11px; font-weight: 700; letter-spacing: .13em; }
+.landing-wordpress-flow ol { margin: 0; padding: 0; list-style: none; }
+.landing-wordpress-flow li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 18px; padding: 22px 0; border-top: 1px solid rgba(255,255,255,.12); }
+.landing-wordpress-flow li:first-child { padding-top: 0; border-top: 0; }
+.landing-wordpress-flow li:last-child { padding-bottom: 0; }
+.landing-wordpress-flow li > span { padding-top: 3px; color: #ff9b5c; font-size: 12px; font-weight: 700; }
+.landing-wordpress-flow h3 { margin: 0 0 7px; font-size: 18px; font-weight: 650; line-height: 1.3; }
+.landing-wordpress-flow li p { margin: 0; color: #bcb3ad; font-size: 13px; line-height: 1.6; }
+@media (max-width: 800px) { .landing-wordpress-inner { grid-template-columns: 1fr; } .landing-wordpress h2 { max-width: 18ch; } }
+@media (max-width: 480px) { .landing-wordpress-flow li { gap: 12px; } .landing-wordpress h2 { font-size: clamp(36px, 10vw, 48px); } }
+@media (prefers-reduced-motion: reduce) { .landing-wordpress-cta { transition: none; } .landing-wordpress-cta:hover { transform: none; } }
+
+.landing-svc { padding-top: clamp(64px, 8vw, 110px); scroll-margin-top: 88px; }
 .landing-svc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .landing-svc-card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 268px; border: 1px solid rgba(255,255,255,.08); border-radius: 26px; background: linear-gradient(180deg, #151514, #0c0c0b); padding: 28px 30px; color: #fff; text-decoration: none; transition: border-color .2s ease, transform .2s ease; }
 .landing-svc-card:hover { border-color: rgba(232,80,2,.5); transform: translateY(-3px); }

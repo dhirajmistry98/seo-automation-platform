@@ -36,7 +36,7 @@ export default async function HomePage() {
         <HomePageContent />
       </main>
       {/* Change this date when the homepage content changes. */}
-      <SiteFooter updated="2026-12-07" />
+      <SiteFooter updated="2026-12-08" />
       {/* Identifies the organization and site for search engines and AI assistants (GEO). */}
       {siteUrl && <JsonLd data={[
         { "@context": "https://schema.org", "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SEO STUDIO", url: siteUrl, description, publisher: { "@id": `${siteUrl}/#organization` } },

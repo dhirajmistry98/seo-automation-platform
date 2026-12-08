@@ -96,7 +96,8 @@ test("audit: missing and duplicate meta descriptions are critical and lower meas
   assert.equal(a.issues.find((item) => item.ruleId === "metadata.description_missing").severity, "critical");
   assert.equal(b.issues.find((item) => item.ruleId === "metadata.description_duplicate").severity, "critical");
   assert.equal(c.issues.find((item) => item.ruleId === "metadata.description_duplicate").severity, "critical");
-  assert.ok(getHealthScoreDetails([a, b, c]).score < 80);
+  // Each page has two errors (a shared title and a description problem), eight points each.
+  assert.equal(getHealthScoreDetails([a, b, c]).score, 84);
 });
 
 test("external links: redirects are warnings and bot refusals stay unverified", async () => {

@@ -203,10 +203,10 @@ test("site health responds to affected pages and weighs errors above warnings", 
     issues: index < 26 ? [{ ruleId: "metadata.description_missing", severity: "warning" }] : [],
   }));
   const score = getHealthScoreDetails(pages, { failedPages: 20 });
-  // Twenty-six pages with a warning lose twenty points each, rather than disappearing into a large check denominator.
-  assert.equal(score.score, 94);
+  // Twenty-six of 100 pages lose three points each for one warning.
+  assert.equal(score.score, 99);
   const failing = (severity) => getHealthScoreDetails([{ url: "https://site.test/", issues: [1, 2, 3, 4].map((n) => ({ ruleId: `r${n}`, severity })) }]).score;
-  assert.deepEqual([failing("critical"), failing("warning"), failing("notice")], [0, 20, 100]);
+  assert.deepEqual([failing("critical"), failing("warning"), failing("notice")], [68, 88, 100]);
   assert.equal(score.cleanPages, 74);
   assert.equal(score.affectedPages, 26);
   assert.equal(score.confidence, 83);

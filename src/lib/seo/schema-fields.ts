@@ -6,6 +6,7 @@ const types = (node: Node) => ([] as unknown[]).concat(node["@type"] ?? []).map(
 function missingFields(node: Node, type: string): string[] {
   const need = (...keys: string[]) => keys.filter((key) => !has(node, key));
   if (type === "Product") return [...need("name"), ...(["offers", "review", "aggregateRating"].some((key) => has(node, key)) ? [] : ["offers, review or aggregateRating"])];
+  if (type === "VideoObject") return need("name", "thumbnailUrl", "uploadDate");
   if (type === "Offer") return has(node, "price") || has(node, "priceSpecification") ? [] : ["price"];
   if (type === "AggregateRating") return [...need("ratingValue"), ...(has(node, "ratingCount") || has(node, "reviewCount") ? [] : ["ratingCount or reviewCount"])];
   if (type === "Review") return need("author", "reviewRating");

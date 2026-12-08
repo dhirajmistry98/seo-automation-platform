@@ -144,7 +144,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
       if (!href) return [];
       try { const link = new URL(href, base); return ["http:", "https:"].includes(link.protocol) && link.hostname === base.hostname ? [link.href.split("#")[0]] : []; } catch { return []; }
     })))];
-  const images = [...html.matchAll(/<img\b[^>]*>/gi)].flatMap(([tag]) => {
+  const images = [...html.replace(/<noscript\b[\s\S]*?<\/noscript\s*>/gi, " ").matchAll(/<img\b[^>]*>/gi)].flatMap(([tag]) => {
     const src = attr(tag, "src");
     const alt = attr(tag, "alt");
     // alt="" together with aria-hidden or role="presentation"/"none" marks an intentionally decorative image.
@@ -203,7 +203,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   const unnamed = anchors.filter((item) => !item.named);
   if (unnamed.length) issues.push(counted(issue("internal.empty_anchor", "Links with no anchor text", "notice", "Some links have no text, label or image description.", "Add descriptive link text, an aria-label, or alt text on the linked image.", `${unnamed.length} link${unnamed.length === 1 ? "" : "s"}: ${sample(unnamed)}`), unnamed.length));
   const textRatio = html.length ? strip(html).length / html.length : 0;
-  if (html.length > 2000 && textRatio <= 0.1) issues.push(issue("content.low_text_ratio", "Low text to HTML ratio", "notice", "Visible text is 10% or less of the page code.", "Remove unused markup and inline code, or add useful content.", `${Math.round(textRatio * 1000) / 10}% text`));
+  if (html.length > 2000 && textRatio <= 0.1) issues.push(issue("content.low_text_ratio", "Low text to HTML ratio", "warning", "Visible text is 10% or less of the page code.", "Remove unused markup and inline code, or add useful content.", `${Math.round(textRatio * 1000) / 10}% text`));
   const resourceTags = [...html.matchAll(/<(?:script|img|iframe|video|audio|source|link)\b[^>]*>/gi)].map(([tag]) => tag);
   const hasMixedContent = new URL(finalUrl).protocol === "https:" && resourceTags.some((tag) => {
     const isStylesheet = /<link\b/i.test(tag) && (attr(tag, "rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet");
@@ -222,8 +222,8 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (missingPrimaryKeywords.length) issues.push(issue("content.primary_keyword_missing", "Configured keywords are absent from the title and H1", "notice", "Some website keywords configured by the user were not found in this page’s title or main heading. This is a review prompt, not a requirement to force keywords into copy.", "Review whether this page should target these terms. Keep titles and headings accurate and natural.", missingPrimaryKeywords.join(", ")));
   if (!title) issues.push(issue("metadata.title_missing", "Missing page title", "critical", "Search engines and browsers receive no title for this page.", "Write a clear, page-specific title that describes the main topic.", "No <title> element found"));
   else if (title.length < 15) issues.push(issue("metadata.title_short", "Title may be too short", "notice", "A very short title may not give searchers enough context.", "Check that the title names the page topic and is distinct from other pages.", `${title.length} characters`));
-  else if (title.length > 60) issues.push(issue("metadata.title_long", "Title may be too long", "notice", "Long titles can be truncated in search results.", "Review whether the most useful wording can fit earlier in the title.", `${title.length} characters`));
-  if (!description) issues.push(issue("metadata.description_missing", "Missing meta description", "critical", "This page has no meta description.", "Add a concise description that accurately summarizes the page.", "No meta description found"));
+  else if (title.length > 70) issues.push(issue("metadata.title_long", "Title may be too long", "warning", "Long titles can be truncated in search results.", "Review whether the most useful wording can fit earlier in the title.", `${title.length} characters`));
+  if (!description) issues.push(issue("metadata.description_missing", "Missing meta description", "warning", "This page has no meta description.", "Add a concise description that accurately summarizes the page.", "No meta description found"));
   else if (description.trim().length < 70) issues.push(issue("metadata.description_short", "Meta description may be too short", "notice", "A short description may not communicate enough page context.", "Add a useful summary while keeping it accurate and specific to this page.", `${description.trim().length} characters`));
   else if (description.trim().length > 160) issues.push(issue("metadata.description_long", "Meta description may be too long", "notice", "Long descriptions may be truncated in search results.", "Move the most useful information earlier and consider shortening the description.", `${description.trim().length} characters`));
   const openGraph = (name: string) => metaTags.find((tag) => (attr(tag, "property") ?? "").toLowerCase() === `og:${name}`);
@@ -243,23 +243,24 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
     } catch { issues.push(issue("technical.canonical_invalid", "Invalid canonical URL", "critical", "The canonical link is not a valid HTTP or HTTPS URL.", "Replace it with the intended absolute or same-site relative URL.", canonical.slice(0, 300))); }
   }
   const h1s = headings.filter((h) => h.level === 1);
-  if (!h1s.length) issues.push(issue("headings.h1_missing", "Missing H1 heading", "critical", "The page has no non-empty H1 heading.", "Add one visible, descriptive H1 that identifies the page's main subject.", "No non-empty H1 found"));
-  else if (h1s.length > 1) issues.push(issue("headings.h1_multiple", "Multiple H1 headings", "warning", "The page contains more than one H1 heading.", "Review the heading structure and use a clear primary heading.", `${h1s.length} H1 headings`));
+  if (!h1s.length) issues.push(issue("headings.h1_missing", "Missing H1 heading", "warning", "The page has no non-empty H1 heading.", "Add one visible, descriptive H1 that identifies the page's main subject.", "No non-empty H1 found"));
+  else if (h1s.length > 1) issues.push(issue("headings.h1_multiple", "Multiple H1 headings", "notice", "The page contains more than one H1 heading.", "Review the heading structure and use a clear primary heading.", `${h1s.length} H1 headings`));
   if (rawHeadings.some((h) => !h.text)) issues.push(issue("headings.empty", "Empty heading element", "warning", "At least one heading element has no readable text.", "Add a meaningful heading or remove the empty element.", `${rawHeadings.filter((h) => !h.text).length} empty heading elements`));
   const h1Names = h1s.map((h) => h.text.toLowerCase());
   if (new Set(h1Names).size < h1Names.length) issues.push(issue("headings.h1_duplicate", "Duplicate H1 text", "notice", "The same H1 text appears more than once on this page.", "Keep the primary heading distinct and review repeated headings for accessibility.", "Repeated H1 text found"));
   if (!headings.some((h) => h.level === 2)) issues.push(issue("headings.h2_missing", "Missing H2 headings", "warning", "The page has no non-empty H2 headings.", "Add section headings where they help readers understand the content structure.", "No non-empty H2 found"));
   if (headings.some((heading, index) => index > 0 && heading.level > headings[index - 1].level + 1)) issues.push(issue("headings.level_skipped", "Heading levels are skipped", "notice", "A heading jumps over one or more levels after the previous heading.", "Use heading levels in order to make the document structure easier to navigate.", "A skipped heading level was found"));
-  const missingAlt = images.filter((img) => !img.decorative && (img.alt === null || !img.alt.trim()));
-  if (missingAlt.length) issues.push(counted(issue("images.alt_missing", "Images with missing or empty alt text", "warning", "Some images have no descriptive alt text.", "Add useful alt text to informative images. Mark decorative images with alt=\"\" and aria-hidden=\"true\".", `${missingAlt.length} of ${images.length} images`), missingAlt.length));
+  // alt="" is valid HTML for decorative images, so only a missing attribute counts (as Semrush does).
+  const missingAlt = images.filter((img) => img.alt === null);
+  if (missingAlt.length) issues.push(counted(issue("images.alt_missing", "Images without an alt attribute", "warning", "Some images have no alt attribute.", "Add useful alt text to informative images. Give decorative images alt=\"\".", `${missingAlt.length} of ${images.length} images`), missingAlt.length));
   const nonemptyAlt = images.map((img) => img.alt?.trim().toLowerCase()).filter((alt): alt is string => Boolean(alt));
   if (new Set(nonemptyAlt).size < nonemptyAlt.length) issues.push(issue("images.alt_duplicate", "Duplicate image alt text", "notice", "Some images share the same non-empty alt text.", "Review repeated alt text and describe each informative image in its context.", "Repeated alt text found"));
-  if (/\bnoindex\b/i.test(robots)) issues.push(issue("technical.noindex", "Page is marked noindex", "warning", "A robots directive prevents this page from appearing in search results.", "Confirm this page should remain excluded; otherwise remove the noindex directive.", robots));
+  if (/\bnoindex\b/i.test(robots)) issues.push(issue("technical.noindex", "Page is marked noindex", "notice", "A robots directive prevents this page from appearing in search results.", "Confirm this page should remain excluded; otherwise remove the noindex directive.", robots));
   if (/\bnofollow\b/i.test(robots)) issues.push(issue("technical.nofollow", "Page is marked nofollow", "notice", "A robots directive tells crawlers not to follow links on this page.", "Confirm the nofollow directive is intentional for this page.", robots));
   if (!canonical) issues.push(issue("technical.canonical_missing", "Missing canonical URL", "notice", "No canonical link was detected.", "Add a canonical URL if this page has duplicate or parameterized versions.", "No canonical link found"));
   if (structuredData.some((json) => { try { JSON.parse(json); return false; } catch { return true; } })) issues.push(issue("schema.jsonld_invalid", "Invalid JSON-LD", "critical", "At least one JSON-LD block is not valid JSON.", "Correct the JSON syntax and validate the structured data against its schema type.", "JSON.parse failed for a JSON-LD block"));
   const incomplete = incompleteSchema(structuredData);
-  if (incomplete.length) issues.push(issue("schema.required_missing", "Structured data is missing required fields", "critical", "Google cannot use a rich result item that lacks a required field.", "Add the missing fields to the JSON-LD, then check the page in Google's Rich Results Test.", `${incomplete.length} item${incomplete.length === 1 ? "" : "s"}: ${incomplete.slice(0, 5).join("; ")}`));
+  if (incomplete.length) issues.push(counted(issue("schema.required_missing", "Structured data is missing required fields", "critical", "Google cannot use a rich result item that lacks a required field.", "Add the missing fields to the JSON-LD, then check the page in Google's Rich Results Test.", `${incomplete.length} item${incomplete.length === 1 ? "" : "s"}: ${incomplete.slice(0, 5).join("; ")}`), incomplete.length));
   if (new URL(finalUrl).protocol === "http:") issues.push(issue("technical.https_missing", "Page is not served over HTTPS", "warning", "This page is served over an unencrypted HTTP connection.", "Enable HTTPS and redirect public HTTP requests to the secure URL.", finalUrl));
   issues.push(...pageChecks({ html, finalUrl, headers, title, h1s: h1s.map((h) => h.text), canonical, structuredDataCount: structuredData.length, externalLinkCount: externalLinks.length }));
   const content = contentFingerprint(html);
@@ -313,6 +314,11 @@ export function addCrossPageIssues(pages: AuditedPage[]) {
     for (const page of pages) {
       const value = page[field].trim().toLowerCase();
       if (!value) continue;
+      // A page that is noindex, or names another URL as the main version, is not competing as a duplicate.
+      if (/\bnoindex\b/i.test(page.robots ?? "")) continue;
+      if (page.canonical) {
+        try { if (normalizeInternalUrl(new URL(page.canonical, page.finalUrl || page.url).href) !== normalizeInternalUrl(page.finalUrl || page.url)) continue; } catch { /* invalid canonical is reported elsewhere */ }
+      }
       groups.set(value, [...(groups.get(value) ?? []), page]);
     }
     for (const group of groups.values()) {
@@ -378,13 +384,19 @@ const scoreCategories = [
   { key: "internalLinking", matches: (id: string) => id.startsWith("internal.") },
 ];
 
-/** A critical error costs more than a warning; repeated failures are capped per rule. */
-function issuePenalty(item: SeoIssue) {
-  if (item.severity === "notice") return 0;
-  const occurrences = Math.min(2, Math.log2(Math.max(1, item.count ?? 1) + 1));
-  return Math.round((item.severity === "critical" ? 60 : 20) * occurrences);
+/**
+ * Page quality: 100, minus 8 for each different error and 3 for each different warning on the page.
+ * How often one problem repeats does not change the score, and notices cost nothing. A page that cannot
+ * be opened scores 0. The weights are ours (Semrush does not publish its formula); they were chosen so that
+ * Semrush's own counts for a 100-page audit give about the score Semrush showed.
+ */
+export const ERROR_PENALTY = 8;
+export const WARNING_PENALTY = 3;
+function quality(issues: SeoIssue[]) {
+  if (issues.some((item) => item.ruleId === "technical.http_error" || item.ruleId === "technical.redirect_loop")) return 0;
+  const failed = (severity: SeoIssue["severity"]) => new Set(issues.filter((item) => item.severity === severity).map((item) => item.ruleId)).size;
+  return Math.max(0, 100 - failed("critical") * ERROR_PENALTY - failed("warning") * WARNING_PENALTY);
 }
-const quality = (issues: SeoIssue[]) => Math.max(0, 100 - issues.reduce((sum, item) => sum + issuePenalty(item), 0));
 
 export function getPageHealthScore(page: AuditedPage) {
   const components: Record<string, number> = {};
@@ -395,9 +407,9 @@ export function getPageHealthScore(page: AuditedPage) {
 }
 
 /** Every check that can raise an error or a warning. A test keeps these in step with the rules above. */
-export const ERROR_CHECKS = ["technical.canonical_broken", "technical.redirect_loop", "headings.h1_missing", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.description_missing", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
-export const WARNING_CHECKS = ["content.duplicate", "content.placeholder_text", "external.broken_link", "external.redirect", "images.broken", "metadata.description_multiple", "metadata.title_multiple", "technical.canonical_redirect", "technical.doctype_missing", "technical.html_large", "technical.meta_refresh", "technical.redirect_chain", "technical.sitemap_bad_url", "technical.sitemap_not_found", "headings.empty", "headings.h1_multiple", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "technical.noindex"];
-export const SCORE_VERSION = "seo-health-v7";
+export const ERROR_CHECKS = ["technical.canonical_broken", "technical.redirect_loop", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
+export const WARNING_CHECKS = ["content.duplicate", "content.placeholder_text", "external.broken_link", "images.broken", "metadata.description_multiple", "metadata.title_multiple", "technical.canonical_redirect", "technical.doctype_missing", "technical.html_large", "technical.meta_refresh", "technical.redirect_chain", "technical.sitemap_bad_url", "technical.sitemap_not_found", "headings.empty", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "headings.h1_missing", "metadata.description_missing", "content.low_text_ratio", "metadata.title_long"];
+export const SCORE_VERSION = "seo-health-v8";
 
 export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPages?: number; skippedByRobots?: number } = {}) {
   if (!pages.length) return null;

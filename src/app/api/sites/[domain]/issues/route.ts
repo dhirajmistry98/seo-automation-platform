@@ -12,7 +12,7 @@ import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/sec
 import { searchConsoleContext } from "@/lib/integrations/free-research";
 
 // Rules that compare several pages can only be verified by a full crawl.
-const CROSS_PAGE_RULES = new Set(["hreflang.return_missing", "internal.broken_link", "internal.not_linked_from_crawl", "internal.redirecting_link", "metadata.description_duplicate", "metadata.title_duplicate"]);
+const CROSS_PAGE_RULES = new Set(["hreflang.return_missing", "internal.broken_link", "internal.not_linked_from_crawl", "internal.redirecting_link", "metadata.description_duplicate", "metadata.title_duplicate", "content.duplicate", "external.broken_link", "external.blocked_link", "external.redirect", "images.broken", "technical.redirect_chain", "technical.redirect_temporary", "technical.redirect_loop", "technical.canonical_broken", "technical.canonical_redirect", "technical.robots_missing", "technical.sitemap_not_found", "technical.sitemap_bad_url", "technical.sitemap_page_missing"]);
 
 type Context = { params: Promise<{ domain: string }> };
 

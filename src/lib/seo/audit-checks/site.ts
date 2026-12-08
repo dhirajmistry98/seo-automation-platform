@@ -56,6 +56,14 @@ export function addSiteChecks(pages: AuditedPage[], files: SiteFiles) {
     }
   }
 
+  // HSTS is a server setting, so it is reported once per host instead of on every page.
+  const hstsHosts = new Set<string>();
+  for (const page of pages) {
+    const host = resolve(page.finalUrl, page.finalUrl) ? new URL(page.finalUrl).host : "";
+    if (hstsHosts.has(host)) page.issues = page.issues.filter((item) => item.ruleId !== "technical.hsts_missing");
+    else if (page.issues.some((item) => item.ruleId === "technical.hsts_missing")) hstsHosts.add(host);
+  }
+
   // robots.txt and sitemap, reported once on the first page
   const root = pages[0];
   if (root) {

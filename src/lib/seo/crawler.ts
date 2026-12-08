@@ -22,6 +22,9 @@ export class CrawlCancelledError extends Error {
 export type CrawlProgress = { pagesScanned: number; pagesAttempted: number; pagesQueued: number; failedPages: number; skippedByRobots: number; maxPages: number };
 type CrawlOptions = { sitemapUrl?: string; robotsUrl?: string; primaryKeywords?: string[]; excludedChecks?: string[]; checkExternalLinks?: boolean; shouldCancel?: () => boolean | Promise<boolean>; onProgress?: (progress: CrawlProgress) => void | Promise<void> };
 
+/** Links that add to a cart or wishlist are actions, not pages. */
+const ACTION_URL = /[?&](add-to-cart|add-to-wishlist|add_to_wishlist|remove_item|add-to-compare|action=yith)/i;
+
 function canonicalCrawlUrl(value: string) {
   const parsed = new URL(value);
   parsed.hash = "";
@@ -162,7 +165,7 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
   const addToQueue = (url: string) => {
     try {
       const canonical = canonicalCrawlUrl(url);
-      if (new URL(canonical).origin !== origin || discovered.has(canonical) || discovered.size >= cap * 8) return;
+      if (ACTION_URL.test(canonical) || new URL(canonical).origin !== origin || discovered.has(canonical) || discovered.size >= cap * 8) return;
       discovered.add(canonical);
       queue.push(canonical);
     } catch { /* Invalid discovered links are ignored. */ }
@@ -185,8 +188,8 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       }
     } catch { /* Continue with discovered links. */ }
   }
-  // Scan the home page first, then its primary navigation, then sitemap entries.
-  // This keeps key pages in a small crawl while retaining sitemap-only pages.
+  // Scan the home page, then follow links (menus first). The sitemap fills any room left over, so a
+  // long blog sitemap cannot push products and categories out of a limited crawl.
   const firstUrl = queue[0];
   let sitemapSeeded = false;
   const seedSitemap = () => {
@@ -200,7 +203,8 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
   let pagesAttempted = 0;
   let failedPages = 0;
   await reportProgress(pagesAttempted, failedPages, skippedByRobots);
-  while (queue.length && pages.length < cap && pagesAttempted < cap * 2) {
+  while (pages.length < cap && pagesAttempted < cap * 2) {
+    if (!queue.length) { if (sitemapSeeded) break; seedSitemap(); continue; }
     if (await config.shouldCancel?.()) throw new CrawlCancelledError();
     const url = queue.shift()!;
     let parsed: URL;
@@ -208,7 +212,7 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
     const canonicalUrl = canonicalCrawlUrl(`${parsed.origin}${parsed.pathname}${parsed.search}`);
     if (visited.has(canonicalUrl) || parsed.origin !== origin) continue;
     visited.add(canonicalUrl);
-    if (!robotsAllows(robots, `${parsed.pathname}${parsed.search}`)) { skippedByRobots++; if (canonicalUrl === firstUrl) seedSitemap(); continue; }
+    if (!robotsAllows(robots, `${parsed.pathname}${parsed.search}`)) { skippedByRobots++; continue; }
     try {
       if (pages.length) await new Promise((resolve) => setTimeout(resolve, crawlDelayMs));
       if (await config.shouldCancel?.()) throw new CrawlCancelledError();
@@ -228,10 +232,13 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       if (status < 400 && !/text\/html|application\/xhtml\+xml/i.test(result.response.headers.get("content-type") ?? "")) continue;
       const page = auditHtml(canonicalUrl, result.finalUrl, result.response.status, result.body, result.response.headers, { primaryKeywords: config.primaryKeywords });
       page.redirectChain = result.hops;
+      // A redirect to a page already audited is recorded as a redirect only, so its problems are not counted twice.
+      const finalKey = canonicalCrawlUrl(result.finalUrl);
+      if (result.hops.length && finalKey !== canonicalUrl && visited.has(finalKey)) Object.assign(page, { title: "", description: "", content: undefined, internalLinks: [], externalLinks: [], navigationLinks: [], images: [], structuredData: [], hreflang: [], issues: [] });
+      visited.add(finalKey);
       pages.push(page);
       if (canonicalUrl === firstUrl) {
         for (const link of page.navigationLinks ?? []) addToQueue(link);
-        seedSitemap();
       }
       for (const link of page.internalLinks) if (queue.length < cap * 4) addToQueue(link);
     } catch (error) {
@@ -239,7 +246,6 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       failedPages++;
       if (pages.length === 0 && !sitemapSeeds.length) throw error;
     } finally {
-      if (canonicalUrl === firstUrl) seedSitemap();
       await reportProgress(pagesAttempted, failedPages, skippedByRobots);
     }
   }

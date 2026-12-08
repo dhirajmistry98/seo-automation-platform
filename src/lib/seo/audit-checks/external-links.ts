@@ -31,7 +31,7 @@ export async function addExternalLinkChecks(pages: AuditedPage[], fetchStatus: S
     const blocked = page.externalLinks.filter((url) => [401, 403, 429, 999].includes(results.get(url)?.status ?? 0));
     if (blocked.length) page.issues.push(withCount(blocked.length, "external.blocked_link", "External links could not be verified", "notice", "The destination refused the crawler. This does not prove the link is broken.", "Open these destinations manually and confirm they still work for visitors.", blocked.slice(0, 5).map((url) => `${url} (HTTP ${results.get(url)?.status})`).join(", ")));
     const redirected = page.externalLinks.filter((url) => (results.get(url)?.redirects ?? 0) > 0 && results.get(url)?.finalUrl && results.get(url)?.finalUrl !== url);
-    if (redirected.length) page.issues.push(withCount(redirected.length, "external.redirect", "External links redirect", "warning", "Some outgoing links redirect before reaching their destination.", "Link directly to the final destination when it is trustworthy and relevant.", redirected.slice(0, 5).map((url) => `${url} → ${results.get(url)?.finalUrl}`).join(", ")));
+    if (redirected.length) page.issues.push(withCount(redirected.length, "external.redirect", "External links redirect", "notice", "Some outgoing links redirect before reaching their destination.", "Link directly to the final destination when it is trustworthy and relevant.", redirected.slice(0, 5).map((url) => `${url} → ${results.get(url)?.finalUrl}`).join(", ")));
   }
   return { checked: results.size, total: new Set(pages.flatMap((page) => page.externalLinks)).size };
 }

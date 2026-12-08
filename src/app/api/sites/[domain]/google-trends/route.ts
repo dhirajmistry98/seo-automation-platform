@@ -1,5 +1,5 @@
 import { getGoogleAccessToken, googlePayloadError } from "@/lib/integrations/google";
-import { defaultReportRange, previousReportRange, reportRangeIsValid } from "@/lib/integrations/google-reports";
+import { addReportDays, previousReportRange, reportRangeIsValid } from "@/lib/integrations/google-reports";
 import { failure, guardSitePost, noStore } from "@/lib/security/site-request";
 import { COUNTRIES } from "@/lib/seo/countries";
 import { GA_SUMMARY_METRICS, GA_TREND_METRICS, analyticsTrend, searchTrend, type GaResponse, type SearchRow } from "@/lib/seo/google-trends";
@@ -27,8 +27,8 @@ export async function POST(request: Request, context: { params: Promise<{ domain
   if (!analytics && body.source !== "search") return failure("Choose Analytics or Search Console.", 400);
   const startDate = typeof body.startDate === "string" ? body.startDate : "";
   const endDate = typeof body.endDate === "string" ? body.endDate : "";
-  // Analytics is complete up to yesterday; Search Console runs about three days behind.
-  const latest = defaultReportRange(1, analytics ? 1 : 3).endDate;
+  // Today may be chosen. Visitors ahead of UTC reach their date first, so one extra day is allowed.
+  const latest = addReportDays(new Date().toISOString().slice(0, 10), 1);
   if (!reportRangeIsValid(startDate, endDate) || endDate > latest) return failure(`Choose up to 366 days ending on or before ${latest}.`, 400);
   const code = typeof body.country === "string" ? body.country : "";
   const country = code ? COUNTRIES.find((item) => item.countryCode === code) : undefined;
@@ -51,7 +51,7 @@ export async function POST(request: Request, context: { params: Promise<{ domain
     }
     const url = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
     const filter = country ? { dimensionFilterGroups: [{ filters: [{ dimension: "country", operator: "equals", expression: country.alpha3.toLowerCase() }] }] } : {};
-    const query = (range: { startDate: string; endDate: string }, daily = false) => google<{ rows?: SearchRow[] }>(url, token, { ...range, dataState: "final", ...(daily ? { dimensions: ["date"], rowLimit: 400 } : {}), ...filter }).then((data) => data.rows ?? []);
+    const query = (range: { startDate: string; endDate: string }, daily = false) => google<{ rows?: SearchRow[] }>(url, token, { ...range, dataState: "all", ...(daily ? { dimensions: ["date"], rowLimit: 400 } : {}), ...filter }).then((data) => data.rows ?? []);
     const [current, before, daily] = await Promise.all([query({ startDate, endDate }), query(previous), query({ startDate, endDate }, true)]);
     return Response.json({ ...searchTrend({ current, previous: before, daily, startDate, endDate }), previous }, { headers: noStore });
   } catch (error) {

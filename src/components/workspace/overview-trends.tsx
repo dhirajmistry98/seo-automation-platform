@@ -16,34 +16,33 @@ const PRESETS = [1, 7, 28, 90, 365] as const;
 const SOURCES = [["analytics", "Google Analytics"], ["search", "Search Console"], ["imported", "Imported data"], ["scores", "Scores"]] as const;
 type Source = (typeof SOURCES)[number][0];
 
-/** Seed the date from the server, then roll it forward at UTC midnight. */
+/** Date ranges end today by default and move forward as the day changes. */
 export function OverviewTrends({ domain, imports, scores, today, gaProperty, canConnect }: { domain: string; imports: TrendSnapshot[]; scores: ExplorerTab; today: string; gaProperty?: string; canConnect: boolean }) {
   const router = useRouter();
   const [currentDay, setCurrentDay] = useState(today);
   const [country, setCountry] = useState("");
   const [source, setSource] = useState<Source>("search");
   const [chosen, setChosen] = useState("");
-  // Analytics is complete up to yesterday; Search Console runs about three days behind.
-  const latest = addReportDays(currentDay, source === "search" ? -3 : -1);
+  const latest = currentDay;
   const [picked, setPicked] = useState<{ start: string; end: string } | null>(null);
-  const [days, setDays] = useState<number>(1);
+  const [days, setDays] = useState<number>(28);
   const endDate = picked ? (picked.end > latest ? latest : picked.end) : latest;
   const startDate = picked ? (picked.start > endDate ? endDate : picked.start) : addReportDays(endDate, -(days - 1));
 
+  // The server only knows the UTC date, so switch to the visitor's own date and keep it current.
   useEffect(() => {
-    let timer: number;
-    const refreshAtNextUtcDay = () => {
-      const now = new Date();
-      const nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-      timer = window.setTimeout(() => {
-        setCurrentDay(new Date().toISOString().slice(0, 10));
-        router.refresh();
-        refreshAtNextUtcDay();
-      }, Math.max(1_000, nextDay - now.getTime() + 50));
+    let shown = today;
+    const update = () => {
+      const now = new Date().toLocaleDateString("en-CA");
+      if (now === shown) return;
+      shown = now;
+      setCurrentDay(now);
+      router.refresh();
     };
-    refreshAtNextUtcDay();
-    return () => window.clearTimeout(timer);
-  }, [router]);
+    const first = window.setTimeout(update, 0);
+    const timer = window.setInterval(update, 60_000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [router, today]);
   const choose = (start: string, end: string) => {
     if (!start || !end || start > end) return;
     const earliest = addReportDays(end, -365);
@@ -70,7 +69,7 @@ export function OverviewTrends({ domain, imports, scores, today, gaProperty, can
         <span aria-hidden="true">–</span>
         <input type="date" aria-label="End date" value={endDate} max={latest} onChange={(event) => choose(event.target.value < startDate ? event.target.value : startDate, event.target.value)} />
       </div>
-      {!picked && days === 1 && <p className="date-range-note">This shows one complete reporting day ending {endDate}; these Google reports do not return hourly data.</p>}
+      {endDate > addReportDays(currentDay, source === "search" ? -3 : -1) && <p className="date-range-note">{source === "search" ? "Search Console figures for the last 3 days are incomplete and can still change. Today may not appear yet." : "Today\u2019s Analytics figures are incomplete and can still change."}</p>}
     </div>}
     {live && <GoogleTrends key={`${source}-${domain}`} domain={domain} source={source} country={country} startDate={startDate} endDate={endDate} defaultProperty={source === "analytics" ? gaProperty : undefined} canConnect={canConnect} />}
     {source === "imported" && <>

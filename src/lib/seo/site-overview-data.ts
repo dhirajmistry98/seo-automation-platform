@@ -1,3 +1,4 @@
+import { positionSummary } from "@/lib/seo/position-summary";
 import { completedAudits } from "@/lib/seo/audit-history";
 import type { Db } from "mongodb";
 import { dailyRowsFor, buildOverview, type OverviewInput } from "@/lib/seo/site-overview";
@@ -13,7 +14,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
   const domain = String(site.domain ?? "").toLowerCase();
   const scope = { organizationId: site.organizationId, websiteDomain: domain } as never;
   const safe = <T,>(promise: Promise<T>, fallback: T) => promise.catch(() => fallback);
-  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, aiRuns, issues, strategy, authorities, linkReports] = await Promise.all([
+  const [crawls, scores, reports, dateReports, ga4, speeds, visibility, answers, aiRuns, issues, strategy, authorities, linkReports, positionReports] = await Promise.all([
     safe(completedAudits(db, scope as object, 20), []),
     safe(db.collection("seo_scores").find(scope).sort({ scoredAt: -1 }).limit(20).toArray(), []),
     safe(db.collection("google_search_console_reports").find({ ...(scope as object), dimension: "query", country: { $in: ["", null] } } as never).sort({ generatedAt: -1 }).limit(12).toArray(), []),
@@ -27,6 +28,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
     safe(loadKeywordStrategy(db, site), null),
     safe(db.collection("seo_authority_scores").find(scope).sort({ calculatedAt: -1 }).limit(1).project({ score: 1, calculatedAt: 1 }).toArray(), []),
     safe(db.collection("seo_research_reports").find({ ...(scope as object), kind: "import_backlinks", targetDomain: domain } as never).sort({ fetchedAt: -1 }).limit(1).project({ provider: 1, observedDate: 1, fetchedAt: 1, result: 1 }).toArray(), []),
+    safe(db.collection("seo_search_insights_reports").find(scope).sort({ generatedAt: -1 }).limit(1).project({ report: 1, generatedAt: 1 }).toArray(), []),
   ]);
 
 
@@ -84,5 +86,6 @@ export async function loadSiteOverview(db: Db, site: Site) {
     competitors: Array.isArray(site.competitorDomains) ? (site.competitorDomains as unknown[]).filter((item): item is string => typeof item === "string") : [],
     strategy: strategy ? { quickWins: strategy.strategy.quickWins.length, contentGaps: strategy.strategy.contentGaps.length } : null,
   };
-  return buildOverview(input);
+  const saved = positionReports[0] as { report?: Parameters<typeof positionSummary>[0]; generatedAt?: Date } | undefined;
+  return { ...buildOverview(input), positions: positionSummary(saved?.report, saved?.generatedAt) };
 }

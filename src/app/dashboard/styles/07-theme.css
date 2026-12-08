@@ -1157,3 +1157,13 @@
 body:has([data-ws-theme="dark"]) .country-picker-popup{border-color:#453f38;background:#211e1c;color:#e2e0dd}
 body:has([data-ws-theme="dark"]) .country-picker-search{border-bottom-color:#38332e}
 body:has([data-ws-theme="dark"]) .country-picker-item[data-highlighted]{background:#33261c}
+
+.sx-positions-body { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.sx-positions-summary { display: grid; gap: 18px; }
+.sx-positions-summary > div { display: grid; justify-items: start; gap: 6px; }
+.sx-positions-summary span { font-size: 13px; opacity: .75; }
+.sx-positions-summary strong { font-size: 28px; }
+.sx-positions-summary small { font-size: 12px; opacity: .7; }
+.sx-positions em { font-style: normal; font-size: 12px; font-weight: 700; }
+.sx-positions em.is-up { color: #15803d; } .sx-positions em.is-down { color: #b91c1c; }
+@media (max-width: 640px) { .sx-positions-body { grid-template-columns: 1fr; } }

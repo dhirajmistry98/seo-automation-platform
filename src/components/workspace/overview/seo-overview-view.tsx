@@ -3,11 +3,13 @@ import { ColumnChart, DonutChart, MiniArea, RingScore } from "@/components/works
 import { SearchConsoleAutoSync } from "@/components/workspace/search-console-autosync";
 import { type ExplorerTab } from "@/components/workspace/trend-explorer";
 import { OverviewTrends } from "@/components/workspace/overview-trends";
+import { PositionCard } from "@/components/workspace/overview/position-card";
 import { IdeasCard } from "@/components/workspace/overview/ideas-card";
 import { TopKeywordsTable } from "@/components/workspace/top-keywords-table";
 import { defaultReportRange } from "@/lib/integrations/google-reports";
 import type { loadOverviewTrends } from "@/lib/seo/overview-trends";
 import type { SiteOverview } from "@/lib/seo/site-overview";
+import type { positionSummary } from "@/lib/seo/position-summary";
 
 const fmt = (value: number | null | undefined, digits = 1) => (typeof value === "number" ? value.toLocaleString("en-IN", { maximumFractionDigits: digits }) : "—");
 const badge = (score: number | null): { text: string; tone: "good" | "ok" | "bad" | "none" } => (score === null ? { text: "No data", tone: "none" } : score >= 80 ? { text: "Good", tone: "good" } : score >= 50 ? { text: "Fair", tone: "ok" } : { text: "Low", tone: "bad" });
@@ -33,7 +35,7 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
   return <article className="sx-card"><header><div><h3>{title}</h3>{hint && <small>{hint}</small>}</div>{action && <Link href={action.href}>{action.label}</Link>}</header>{children}</article>;
 }
 
-export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: string; o: SiteOverview; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>>; canConnect: boolean }) {
+export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: string; o: SiteOverview & { positions: ReturnType<typeof positionSummary> }; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>>; canConnect: boolean }) {
   const s = o.scores, search = o.search, history = o.trends.search;
   const latestSearchDate = defaultReportRange(28, 3).endDate;
   const searchNeedsRefresh = !search || !history.length || isOld(search.fetchedAt) || !search.endDate || search.endDate < latestSearchDate;
@@ -77,6 +79,7 @@ export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: 
     <section className="sx-panel"><OverviewTrends domain={domain} imports={trendData?.imports || []} scores={tabs[1]} today={new Date().toISOString().slice(0, 10)} gaProperty={trendData?.gaProperty} canConnect={canConnect} /></section>
 
     <h2 className="sx-h">Site performance</h2>
+    <PositionCard data={o.positions} href={searchHref} />
     <div className="sx-pair">
       <Card title="Page speed" hint={o.trends.speed.length ? updated(o.trends.speed[o.trends.speed.length - 1].date) : "Google Lighthouse"} action={{ href: speedHref, label: s.speed === null ? "Run PageSpeed" : "Open report" }}>
         {s.speed === null ? <p className="sx-empty">No speed test saved yet. Run PageSpeed to see scores and load metrics.</p> : <>

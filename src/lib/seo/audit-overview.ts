@@ -3,7 +3,7 @@
  * A theme score is the share of crawled pages that have no issue in that area, so every number can be explained.
  */
 export type Severity = "critical" | "warning" | "notice";
-export type PageLite = { url: string; finalUrl?: string; status: number; hreflangCount?: number; issues: Array<{ ruleId: string; title: string; severity: Severity; recommendation?: string }> };
+export type PageLite = { url: string; finalUrl?: string; status: number; hreflangCount?: number; issues: Array<{ ruleId: string; title: string; severity: Severity; recommendation?: string; description?: string; evidence?: string; count?: number }> };
 export type Counts = { critical: number; warning: number; notice: number };
 
 const THEMES = [
@@ -28,6 +28,24 @@ export function classifyPage(page: PageLite): "broken" | "redirect" | "issues" |
   return page.issues.length ? "issues" : "healthy";
 }
 
+export type IssueGroup = { ruleId: string; title: string; severity: Severity; description?: string; recommendation?: string; count: number; pages: Array<{ url: string; evidence?: string; count: number }> };
+
+/** Every problem found, once, with the pages it is on. Errors first, then the most frequent. */
+export function groupIssues(pages: PageLite[]): IssueGroup[] {
+  const byRule = new Map<string, IssueGroup>();
+  for (const page of pages) for (const issue of page.issues) {
+    const group = byRule.get(issue.ruleId) ?? { ruleId: issue.ruleId, title: issue.title, severity: issue.severity, description: issue.description, recommendation: issue.recommendation, count: 0, pages: [] };
+    const count = Math.max(1, issue.count ?? 1);
+    group.count += count;
+    const last = group.pages[group.pages.length - 1];
+    if (last?.url === page.url) last.count += count;
+    else group.pages.push({ url: page.url, evidence: issue.evidence, count });
+    byRule.set(issue.ruleId, group);
+  }
+  const order: Record<Severity, number> = { critical: 0, warning: 1, notice: 2 };
+  return [...byRule.values()].sort((a, b) => order[a.severity] - order[b.severity] || b.count - a.count);
+}
+
 export function buildAuditOverview(input: { pages: PageLite[]; skippedByRobots?: number; previous?: Counts | null; counts: Counts }) {
   const { pages } = input;
   const total = pages.length;
@@ -43,16 +61,10 @@ export function buildAuditOverview(input: { pages: PageLite[]; skippedByRobots?:
     return { key: theme.key, label: theme.label, percent: total ? Math.round(((total - withIssues) / total) * 100) : null, pagesWithIssues: withIssues };
   });
 
-  const byRule = new Map<string, { ruleId: string; title: string; severity: Severity; recommendation?: string; pages: Set<string> }>();
-  for (const page of pages) for (const issue of page.issues) {
-    const entry = byRule.get(issue.ruleId) ?? { ruleId: issue.ruleId, title: issue.title, severity: issue.severity, recommendation: issue.recommendation, pages: new Set<string>() };
-    entry.pages.add(page.url);
-    byRule.set(issue.ruleId, entry);
-  }
-  const order: Record<Severity, number> = { critical: 0, warning: 1, notice: 2 };
-  const topIssues = [...byRule.values()].map((entry) => ({ ruleId: entry.ruleId, title: entry.title, severity: entry.severity, recommendation: entry.recommendation, pages: entry.pages.size }))
-    .sort((a, b) => order[a.severity] - order[b.severity] || b.pages - a.pages).slice(0, 10);
-
   const deltas = input.previous ? { critical: input.counts.critical - input.previous.critical, warning: input.counts.warning - input.previous.warning, notice: input.counts.notice - input.previous.notice } : null;
-  return { total, breakdown, themes, topIssues, deltas };
+  const issueGroups = groupIssues(pages);
+  const order: Record<Severity, number> = { critical: 0, warning: 1, notice: 2 };
+  const topIssues = issueGroups.map((group) => ({ ruleId: group.ruleId, title: group.title, severity: group.severity, recommendation: group.recommendation, pages: group.pages.length }))
+    .sort((a, b) => order[a.severity] - order[b.severity] || b.pages - a.pages).slice(0, 10);
+  return { total, breakdown, themes, issueGroups, topIssues, deltas };
 }

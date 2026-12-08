@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 import type { loadAuditOverview } from "@/lib/seo/audit-overview-data";
 import { consoleUrl } from "@/lib/google/console";
+import { AuditIssues } from "@/components/workspace/audit-issues";
 import { PagesToImprove } from "@/components/workspace/pages-to-improve";
 
 type Data = NonNullable<Awaited<ReturnType<typeof loadAuditOverview>>>;
@@ -41,7 +42,7 @@ function AuditRadar({ metrics }: { metrics: RadarMetric[] }) {
   </svg>;
 }
 
-export function AuditOverviewCard({ domain, data }: { domain: string; data: Data }) {
+export function AuditOverviewCard({ domain, data, severity }: { domain: string; data: Data; severity?: string }) {
   const { overview, counts, speed } = data;
   const { breakdown, themes, topIssues, deltas, total } = overview;
   const rows = [
@@ -177,12 +178,9 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     </article>
 
     <article className="aud-card" id="audit-issues">
-      <h3>Top issues</h3>
-      {topIssues.length === 0 ? <p className="aud-sub">No issues found in this crawl.</p> : <div className="aud-table-wrap"><table className="aud-table">
-        <thead><tr><th>Issue</th><th>Type</th><th>Pages</th><th>How to fix</th></tr></thead>
-        <tbody>{topIssues.map((issue) => <tr key={issue.ruleId}><td>{issue.title}</td><td><span className={`aud-sev is-${issue.severity}`}>{issue.severity === "critical" ? "Error" : issue.severity === "warning" ? "Warning" : "Notice"}</span></td><td>{issue.pages}</td><td>{issue.recommendation || "Review the affected pages, correct this issue, then run another crawl to verify the fix."}</td></tr>)}</tbody>
-      </table></div>}
-      <p className="aud-sub"><a href="#audit-issue-actions">Review all saved findings by severity</a> to see affected pages and verify fixes. <Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></p>
+      <h3>Issues</h3>
+      <AuditIssues key={`${data.auditId}-${severity ?? ""}`} domain={domain} auditId={data.auditId} groups={data.overview.issueGroups} initialSeverity={severity} />
+      <p className="aud-sub"><a href="#audit-issue-actions">Review saved findings one by one</a> to verify or ignore fixes. <Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Website settings</Link></p>
     </article>
   </section>;
 }

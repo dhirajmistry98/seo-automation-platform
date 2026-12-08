@@ -126,3 +126,17 @@ export function buildOverview(input: OverviewInput) {
   };
 }
 export type SiteOverview = ReturnType<typeof buildOverview>;
+
+type DailyReport<Row> = { rows?: Row[]; startDate?: string; endDate?: string };
+
+/**
+ * Daily rows for the same days as the query report. The daily report may cover a longer
+ * time, so it is cut to that period. Empty when it does not cover all of it.
+ */
+export function dailyRowsFor<Row extends { keys?: string[] }>(daily: DailyReport<Row> | undefined, period: { startDate?: string; endDate?: string } | undefined): Row[] {
+  const rows = daily?.rows ?? [];
+  if (!period) return rows;
+  const { startDate, endDate } = period;
+  if (!startDate || !endDate || !daily?.startDate || !daily.endDate || daily.startDate > startDate || daily.endDate < endDate) return [];
+  return rows.filter((row) => { const day = row.keys?.[0] ?? ""; return day >= startDate && day <= endDate; });
+}

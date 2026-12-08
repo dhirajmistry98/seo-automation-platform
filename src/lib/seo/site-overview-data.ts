@@ -1,6 +1,6 @@
 import { completedAudits } from "@/lib/seo/audit-history";
 import type { Db } from "mongodb";
-import { buildOverview, type OverviewInput } from "@/lib/seo/site-overview";
+import { dailyRowsFor, buildOverview, type OverviewInput } from "@/lib/seo/site-overview";
 import { loadKeywordStrategy } from "@/lib/seo/keyword-strategy-data";
 import { backlinkAudit, type AuditLinkRow } from "@/lib/seo/domain-report";
 import { observedMentions, type MentionSummary } from "@/lib/ai/visibility/metrics";
@@ -32,8 +32,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
 
   const latest = reports[0] as { rows?: Rows; startDate?: string; endDate?: string; generatedAt?: Date } | undefined;
   const date = dateReports[0] as { rows?: Rows; startDate?: string; endDate?: string; generatedAt?: Date } | undefined;
-  const samePeriod = Boolean(date?.rows?.length && (!latest || (date?.startDate === latest.startDate && date?.endDate === latest.endDate)));
-  const dateRows = samePeriod ? (date?.rows ?? []) : [];
+  const dateRows = dailyRowsFor(date, latest);
   const dateImpressions = dateRows.reduce((sum, row) => sum + (Number(row.impressions) || 0), 0);
   const search: OverviewInput["search"] = latest?.rows?.length || dateRows.length ? {
     queries: (latest?.rows ?? []).flatMap((row) => row.keys?.[0] ? [{ query: String(row.keys[0]), clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 }] : []),

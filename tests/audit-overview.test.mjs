@@ -66,3 +66,11 @@ test("audit overview: deltas compare with the previous crawl and are absent with
   assert.equal(buildAuditOverview({ pages: [], counts }).deltas, null);
   assert.deepEqual(buildAuditOverview({ pages: [], counts, previous: { critical: 4, warning: 2, notice: 0 } }).deltas, { critical: -3, warning: 0, notice: 3 });
 });
+
+test("audit overview: each issue lists its pages, with how many items were found on each", () => {
+  const video = { ...issue("schema.required_missing", "critical"), count: 6, evidence: "VideoObject is missing thumbnailUrl" };
+  const pages = [page("https://a.com/", 200, [issue("headings.h1_missing"), video]), page("https://a.com/b", 200, [issue("headings.h1_missing")])];
+  const groups = buildAuditOverview({ pages, counts }).issueGroups;
+  assert.deepEqual(groups.map((g) => [g.ruleId, g.count, g.pages.length]), [["schema.required_missing", 6, 1], ["headings.h1_missing", 2, 2]]);
+  assert.deepEqual(groups[0].pages[0], { url: "https://a.com/", evidence: "VideoObject is missing thumbnailUrl", count: 6 });
+});

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { readJson } from "@/lib/read-json";
 import type { SiteGrade } from "@/lib/seo/grade-server";
+import { BacklinkSummary, KeywordConsistency, OnPageResults, UsabilityResults } from "./website-grade-details";
 import "./website-grade.css";
 
 const TABS = ["Results", "Recommendations", "Social", "Sub-pages", "Passed checks"] as const;
@@ -102,9 +103,10 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
       {!publicMode && <nav className="wg-tabs" aria-label="Report sections">{TABS.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setCategory(""); }}>{name}{name === "Recommendations" ? ` (${report.issues.length})` : name === "Social" ? ` (${report.social.count})` : name === "Sub-pages" ? ` (${report.pages.length})` : ""}</button>)}</nav>}
       <header className="wg-title"><h2>Audit results for {report.domain}</h2><button type="button" onClick={() => window.print()}>Print or save PDF</button></header>
       <p className="wg-note">{report.pages.length} {report.pages.length === 1 ? "page" : "pages"} checked · {report.discovered} found on this website{report.blockedByRobots ? ` · ${report.blockedByRobots} blocked by robots.txt` : ""}{report.stoppedEarly ? " · stopped at the time limit" : ""} · {new Date(report.checkedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+      {publicMode && <nav className="wg-report-nav" aria-label="Jump to report section">{["Results", "Recommendations", "On-page SEO", "Keyword Consistency", "Backlink Summary", "Usability", "GEO", "Links", "Performance", "Social"].map((name) => <a key={name} href={`#wg-${name}`}>{name === "On-page SEO" ? "On-Page SEO" : name}</a>)}</nav>}
 
       {shows("Results") && <>
-        <section className="wg-hero">
+        <section className="wg-hero" id="wg-Results">
           <div><Ring score={report.score} grade={report.grade} label="Overall" size={150} /><h3>{headline}</h3><button type="button" className="wg-count" onClick={() => open("Recommendations")}>Recommended improvements: {report.issues.length}</button></div>
           <Radar categories={report.categories} />
         </section>
@@ -118,7 +120,13 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
           {issueList(issues)}
         </>}
       </>}
-      {publicMode && report.categories.map((item) => <section key={item.name} id={`wg-${item.name}`}>
+      {publicMode && <>
+        <OnPageResults report={report}>{issueList(report.issues.filter((issue) => issue.category === "On-page SEO"))}</OnPageResults>
+        <KeywordConsistency page={report.inspection} />
+        <BacklinkSummary />
+        <UsabilityResults report={report}>{issueList(report.issues.filter((issue) => issue.category === "Usability"))}</UsabilityResults>
+      </>}
+      {publicMode && report.categories.filter((item) => item.name !== "On-page SEO" && item.name !== "Usability").map((item) => <section key={item.name} id={`wg-${item.name}`} className="wg-detail-section">
         <h3>{item.name}: {item.grade}</h3>
         {issueList(report.issues.filter((issue) => issue.category === item.name))}
         <ul className="wg-passed">{report.passed.filter((check) => check.category === item.name).map((check) => <li key={check.id}><b>✓</b>{check.name}<small>Passed</small></li>)}</ul>

@@ -82,3 +82,46 @@
 .audit-views { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid #e6ddd3; }
 .audit-views a { border-bottom: 3px solid transparent; padding: 10px 16px; color: inherit; font-size: 14px; font-weight: 600; text-decoration: none; opacity: .7; }
 .audit-views a[aria-current="page"] { border-bottom-color: #ff6a00; opacity: 1; }
+.wg-report-nav { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--wg-line); padding: 0 0 8px; }
+.free-check:has(.home-graded-report) { padding-inline: max(16px, calc((100% - 1180px) / 2)); }
+.wg-report-nav a { flex: 0 0 auto; border-radius: 999px; background: var(--wg-card); border: 1px solid var(--wg-line); padding: 7px 11px; color: var(--wg-ink); font-size: 12px; font-weight: 600; text-decoration: none; }
+.wg-report-nav a:hover { border-color: #ff6a00; }
+.wg-detail-section { display: grid; gap: 0; min-width: 0; border: 1px solid var(--wg-line); border-radius: 16px; background: var(--wg-card); padding: 22px; scroll-margin-top: 90px; }
+.wg-detail-section > .wg-issues, .wg-detail-section > .wg-passed { margin-top: 18px; }
+.wg-detail-heading { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding-bottom: 14px; }
+.wg-detail-heading h3 { font-size: clamp(18px, 2.4vw, 23px); }
+.wg-detail-heading p { margin: 6px 0 0; color: var(--wg-muted); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.wg-section-grade { display: inline-grid; flex: 0 0 auto; place-items: center; width: 48px; height: 48px; border: 4px solid #3b82f6; border-radius: 50%; color: var(--wg-ink); font-size: 17px; font-weight: 750; }
+.wg-finding { border-top: 1px solid var(--wg-line); padding: 15px 0; }
+.wg-finding-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.wg-finding h4 { margin: 0 0 4px; font-size: 14px; }
+.wg-finding p { margin: 0; color: var(--wg-muted); font-size: 13px; line-height: 1.55; }
+.wg-finding-state { display: inline-grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 21px; font-weight: 800; line-height: 1; }
+.wg-finding-state[data-state="pass"] { color: #16a34a; }
+.wg-finding-state[data-state="warn"] { color: #e11d48; }
+.wg-finding-state[data-state="info"] { color: #94a3b8; font-family: Georgia, serif; font-style: italic; }
+.wg-finding-evidence { margin-top: 10px; border-radius: 10px; background: #f6f8fb; padding: 12px 14px; color: #59677f; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.wg-finding-evidence p { color: inherit; }
+.wg-finding-evidence small { display: block; margin-top: 5px; }
+.wg-finding-evidence ul { padding-left: 20px; }
+.wg-serp { display: grid; gap: 3px; max-width: 600px; border: 1px solid #e8edf2; border-radius: 8px; background: #fff; padding: 14px; }
+.wg-serp span { color: #526071; font-size: 12px; overflow-wrap: anywhere; }
+.wg-serp strong { color: #1a0dab; font-size: 18px; font-weight: 500; }
+.wg-serp p { color: #3c4043; }
+.wg-heading-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.wg-heading-counts span { border-radius: 7px; background: #e9eff9; padding: 4px 9px; }
+.wg-heading-counts b { margin-left: 5px; color: #174ea6; }
+.wg-table-scroll { max-width: 100%; overflow-x: auto; }
+.wg-keywords { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.wg-keywords :is(th, td) { border-top: 1px solid var(--wg-line); padding: 11px 10px; }
+.wg-keywords thead th { color: var(--wg-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+.wg-keywords tbody th { font-weight: 650; }
+.wg-backlink-empty { border-top: 1px solid var(--wg-line); padding-top: 16px; }
+.wg-backlink-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wg-backlink-stats span { display: grid; gap: 4px; border-radius: 10px; background: #f6f8fb; padding: 13px 15px; color: #59677f; font-size: 12px; }
+.wg-backlink-stats b { color: var(--wg-ink); font-size: 24px; }
+.wg-backlink-empty p { margin: 14px 0 0; color: var(--wg-muted); font-size: 13px; line-height: 1.6; }
+[data-ws-theme="dark"] .wg-finding-evidence, [data-ws-theme="dark"] .wg-backlink-stats span { background: #2b2a29; color: #cac4bd; }
+[data-ws-theme="dark"] .wg-heading-counts span { background: #293548; }
+@media (max-width: 560px) { .wg-detail-section { padding: 16px; } .wg-keywords { min-width: 550px; } }
+@media print { .wg-report-nav { display: none !important; } }

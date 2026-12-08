@@ -122,6 +122,51 @@ function read(page: CrawledPage): PageContext {
   return { page, html, tags, meta: pageMeta(html), links, words: text ? text.split(" ").length : 0, text };
 }
 
+const KEYWORD_STOP_WORDS = new Set("a about after all also an and are as at be been but by can do for from get has have how in into is it its more not of on or our out page pages that the their them there these this to up use using was we what when where which who will with you your".split(" "));
+const keywordWords = (value: string) => (value.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).map((word) => word.replace(/['’-]+$/g, ""));
+
+/** Evidence for the detailed free report, taken from the first HTML page fetched. */
+function inspectPage(context: PageContext, site: SiteSignals) {
+  const { html, tags, meta, page, text } = context;
+  const headings = Array.from({ length: 6 }, (_, index) => ({ level: index + 1, values: [...html.matchAll(new RegExp(`<h${index + 1}\\b[^>]*>([\\s\\S]*?)<\\/h${index + 1}>`, "gi"))].map((match) => textOf(match[1])).filter(Boolean).slice(0, 20) }));
+  const titleWords = new Set(keywordWords(meta.title));
+  const descriptionWords = new Set(keywordWords(meta.description));
+  const headingWords = new Set(keywordWords(headings.flatMap((item) => item.values).join(" ")));
+  const counts = new Map<string, number>();
+  for (const clean of keywordWords(text)) {
+    if (clean.length < 3 || KEYWORD_STOP_WORDS.has(clean) || /^\d+$/.test(clean)) continue;
+    counts.set(clean, (counts.get(clean) ?? 0) + 1);
+  }
+  const keywords = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([keyword, frequency]) => ({
+    keyword, frequency,
+    inTitle: titleWords.has(keyword),
+    inDescription: descriptionWords.has(keyword),
+    inHeadings: headingWords.has(keyword),
+  }));
+  const images = named(tags, "img");
+  const robotsMeta = metaContent(tags, "robots");
+  return {
+    url: page.url,
+    title: meta.title,
+    description: meta.description,
+    language: attribute(named(tags, "html")[0] ?? "", "lang"),
+    hreflang: named(tags, "link").filter((tag) => attribute(tag, "hreflang")).map((tag) => ({ language: attribute(tag, "hreflang") ?? "", url: attribute(tag, "href") ?? "" })).slice(0, 20),
+    headings,
+    keywords,
+    wordCount: context.words,
+    images: { total: images.length, missingAlt: images.filter((tag) => attribute(tag, "alt") === null).length },
+    canonical: attribute(rel(tags, "canonical")[0] ?? "", "href"),
+    noindexMeta: /\b(noindex|none)\b/i.test(robotsMeta),
+    noindexHeader: /\b(noindex|none)\b/i.test(page.headers["x-robots-tag"] ?? ""),
+    viewport: metaContent(tags, "viewport"),
+    favicon: Boolean(rel(tags, "icon").length || rel(tags, "apple-touch-icon").length),
+    imageDimensions: images.filter((tag) => attribute(tag, "width") !== null && attribute(tag, "height") !== null).length,
+    secure: page.url.startsWith("https:"),
+    robotsTxt: site.robotsTxt,
+    sitemap: site.sitemap,
+  };
+}
+
 const WEIGHT: Record<Impact, number> = { high: 3, medium: 2, low: 1 };
 export function letterGrade(score: number) {
   const steps: Array<[number, string]> = [[95, "A+"], [90, "A"], [85, "A-"], [80, "B+"], [75, "B"], [70, "B-"], [65, "C+"], [60, "C"], [55, "C-"], [50, "D+"], [40, "D"]];
@@ -195,6 +240,6 @@ export function gradeWebsite(pages: CrawledPage[], site: SiteSignals) {
     // Links to share on social sites do not count as profiles, but are worth showing.
     sameAs: Boolean(first.html.match(/"sameAs"\s*:/)),
   };
-  return { score: overall, grade: letterGrade(overall), categories, social, issues, passed: outcomes.filter((item) => !item.failures.length).map(({ id, category, name }) => ({ id, category, name })), pages: pageResults };
+  return { score: overall, grade: letterGrade(overall), categories, social, issues, passed: outcomes.filter((item) => !item.failures.length).map(({ id, category, name }) => ({ id, category, name })), pages: pageResults, inspection: inspectPage(first, site) };
 }
 export type GradeReport = ReturnType<typeof gradeWebsite>;

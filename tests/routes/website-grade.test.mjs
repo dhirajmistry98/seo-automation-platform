@@ -12,6 +12,12 @@ test("grade: a complete page has no problems and an A+", () => {
   assert.deepEqual(ids(report), []);
   assert.equal(report.grade, "A+");
   assert.equal(report.categories.length, 6);
+  assert.equal(report.inspection.title, "Handmade wooden furniture");
+  assert.equal(report.inspection.headings[0].values[0], "Furniture");
+  assert.equal(report.inspection.images.missingAlt, 0);
+  assert.equal(report.inspection.keywords[0].keyword, "wood");
+  assert.equal(report.inspection.keywords[0].frequency, 320);
+  assert.equal(report.inspection.robotsTxt, true);
 });
 test("grade: problems are found, each with fix steps", () => {
   const report = gradeWebsite([page('<html><body><img src="a.jpg"><a href="/x"></a><!-- <h1>old</h1> --><script>document.write("<h1>x</h1>")</script></body></html>', { url: "http://example.com/", headers: {}, ms: 3000 })], { robotsTxt: false, sitemap: null, llmsTxt: false, aiBlocked: ["GPTBot"] });

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { readJson } from "@/lib/read-json";
 import type { SiteGrade } from "@/lib/seo/grade-server";
 import { BacklinkSummary, KeywordConsistency, OnPageResults, UsabilityResults } from "./website-grade-details";
+import { WebsitePreviews } from "./website-previews";
 import "./website-grade.css";
 
 const TABS = ["Results", "Recommendations", "Social", "Sub-pages", "Passed checks"] as const;
@@ -106,9 +107,9 @@ export function WebsiteGrade({ initialUrl, publicMode = false, autoRun = false }
       {publicMode && <nav className="wg-report-nav" aria-label="Jump to report section">{["Results", "Recommendations", "On-page SEO", "Keyword Consistency", "Backlink Summary", "Usability", "GEO", "Links", "Performance", "Social"].map((name) => <a key={name} href={`#wg-${name}`}>{name === "On-page SEO" ? "On-Page SEO" : name}</a>)}</nav>}
 
       {shows("Results") && <>
-        <section className="wg-hero" id="wg-Results">
-          <div><Ring score={report.score} grade={report.grade} label="Overall" size={150} /><h3>{headline}</h3><button type="button" className="wg-count" onClick={() => open("Recommendations")}>Recommended improvements: {report.issues.length}</button></div>
-          <Radar categories={report.categories} />
+        <section className={`wg-hero${publicMode ? " wg-hero-public" : ""}`} id="wg-Results">
+          <div className="wg-score-summary"><Ring score={report.score} grade={report.grade} label="Overall" size={publicMode ? 210 : 150} /><h3>{headline}</h3><button type="button" className="wg-count" onClick={() => open("Recommendations")}>Recommended improvements: {report.issues.length}</button></div>
+          {publicMode ? <WebsitePreviews key={report.checkedAt} url={report.url} /> : <Radar categories={report.categories} />}
         </section>
         <section className="wg-categories">{report.categories.map((item) => <button type="button" key={item.name} onClick={() => open(item.name)}><Ring score={item.score} grade={item.grade} label={item.name} size={86} /><span>{item.name}</span><small>{report.issues.filter((issue) => issue.category === item.name).length} to fix</small></button>)}</section>
         {report.broken.length > 0 && <div className="wg-broken"><h3>Broken pages</h3><ul>{report.broken.map((item) => <li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{path(item.url)}</a><span>answered {item.status}. Restore the page, or redirect it and update the links to it.</span></li>)}</ul></div>}

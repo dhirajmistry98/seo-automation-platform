@@ -328,6 +328,10 @@
   },
   "decisions": [
     {
+      "decision": "In the free graded report, show the overall grade beside real desktop and mobile captures of the audited page, with the phone preview overlapping the desktop frame. Keep a clear unavailable state when a capture fails.",
+      "source": "User-provided Audit Results screenshot and follow-up request"
+    },
+    {
       "decision": "Keep brand, navigation, and account actions on one horizontal row on desktop and tablet. On mobile, replace the crowded inline links with an accessible hamburger disclosure that opens a stacked navigation panel.",
       "source": "User screenshot feedback and 21st.dev horizontal navigation reference"
     },

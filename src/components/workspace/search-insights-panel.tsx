@@ -126,11 +126,11 @@ function QueryChanges({ label, total, rows }: { label: string; total: number; ro
   </details>;
 }
 
-export function SearchInsightsPanel({ domain }: { domain: string }) {
+export function SearchInsightsPanel({ domain, initialTab = "Positions" }: { domain: string; initialTab?: "Positions" | "Competitors" }) {
   const [days, setDays] = useState(28);
   const [country, setCountry] = useState("");
   const [device, setDevice] = useState("");
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Positions");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(initialTab);
   const [data, setData] = useState<Data | null>(null);
   const [tagFilter, setTagFilter] = useState("");
   const trackedTags = [...new Set((data?.tracked ?? []).flatMap((row) => row.tags ?? []))].sort();
@@ -213,6 +213,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
         </label>
         <div className="gin-tabs">{TABS.map((item) => <button type="button" key={item}
           aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}</div>
+        <button type="button" className="gin-competitor-shortcut" aria-pressed={isCompetitors} onClick={() => setTab("Competitors")}>Competitors</button>
       </nav>
       {!isFieldSpeed && !isCompetitors && <form className="gin-filters" onSubmit={(event) => { event.preventDefault(); void load(); }}>
         <label>Period<select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>Last 7 days</option><option value={28}>Last 28 days</option><option value={90}>Last 90 days</option></select></label>

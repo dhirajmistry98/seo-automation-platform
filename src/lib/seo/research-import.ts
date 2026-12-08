@@ -7,7 +7,7 @@ export const IMPORT_LABELS: Record<ImportKind, string> = {
   import_backlinks: "Discovered backlinks", import_maps: "Maps ranking grid", import_overview: "Domain trend history",
 };
 export const IMPORT_HEADERS: Record<ImportKind, string[]> = {
-  import_keywords: ["Keyword", "Position", "Search Volume", "Keyword Difficulty", "CPC", "URL"],
+  import_keywords: ["Keyword", "Position", "Search Volume", "Keyword Difficulty", "CPC", "URL", "Intent", "SERP Features"],
   import_positions: ["Keyword", "Position", "URL"],
   import_backlinks: ["Source URL", "Target URL", "Anchor", "Source country", "Nofollow", "Status", "First Seen", "Last Seen"],
   import_maps: ["Keyword", "Latitude", "Longitude", "Position"],
@@ -18,7 +18,7 @@ const key = (value: string) => value.trim().toLowerCase().replace(/[\s_()%.-]+/g
 const aliases: Record<string, string[]> = {
   keyword: ["keyword", "query", "searchterm"], position: ["position", "rank", "currentposition"],
   volume: ["searchvolume", "volume"], difficulty: ["keyworddifficulty", "difficulty", "kd"], cpc: ["cpc", "cpcusd"],
-  url: ["url", "landingpage", "rankingurl"], sourceUrl: ["sourceurl", "sourcepageurl"], targetUrl: ["targeturl", "targetpageurl"],
+  url: ["url", "landingpage", "rankingurl"], intent: ["intent", "searchintent"], serpFeatures: ["serpfeatures", "serpfeature", "features"], sourceUrl: ["sourceurl", "sourcepageurl"], targetUrl: ["targeturl", "targetpageurl"],
   anchor: ["anchor", "anchortext"], sourceCountry: ["sourcecountry", "referringdomaincountry", "referringpagecountry", "referringpageipcountry", "domaincountry", "country"], nofollow: ["nofollow", "isnofollow"], status: ["status", "linkstatus"],
   firstSeen: ["firstseen", "firstseenat"], lastSeen: ["lastseen", "lastseenat"],
   latitude: ["latitude", "lat"], longitude: ["longitude", "lon", "lng"],
@@ -102,7 +102,7 @@ export function parseResearchImport(kind: ImportKind, csv: string, targetDomain:
           if (result.latitude === null || result.longitude === null) throw new ImportError("Every grid point needs latitude and longitude.");
         } else {
           result.url = safeUrl(v("url"));
-          if (kind === "import_keywords") Object.assign(result, { volume: number(v("volume"), "Search volume", 1e12), difficulty: number(v("difficulty"), "Difficulty", 100), cpc: number(v("cpc"), "CPC", 1e6) });
+          if (kind === "import_keywords") Object.assign(result, { volume: number(v("volume"), "Search volume", 1e12), difficulty: number(v("difficulty"), "Difficulty", 100), cpc: number(v("cpc"), "CPC", 1e6), intent: v("intent").slice(0, 80), serpFeatures: v("serpFeatures").slice(0, 500) });
         }
       }
       const id = kind === "import_overview" ? String(result.date) : kind === "import_backlinks" ? `${result.sourceUrl}\n${result.targetUrl}` : kind === "import_maps" ? `${String(result.keyword).toLowerCase()}\n${result.latitude}\n${result.longitude}` : String(result.keyword).toLowerCase();

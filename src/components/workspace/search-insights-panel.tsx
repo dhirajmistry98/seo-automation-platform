@@ -7,6 +7,7 @@ import { COUNTRIES } from "@/lib/seo/countries";
 import { defaultReportRange } from "@/lib/integrations/google-reports";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 import { PageVitals } from "@/components/workspace/page-vitals";
+import { CompetitorPositionsPanel } from "@/components/workspace/competitor-positions-panel";
 import { useSavedReportAutoRefresh, WEEKLY_REPORT_REFRESH_MS } from "@/lib/use-saved-report-auto-refresh";
 
 type Totals = { clicks: number; impressions: number; position: number | null; keywords: number; visibility: number | null };
@@ -28,7 +29,7 @@ type Data = {
 };
 type Vitals = { origin: string; formFactor: string; generatedAt?: string; message?: string; metrics: Array<{ id: string; label: string; unit: string; latest: number | null; rating: string | null; points: Array<{ date: string; value: number }> }> };
 
-const TABS = ["Positions", "Winners & losers", "Content decay", "Low CTR", "Brand split", "Landing pages", "Field speed"] as const;
+const TABS = ["Positions", "Competitors", "Winners & losers", "Content decay", "Low CTR", "Brand split", "Landing pages", "Field speed"] as const;
 const n = (value: number) => value.toLocaleString("en-IN");
 const DEVICES: Record<string, string> = { "": "All devices", MOBILE: "Mobile", DESKTOP: "Desktop", TABLET: "Tablet" };
 const COUNTRY_NAMES = new Map(COUNTRIES.map(({ alpha3, name }) => [alpha3, name]));
@@ -137,6 +138,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isFieldSpeed = tab === "Field speed";
+  const isCompetitors = tab === "Competitors";
   const countryOptions = data?.countries.length
     ? data.countries
     : COUNTRIES.map(({ alpha3 }) => alpha3).filter(Boolean);
@@ -212,7 +214,7 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
         <div className="gin-tabs">{TABS.map((item) => <button type="button" key={item}
           aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}</div>
       </nav>
-      {!isFieldSpeed && <form className="gin-filters" onSubmit={(event) => { event.preventDefault(); void load(); }}>
+      {!isFieldSpeed && !isCompetitors && <form className="gin-filters" onSubmit={(event) => { event.preventDefault(); void load(); }}>
         <label>Period<select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>Last 7 days</option><option value={28}>Last 28 days</option><option value={90}>Last 90 days</option></select></label>
         <label>Device<select value={device} onChange={(e) => setDevice(e.target.value)}>
           {Object.entries(DEVICES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -224,7 +226,8 @@ export function SearchInsightsPanel({ domain }: { domain: string }) {
       </form>}
     </div>
     {isFieldSpeed && <FieldSpeed domain={domain} />}
-    {!isFieldSpeed && <>
+    {isCompetitors && <CompetitorPositionsPanel domain={domain} />}
+    {!isFieldSpeed && !isCompetitors && <>
       {error && <p role="alert" className="gin-error">{error}{/reconnect/i.test(error) && <> <a href={`/api/integrations/google/search_console/authorize?domain=${encodeURIComponent(domain)}`}>Reconnect Search Console</a></>}</p>}
       {restoring && !data ? <p className="gin-empty" role="status">Loading your saved position report…</p> : !data ? <div className="gin-start"><strong>No report saved yet</strong><p>Run this report once. Your latest filters and results will be saved for your next visit.</p></div> : <>
         <p className="gin-empty" role="status">

@@ -7,8 +7,8 @@ import { EXTRA_SITE_COLLECTIONS } from "../../src/lib/seo/site-data-collections.
 const files = (dir) => readdirSync(dir).flatMap((name) => { const path = join(dir, name); return statSync(path).isDirectory() ? files(path) : path.endsWith(".ts") ? [path] : []; });
 const source = (path) => readFileSync(path, "utf8");
 
-// Kept on purpose, not tied to a person or website, or handled by their own code.
-const NOT_WEBSITE_DATA = new Set(["accounts", "sessions", "users", "verificationTokens", "active_sessions", "auth_events", "auth_revoked_sessions", "security_rate_limits", "google_api_request_locks", "seo_keyword_metrics", "organizations", "organization_memberships", "mcp_oauth_clients", "provider_payment_disputes", "razorpay_webhook_events"]);
+// Kept on purpose: shared/system records, or independently expired data such as the 24-hour public screenshot cache.
+const NOT_WEBSITE_DATA = new Set(["accounts", "sessions", "users", "verificationTokens", "active_sessions", "auth_events", "auth_revoked_sessions", "security_rate_limits", "google_api_request_locks", "seo_keyword_metrics", "public_website_previews", "organizations", "organization_memberships", "mcp_oauth_clients", "provider_payment_disputes", "razorpay_webhook_events"]);
 
 test("deletion: every collection the app uses is removed with the account, or is listed as deliberately kept", () => {
   const used = new Set(files("src").flatMap((path) => [...source(path).matchAll(/collection(?:<[^>]*>)?\("([a-z_]+)"\)/g)].map((match) => match[1])));

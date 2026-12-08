@@ -15,6 +15,8 @@ import { discoverCompetitors } from "@/lib/seo/competitor-discovery";
  * Keyword ideas can add paid DataForSEO figures when DATAFORSEO_MODE is set.
  */
 type Context = { params: Promise<{ domain: string }> };
+// Competitor discovery runs several live searches and a review step.
+export const maxDuration = 60;
 type ResearchKind = "keywords" | "questions" | "rank" | "quick_wins" | "cannibalization" | "competitors";
 const KINDS: ResearchKind[] = ["keywords", "questions", "rank", "quick_wins", "cannibalization", "competitors"];
 /** Public keyword and competitor research plus reports based on the site's own Search Console data. */

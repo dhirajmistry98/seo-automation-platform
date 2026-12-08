@@ -237,3 +237,19 @@
 .lw-delete { color: #991b1b; }
 [data-ws-theme="dark"] :is(.lw-code, .lw-code button, .lw-export, .lw-delete) { border-color: #38332e; background: #23211f; color: #e8e3dd; }
 [data-ws-theme="dark"] .lw-delete { color: #fca5a5; }
+
+.cp-links button { border: 1px solid var(--report-accent); border-radius: 999px; background: var(--report-surface); padding: 6px 14px; color: var(--report-accent); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.cp-links button:disabled { opacity: .6; cursor: wait; }
+.cp-list { border: 1px solid var(--report-line); border-radius: 12px; background: var(--report-surface); overflow: hidden; }
+.cp-list header { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--report-line); padding: 12px 14px; font-size: 14px; }
+.cp-list header span,.cp-list-note { color: var(--report-muted); font-size: 12px; }
+.cp-list ul { max-height: 440px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.cp-list li + li { border-top: 1px solid var(--report-line); }
+.cp-list li button { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%; border: 0; background: transparent; padding: 12px 14px; color: var(--report-text); font: inherit; text-align: left; cursor: pointer; }
+.cp-list li button[aria-pressed="true"] { background: var(--report-subtle); }
+.cp-list-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--report-subtle); color: var(--report-accent); font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.cp-list-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; }
+.cp-list-name em { border: 1px solid var(--report-line); border-radius: 999px; padding: 1px 9px; color: var(--report-accent); font-size: 11px; font-style: normal; }
+.cp-list small { display: block; margin-top: 3px; color: var(--report-muted); font-size: 12px; overflow-wrap: anywhere; }
+.cp-list-score { font-size: 15px; font-weight: 650; }
+.cp-list-note { margin: 0; border-top: 1px solid var(--report-line); padding: 9px 14px; }

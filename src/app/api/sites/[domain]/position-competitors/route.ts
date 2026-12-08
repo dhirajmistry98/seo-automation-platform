@@ -5,6 +5,7 @@ import { normalizeResearchDomain } from "@/lib/integrations/research-utils";
 import { positioning, type OverviewRow } from "@/lib/seo/domain-report";
 import { comparableKeywordSnapshot } from "@/lib/seo/competitor-positions";
 import { failure, noStore } from "@/lib/security/site-request";
+import { isExcludedCompetitor } from "@/lib/seo/competitor-discovery";
 
 type Context = { params: Promise<{ domain: string }> };
 type ImportRecord = { _id: unknown; kind?: unknown; targetDomain?: unknown; provider?: unknown; countryCode?: unknown; device?: unknown; observedDate?: unknown; result?: unknown[] };
@@ -16,6 +17,15 @@ const details = (record: ImportRecord) => ({
 });
 
 export async function GET(request: Request, context: Context) {
+  try {
+    return await load(request, context);
+  } catch (caught) {
+    console.error("position competitors failed", caught instanceof Error ? caught.message : "unknown");
+    return failure("Competitors could not be loaded. Please try again shortly.", 502);
+  }
+}
+
+async function load(request: Request, context: Context) {
   const session = await auth();
   if (!session?.user?.id) return failure("Authentication required.", 401);
   const domain = decodeURIComponent((await context.params).domain).toLowerCase();
@@ -30,7 +40,7 @@ export async function GET(request: Request, context: Context) {
     db.collection("seo_research_reports").find({ ...scope, kind: "import_overview" }, { projection: { targetDomain: 1, provider: 1, result: selected ? 0 : 1 } }).sort({ observedDate: -1, fetchedAt: -1 }).limit(50).toArray(),
   ]);
   const configured = Array.isArray(website.competitorDomains) ? website.competitorDomains.filter((value: unknown): value is string => typeof value === "string") : [];
-  const discovered = Array.isArray(discovery?.result) ? discovery.result.filter((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object") : [];
+  const discovered = Array.isArray(discovery?.result) ? discovery.result.filter((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !isExcludedCompetitor(String(value.domain || ""))) : [];
   const domainNames = [...new Set([...configured, ...discovered.map((item) => item.domain), ...imports.map((item) => item.targetDomain), ...overviews.map((item) => item.targetDomain)].flatMap((value) => {
     const host = typeof value === "string" ? normalizeResearchDomain(value) : null;
     return host && host !== domain ? [host] : [];
@@ -40,6 +50,9 @@ export async function GET(request: Request, context: Context) {
     const candidate = discovered.find((item) => item.domain === name);
     return { domain: name, source: configured.includes(name) ? "saved" : candidate ? "discovered" : "imported",
       report: report ? details(report) : null,
+      name: typeof candidate?.name === "string" ? candidate.name : name,
+      reason: typeof candidate?.reason === "string" ? candidate.reason : "",
+      visibility: typeof candidate?.visibility === "number" ? candidate.visibility : null,
       sharedKeywords: Array.isArray(candidate?.sharedKeywords) ? candidate.sharedKeywords.filter((value): value is string => typeof value === "string").slice(0, 5) : [],
       topPosition: typeof candidate?.topPosition === "number" ? candidate.topPosition : null,
       evidence: Array.isArray(candidate?.sources) ? candidate.sources.flatMap((source) => source && typeof source === "object" && typeof source.url === "string" && /^https?:\/\//.test(source.url) ? [{ keyword: String(source.keyword || ""), position: typeof source.position === "number" ? source.position : null, url: source.url as string }] : []).slice(0, 5) : [],

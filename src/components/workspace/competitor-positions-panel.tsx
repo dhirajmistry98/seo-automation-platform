@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CompetitorList } from "@/components/workspace/competitor-list";
 import { ExportButton } from "@/components/workspace/research-extended-results";
 import { comparableKeywordSnapshot, compareCompetitorKeywords, compareCompetitorMatrix, type CompetitorPositionRow, type CompetitorPositionStatus } from "@/lib/seo/competitor-positions";
 import type { ImportRow } from "@/lib/seo/research-import";
 
 type Snapshot = { id: string; kind: string; targetDomain: string; provider: string; countryCode: string; device: string; observedDate: string; result: ImportRow[] };
-type Competitor = { domain: string; source: string; report: Omit<Snapshot, "result"> | null; sharedKeywords: string[]; topPosition: number | null; evidence: Array<{ keyword: string; position: number | null; url: string }> };
+type Competitor = { domain: string; name: string; reason: string; visibility: number | null; source: string; report: Omit<Snapshot, "result"> | null; sharedKeywords: string[]; topPosition: number | null; evidence: Array<{ keyword: string; position: number | null; url: string }> };
 type MapPoint = { domain: string; provider: string; date: string; traffic: number; keywords: number };
 type Summary = { domains: Competitor[]; map: MapPoint[]; discovery: { provider: string; fetchedAt: string } | null };
 type Detail = { report: Snapshot | null; baseline: Snapshot | null };
@@ -102,6 +103,8 @@ export function CompetitorPositionsPanel({ domain }: { domain: string }) {
   const [intent, setIntent] = useState("all");
   const [feature, setFeature] = useState("all");
   const [page, setPage] = useState(0);
+  const [finding, setFinding] = useState(false);
+  const [version, setVersion] = useState(0);
   const endpoint = `/api/sites/${encodeURIComponent(domain)}/position-competitors`;
   const importHref = `/dashboard/research/${encodeURIComponent(domain)}#research-imports`;
 
@@ -112,7 +115,7 @@ export function CompetitorPositionsPanel({ domain }: { domain: string }) {
       .catch((caught) => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Competitors could not be loaded."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [endpoint]);
+  }, [endpoint, version]);
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
@@ -150,10 +153,22 @@ export function CompetitorPositionsPanel({ domain }: { domain: string }) {
     setSelected(value); setLoadingDetail(true); setDetail(null); setError(""); setPage(0); setQuery(""); setTop("all"); setMinVolume("all"); setMaxDifficulty("all"); setStatus("all"); setIntent("all"); setFeature("all");
   }
 
+  async function findCompetitors() {
+    setFinding(true); setError("");
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(domain)}/research`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "competitors" }) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload) throw new Error(payload?.error || "The search took too long or failed. Please try again.");
+      setVersion((old) => old + 1);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Competitors could not be found."); }
+    finally { setFinding(false); }
+  }
+
   return <div className="cp-panel">
-    <div className="cp-intro"><div><h3>Competitors in position tracking</h3><p>Compare observed rankings for your saved and discovered competitors. Search Console supplies positions for your own site; competitor keyword positions require a dated provider export.</p></div><div className="cp-links"><Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Manage competitors</Link><Link href={importHref}>Import ranking data</Link></div></div>
+    <div className="cp-intro"><div><h3>Competitors in position tracking</h3><p>Compare observed rankings for your saved and discovered competitors. Search Console supplies positions for your own site; competitor keyword positions require a dated provider export.</p></div><div className="cp-links"><button type="button" onClick={findCompetitors} disabled={finding}>{finding ? "Searching Google…" : "Find competitors"}</button><Link href={`/dashboard/websites/${encodeURIComponent(domain)}`}>Manage competitors</Link><Link href={importHref}>Import ranking data</Link></div></div>
     {error && <p className="gin-error" role="alert">{error}</p>}
     {loading ? <p className="gin-empty" role="status">Loading competitors…</p> : !summary?.domains.length ? <div className="cp-empty"><strong>No competitors saved yet</strong><p>Add competitor domains in website settings or discover them in Research. Import their ranking exports to compare keywords here.</p><Link href={`/dashboard/research/${encodeURIComponent(domain)}`}>Discover competitors</Link></div> : <>
+      <CompetitorList items={summary.domains} selected={selected} onSelect={chooseCompetitor} />
       <div className="cp-selection"><label>Competitor<select value={selected} onChange={(event) => chooseCompetitor(event.target.value)}>{summary.domains.map((item) => <option key={item.domain} value={item.domain}>{item.domain}{item.report ? " · ranking data" : " · no ranking export"}</option>)}</select></label><span>{summary.domains.length} competitor{summary.domains.length === 1 ? "" : "s"} available</span></div>
       {competitor && <p className="gin-empty">{competitor.source === "discovered" ? "Found in saved Google search evidence" : competitor.source === "saved" ? "Saved in website settings" : "Found in your uploaded research"}{summary.discovery && competitor.source === "discovered" ? ` · ${summary.discovery.provider}` : ""}.</p>}
       {loadingDetail ? <p className="gin-empty" role="status">Loading ranking observations…</p> : report ? <>

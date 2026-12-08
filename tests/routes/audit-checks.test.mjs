@@ -64,3 +64,49 @@ test("excluded checks: only well-formed ids are kept, sorted and without repeats
   assert.deepEqual(cleanExcludedChecks(["technical.hsts_missing", "bad id", 4, "technical.hsts_missing", "a.b"]), ["technical.hsts_missing"]);
   assert.deepEqual(cleanExcludedChecks("x"), []);
 });
+
+test("images and instances: broken images are found once each, and every occurrence is counted", async () => {
+  const { addImageChecks } = await import("../../src/lib/seo/audit-checks/external-links.ts");
+  const { countIssues } = await import("../../src/lib/seo/audit.ts");
+  const a = page("https://a.com/", good('<h1>A</h1><img src="/x.jpg" alt="x" width="1" height="1"><img src="/y.jpg" alt="y" width="1" height="1"><img src="data:image/png;base64,AA" alt="z" width="1" height="1">'));
+  const b = page("https://a.com/b", good('<h1>B</h1><img src="https://a.com/x.jpg" alt="x" width="1" height="1">'));
+  const calls = [];
+  await addImageChecks([a, b], async (url) => { calls.push(url); return { status: url.endsWith("x.jpg") ? 404 : 200 }; });
+  assert.deepEqual(calls.sort(), ["https://a.com/x.jpg", "https://a.com/y.jpg"]);
+  assert.equal(a.issues.find((item) => item.ruleId === "images.broken").count, 1);
+  const many = auditHtml("https://a.com/", "https://a.com/", 200, good('<h1>A</h1><h2>B</h2>' + '<img src="a.jpg" width="1" height="1">'.repeat(40)), new Headers());
+  assert.equal(many.issues.find((item) => item.ruleId === "images.alt_missing").count, 40);
+  assert.ok(countIssues([many]).warning >= 40);
+});
+
+
+test("crawl discovery: homepage navigation is distinguished from other body links", () => {
+  const html = good('<header><nav><a href="/services">Services</a><a href="/pricing">Pricing</a></nav></header><main><a href="/blog">Blog</a></main>');
+  const result = page("https://a.com/", html);
+  assert.deepEqual(result.navigationLinks, ["https://a.com/services", "https://a.com/pricing"]);
+  assert.deepEqual(result.internalLinks, ["https://a.com/services", "https://a.com/pricing", "https://a.com/blog"]);
+});
+
+test("audit: missing and duplicate meta descriptions are critical and lower measured health", async () => {
+  const { addCrossPageIssues, getHealthScoreDetails } = await import("../../src/lib/seo/audit.ts");
+  const a = page("https://a.com/a", good().replace(/<meta name="description"[^>]*>/, ""));
+  const b = page("https://a.com/b", good());
+  const c = page("https://a.com/c", good());
+  addCrossPageIssues([a, b, c]);
+  assert.equal(a.issues.find((item) => item.ruleId === "metadata.description_missing").severity, "critical");
+  assert.equal(b.issues.find((item) => item.ruleId === "metadata.description_duplicate").severity, "critical");
+  assert.equal(c.issues.find((item) => item.ruleId === "metadata.description_duplicate").severity, "critical");
+  assert.ok(getHealthScoreDetails([a, b, c]).score < 80);
+});
+
+test("external links: redirects are warnings and bot refusals stay unverified", async () => {
+  const result = page("https://a.com/", good('<h1>A</h1><h2>B</h2><a href="https://x.com/old" rel="nofollow">click here</a><a href="https://y.com/private">Restricted</a>'));
+  await addExternalLinkChecks([result], async (url) => url.includes("old")
+    ? { status: 200, redirects: 1, finalUrl: "https://x.com/new" }
+    : { status: 403 });
+  assert.ok(ids(result).includes("external.redirect"));
+  assert.ok(ids(result).includes("external.blocked_link"));
+  assert.ok(ids(result).includes("external.nofollow_link"));
+  assert.ok(ids(result).includes("links.generic_anchor"));
+  assert.ok(!ids(result).includes("external.broken_link"));
+});

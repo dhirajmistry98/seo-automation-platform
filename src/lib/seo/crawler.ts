@@ -3,7 +3,7 @@ import type { AuditedPage } from "./audit";
 import { addCrossPageIssues, auditHtml, getPageHealthScore } from "./audit";
 import { assertPublicUrl, createPinnedLookup, resolvePublicUrl } from "./url-security";
 import { addSiteChecks, type RedirectHop } from "./audit-checks/site";
-import { addExternalLinkChecks } from "./audit-checks/external-links";
+import { addExternalLinkChecks, addImageChecks } from "./audit-checks/external-links";
 import { issue } from "./audit-checks/issue";
 import { AI_SEARCH_CRAWLERS, robotsHomepagePolicy, type SearchCrawlerAccess } from "./search-access";
 export { assertPublicUrl } from "./url-security";
@@ -128,6 +128,7 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
   let robotsAvailable = false;
   let sitemapLocations: string[] = [];
   const sitemapUrls: string[] = [];
+  const sitemapSeeds: string[] = [];
   let sitemapFound = false;
   let crawlDelayMs = 500;
   try {
@@ -176,21 +177,30 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
           try { return new URL(entry).origin === origin; } catch { return false; }
         }).slice(0, cap);
         const nested = entries.filter((entry) => /\.xml(?:$|\?)/i.test(entry)).slice(0, 3);
-        for (const entry of entries.filter((entry) => !nested.includes(entry))) { sitemapUrls.push(entry); addToQueue(entry); }
+        for (const entry of entries.filter((entry) => !nested.includes(entry))) { sitemapUrls.push(entry); sitemapSeeds.push(entry); }
         for (const nestedUrl of nested) {
           const nestedMap = await safeGet(nestedUrl);
-          if (nestedMap.response.ok) for (const entry of [...nestedMap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).slice(0, cap * 4)) { sitemapUrls.push(entry); addToQueue(entry); }
+          if (nestedMap.response.ok) for (const entry of [...nestedMap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).slice(0, cap * 4)) { sitemapUrls.push(entry); sitemapSeeds.push(entry); }
         }
       }
     } catch { /* Continue with discovered links. */ }
   }
+  // Scan the home page first, then its primary navigation, then sitemap entries.
+  // This keeps key pages in a small crawl while retaining sitemap-only pages.
+  const firstUrl = queue[0];
+  let sitemapSeeded = false;
+  const seedSitemap = () => {
+    if (sitemapSeeded) return;
+    sitemapSeeded = true;
+    for (const url of sitemapSeeds) addToQueue(url);
+  };
   const visited = new Set<string>();
   const pages: AuditedPage[] = [];
   let skippedByRobots = 0;
   let pagesAttempted = 0;
   let failedPages = 0;
   await reportProgress(pagesAttempted, failedPages, skippedByRobots);
-  while (queue.length && pages.length < cap) {
+  while (queue.length && pages.length < cap && pagesAttempted < cap * 2) {
     if (await config.shouldCancel?.()) throw new CrawlCancelledError();
     const url = queue.shift()!;
     let parsed: URL;
@@ -198,7 +208,7 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
     const canonicalUrl = canonicalCrawlUrl(`${parsed.origin}${parsed.pathname}${parsed.search}`);
     if (visited.has(canonicalUrl) || parsed.origin !== origin) continue;
     visited.add(canonicalUrl);
-    if (!robotsAllows(robots, `${parsed.pathname}${parsed.search}`)) { skippedByRobots++; continue; }
+    if (!robotsAllows(robots, `${parsed.pathname}${parsed.search}`)) { skippedByRobots++; if (canonicalUrl === firstUrl) seedSitemap(); continue; }
     try {
       if (pages.length) await new Promise((resolve) => setTimeout(resolve, crawlDelayMs));
       if (await config.shouldCancel?.()) throw new CrawlCancelledError();
@@ -219,21 +229,28 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       const page = auditHtml(canonicalUrl, result.finalUrl, result.response.status, result.body, result.response.headers, { primaryKeywords: config.primaryKeywords });
       page.redirectChain = result.hops;
       pages.push(page);
+      if (canonicalUrl === firstUrl) {
+        for (const link of page.navigationLinks ?? []) addToQueue(link);
+        seedSitemap();
+      }
       for (const link of page.internalLinks) if (queue.length < cap * 4) addToQueue(link);
     } catch (error) {
       if (error instanceof CrawlCancelledError) throw error;
       failedPages++;
-      if (pages.length === 0) throw error;
+      if (pages.length === 0 && !sitemapSeeds.length) throw error;
     } finally {
+      if (canonicalUrl === firstUrl) seedSitemap();
       await reportProgress(pagesAttempted, failedPages, skippedByRobots);
     }
   }
   addCrossPageIssues(pages);
   addSiteChecks(pages, { robotsFound: robotsAvailable, sitemapFound, sitemapUrls });
   if (config.checkExternalLinks !== false) {
-    // External links get a short time budget so a slow third-party site cannot stall the audit.
+    // External links and images share a short time budget so a slow third-party site cannot stall the audit.
     const deadline = Date.now() + 60_000;
-    await addExternalLinkChecks(pages, linkStatus, () => Date.now() > deadline);
+    const stop = () => Date.now() > deadline;
+    await addExternalLinkChecks(pages, linkStatus, stop);
+    await addImageChecks(pages, linkStatus, stop);
   }
   excludeChecks(pages, config.excludedChecks);
   for (const page of pages) page.healthScore = getPageHealthScore(page);
@@ -244,9 +261,9 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
 async function linkStatus(url: string) {
   try {
     const head = await safeGet(url, { method: "HEAD", timeout: 6_000 });
-    if (![405, 501].includes(head.response.status)) return { status: head.loop ? null : head.response.status };
+    if (![405, 501].includes(head.response.status)) return { status: head.loop ? null : head.response.status, finalUrl: head.finalUrl, redirects: head.hops.length };
     const get = await safeGet(url, { timeout: 6_000 });
-    return { status: get.loop ? null : get.response.status };
+    return { status: get.loop ? null : get.response.status, finalUrl: get.finalUrl, redirects: get.hops.length };
   } catch { return { status: null }; }
 }
 

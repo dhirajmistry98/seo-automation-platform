@@ -96,7 +96,7 @@ export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: 
           <div><span>Top-10 query impression share</span><strong>{s.searchVisibility === null ? "—" : `${s.searchVisibility}%`}</strong><MiniArea values={history.map((row) => row.impressions)} label="Search impressions over time" /></div>
           <div><span>Queries in top 10</span><strong>{topTenKeywords}</strong><small>of {search.queries.length} reported queries</small></div>
         </div>
-        <div className="sx-keyword-table"><TopKeywordsTable domain={domain} rows={keywordRows} /></div>
+        <div className="sx-keyword-table"><TopKeywordsTable rows={keywordRows} /></div>
       </div> : <p className="sx-empty">No Search Console keyword report is saved yet. Connect Search Console and run a query report to see real rankings.</p>}
     </Card>
 

@@ -62,13 +62,9 @@ export function SearchConsoleAutoSync({ domain, refreshing = false, refreshKey =
     if (attemptedKey.current === key) return;
     attemptedKey.current = key;
     try { tried = sessionStorage.getItem(key) === "1"; sessionStorage.setItem(key, "1"); } catch {}
-    if (tried) {
-      const timer = window.setTimeout(() => {
-        setState("failed");
-        setMessage("The figures below could not be refreshed today.");
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
+    // Already refreshed once this session. Google simply has no newer day yet (it publishes 2-3 days late),
+    // so stay quiet instead of reporting a failure; the next visit or the daily job will pick it up.
+    if (tried) return;
     const timer = window.setTimeout(() => void sync(), 0);
     return () => window.clearTimeout(timer);
   }, [domain, refreshKey, refreshing, sync]);

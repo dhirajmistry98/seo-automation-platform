@@ -35,7 +35,7 @@ test("domain report: counts distinct live referring domains and takes each domai
 });
 test("health: the check lists match the rules the audit can raise", () => {
   const source = ["audit.ts", "crawler.ts", "audit-checks/page.ts", "audit-checks/site.ts", "audit-checks/external-links.ts"].map((file) => readFileSync(`src/lib/seo/${file}`, "utf8")).join("\n");
-  const raised = (severity) => [...new Set([...source.matchAll(new RegExp(`issue\\("([a-z0-9_.]+)", "[^"]*", "${severity}"`, "g"))].map((match) => match[1]))];
+  const raised = (severity) => [...new Set([...source.matchAll(new RegExp(`(?:issue\\(|withCount\\([^,]+, )"([a-z0-9_.]+)", "[^"]*", "${severity}"`, "g"))].map((match) => match[1]))];
   assert.deepEqual([...raised("critical"), "metadata.title_duplicate", "metadata.description_duplicate"].sort(), [...ERROR_CHECKS].sort());
   assert.deepEqual(raised("warning").sort(), [...WARNING_CHECKS].sort());
 });

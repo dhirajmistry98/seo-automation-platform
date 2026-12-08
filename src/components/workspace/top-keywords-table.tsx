@@ -15,7 +15,7 @@ const SORTS: Array<{ key: SortKey; label: string }> = [
 
 const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 
-export function TopKeywordsTable({ rows, domain }: { rows: Row[]; domain: string }) {
+export function TopKeywordsTable({ rows }: { rows: Row[] }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("clicks");
   const visible = useMemo(() => {
@@ -33,7 +33,7 @@ export function TopKeywordsTable({ rows, domain }: { rows: Row[]; domain: string
     </div>
     <div className="ws2-kw-scroll">
       <table className="ws2-kw-table">
-        <thead><tr><th>Keyword</th><th>Position</th><th>Clicks</th><th>Impressions</th><th>CTR</th><th>Source</th></tr></thead>
+        <thead><tr><th>Keyword</th><th>Position</th><th>Clicks</th><th>Impressions</th><th>CTR</th></tr></thead>
         <tbody>
           {visible.map((row) => <tr key={row.keyword}>
             <td>{row.keyword}</td>
@@ -41,9 +41,8 @@ export function TopKeywordsTable({ rows, domain }: { rows: Row[]; domain: string
             <td>{fmt.format(row.clicks)}</td>
             <td>{fmt.format(row.impressions)}</td>
             <td>{(row.ctr * 100).toFixed(1)}%</td>
-            <td><span className="ws2-kw-source">Google · {domain}</span></td>
           </tr>)}
-          {!visible.length && <tr><td colSpan={6} className="ws2-kw-empty">No keywords match “{query}”.</td></tr>}
+          {!visible.length && <tr><td colSpan={5} className="ws2-kw-empty">No keywords match “{query}”.</td></tr>}
         </tbody>
       </table>
     </div>

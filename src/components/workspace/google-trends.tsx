@@ -48,6 +48,17 @@ type ConnectionStatus = "connected" | "disconnected" | "reconnect_required";
 type Props = { domain: string; source: "analytics" | "search"; country: string; startDate: string; endDate: string; defaultProperty?: string; canConnect: boolean };
 
 /** Metric cards and a daily chart read live from Google for the chosen market and dates. */
+/** "▲ 12.9% vs previous period"; position shows places moved, since a percent of a rank means little. */
+function changeText(item: { key: string; change: number | null; value?: number | null; previous?: number | null }) {
+  if (item.change === null) return "No earlier data";
+  if (item.key === "position" && typeof item.value === "number" && typeof item.previous === "number") {
+    const moved = Math.round((item.previous - item.value) * 10) / 10;
+    return moved === 0 ? "Same position" : `${moved > 0 ? "▲" : "▼"} ${Math.abs(moved)} ${moved > 0 ? "better" : "worse"} vs previous`;
+  }
+  const rounded = Math.round(item.change * 10) / 10;
+  return rounded === 0 ? "No change" : `${rounded > 0 ? "▲" : "▼"} ${Math.abs(rounded)}% vs previous`;
+}
+
 export function GoogleTrends({ domain, source, country, startDate, endDate, defaultProperty, canConnect }: Props) {
   const base = `/api/sites/${encodeURIComponent(domain)}`;
   const [properties, setProperties] = useState<Property[] | null>(null);
@@ -128,7 +139,7 @@ export function GoogleTrends({ domain, source, country, startDate, endDate, defa
     {data && metric && <>
       <div className="gtrend-cards">{data.metrics.map((item) => {
         const good = item.change === null || item.change === 0 ? "" : (item.change > 0) !== Boolean(item.lowerIsBetter) ? "is-up" : "is-down";
-        return <button type="button" key={item.key} aria-pressed={item.key === metric.key} onClick={() => setMetricKey(item.key)}><span>{item.label}</span><b>{show(item.value, item.format)}</b><em className={good}>{item.change === null ? "No earlier data" : `${item.change > 0 ? "+" : ""}${item.change}%`}</em></button>;
+        return <button type="button" key={item.key} aria-pressed={item.key === metric.key} onClick={() => setMetricKey(item.key)}><span>{item.label}</span><b>{show(item.value, item.format)}</b><em className={good}>{changeText(item)}</em></button>;
       })}</div>
       {!colored.length ? <p className="gtrend-note">Google reported no data for this market and these dates.</p> : <>
         {source === "analytics" && <div className="gtrend-legend" role="group" aria-label="Channels">{colored.map((series) => <label key={series.name}><input type="checkbox" checked={!hidden[series.name]} onChange={() => setHidden((value) => ({ ...value, [series.name]: !value[series.name] }))} style={{ accentColor: series.color }} />{series.name}</label>)}</div>}

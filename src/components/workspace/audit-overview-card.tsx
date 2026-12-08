@@ -94,7 +94,7 @@ export function AuditOverviewCard({ domain, data }: { domain: string; data: Data
     <article className="aud-card">
       <h3>Thematic reports</h3>
       <ul className="aud-themes">
-        {themes.map((theme) => <li key={theme.key}><RingScore value={theme.percent} suffix="%" label={theme.label} size={58} /><div><strong>{theme.label}</strong><small>{theme.percent === null ? total && theme.key === "international" ? "Not applicable · no hreflang alternates detected" : "No pages crawled" : theme.pagesWithIssues === 0 ? "No issues found" : `${theme.pagesWithIssues} of ${total} pages affected`}</small></div></li>)}
+        {themes.filter((theme) => theme.percent !== null).map((theme) => <li key={theme.key}><RingScore value={theme.percent} suffix="%" label={theme.label} size={58} /><div><strong>{theme.label}</strong><small>{theme.percent === null ? total && theme.key === "international" ? "Not applicable · no hreflang alternates detected" : "No pages crawled" : theme.pagesWithIssues === 0 ? "No issues found" : `${theme.pagesWithIssues} of ${total} pages affected`}</small></div></li>)}
         <li><RingScore value={speed.mobile} suffix="%" label="Mobile speed" size={58} /><div><strong>Mobile speed</strong><small>{speed.mobile === null ? "Run a PageSpeed check" : "Google PageSpeed score"}</small></div></li>
         <li><RingScore value={speed.desktop} suffix="%" label="Desktop speed" size={58} /><div><strong>Desktop speed</strong><small>{speed.desktop === null ? "Run a PageSpeed check" : "Google PageSpeed score"}</small></div></li>
       </ul>

@@ -1,5 +1,5 @@
 import type { Db, Document } from "mongodb";
-import { getHealthScoreDetails, SCORE_VERSION } from "./audit";
+import { countIssues, getHealthScoreDetails, SCORE_VERSION } from "./audit";
 import type { AuditedPage } from "./audit";
 import type { SearchCrawlerAccess } from "./search-access";
 
@@ -19,10 +19,7 @@ export async function persistCrawlResult(input: {
   if (!pages.length) throw new Error("No crawlable HTML pages were found.");
   const scoreDetails = getHealthScoreDetails(pages, { failedPages, skippedByRobots });
   if (!scoreDetails) throw new Error("No score could be calculated.");
-  const issueCounts = pages.flatMap((page) => page.issues).reduce((counts, item) => {
-    counts[item.severity]++;
-    return counts;
-  }, { critical: 0, warning: 0, notice: 0 });
+  const issueCounts = countIssues(pages);
   const cmsCandidates = pages.flatMap((page) => page.cmsDetection ? [page.cmsDetection] : []);
   const cmsGroups = cmsCandidates.reduce((groups, item) => groups.set(item.name, [...(groups.get(item.name) ?? []), item]), new Map<string, typeof cmsCandidates>());
   const detectedCms = [...cmsGroups.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[1][0] ?? null;

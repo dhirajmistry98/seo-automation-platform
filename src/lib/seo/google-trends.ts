@@ -1,7 +1,7 @@
 /** Shapes live Google Analytics and Search Console responses for the overview charts. Pure functions. */
 import { addReportDays, percentChange } from "../integrations/google-reports.ts";
 
-export type Metric = { key: string; label: string; format: "number" | "seconds" | "percent" | "ratio" | "position"; value: number | null; change: number | null; lowerIsBetter?: boolean };
+export type Metric = { key: string; label: string; format: "number" | "seconds" | "percent" | "ratio" | "position"; value: number | null; previous?: number | null; change: number | null; lowerIsBetter?: boolean };
 export type TrendSeries = { name: string; values: Record<string, Array<number | null>> };
 export type GoogleTrend = { metrics: Metric[]; dates: string[]; series: TrendSeries[]; truncated?: boolean };
 
@@ -60,7 +60,7 @@ export function searchTrend(input: { current: SearchRow[]; previous: SearchRow[]
   const now = input.current[0], before = input.previous[0];
   const read = (row: SearchRow | undefined, key: "clicks" | "impressions" | "ctr" | "position") => (row && row.impressions ? (key === "ctr" ? (row.ctr ?? 0) * 100 : row[key] ?? 0) : null);
   const cards = [["clicks", "Clicks", "number"], ["impressions", "Impressions", "number"], ["ctr", "Click-through rate", "percent"], ["position", "Average position", "position"]] as const;
-  const metrics: Metric[] = cards.map(([key, label, format]) => ({ key, label, format, value: read(now, key), change: change(read(now, key), read(before, key)), ...(key === "position" ? { lowerIsBetter: true } : {}) }));
+  const metrics: Metric[] = cards.map(([key, label, format]) => ({ key, label, format, value: read(now, key), previous: read(before, key), change: change(read(now, key), read(before, key)), ...(key === "position" ? { lowerIsBetter: true } : {}) }));
   const dates = reportDates(input.startDate, input.endDate);
   const days = new Map(input.daily.map((row) => [row.keys?.[0] ?? "", row]));
   // A day Search Console did not report stays empty: it may not be processed yet.

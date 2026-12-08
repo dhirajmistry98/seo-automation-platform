@@ -1,5 +1,5 @@
 import type { SeoIssue } from "../audit.ts";
-import { issue, plural, tagAttr } from "./issue.ts";
+import { issue, plural, tagAttr, withCount } from "./issue.ts";
 
 /** What the per-page checks need. Everything here is read from the page's own HTML and response headers. */
 export type PageCheckInput = {
@@ -57,15 +57,15 @@ export function pageChecks(input: PageCheckInput): SeoIssue[] {
   // Images
   const imageTags = [...html.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => tag).filter((tag) => tagAttr(tag, "src"));
   const unsized = imageTags.filter((tag) => !tagAttr(tag, "width") || !tagAttr(tag, "height"));
-  if (unsized.length) found.push(issue("images.dimensions_missing", "Images without width and height", "notice", "Images without set dimensions make the layout jump while the page loads (layout shift).", "Add width and height attributes to each image.", `${unsized.length} of ${plural(imageTags.length, "image")}`));
+  if (unsized.length) found.push(withCount(unsized.length, "images.dimensions_missing", "Images without width and height", "notice", "Images without set dimensions make the layout jump while the page loads (layout shift).", "Add width and height attributes to each image.", `${unsized.length} of ${plural(imageTags.length, "image")}`));
 
   // Links
   const anchors = [...html.matchAll(/<a\b[^>]*>/gi)].map(([tag]) => tagAttr(tag, "href") ?? "");
   const scriptLinks = anchors.filter((href) => /^\s*javascript:/i.test(href));
-  if (scriptLinks.length) found.push(issue("internal.javascript_link", "Links that use javascript:", "notice", "Search engines cannot follow javascript: links.", "Use a real URL in href, and keep any script on the click handler.", plural(scriptLinks.length, "link")));
+  if (scriptLinks.length) found.push(withCount(scriptLinks.length, "internal.javascript_link", "Links that use javascript:", "notice", "Search engines cannot follow javascript: links.", "Use a real URL in href, and keep any script on the click handler.", plural(scriptLinks.length, "link")));
   if (page.protocol === "https:") {
     const insecure = [...new Set(anchors.flatMap((href) => { try { const target = new URL(href, finalUrl); return target.protocol === "http:" && target.hostname === page.hostname ? [target.href] : []; } catch { return []; } }))];
-    if (insecure.length) found.push(issue("internal.http_link", "Links to the HTTP version of this site", "notice", "Links from this HTTPS page lead to insecure HTTP addresses on your own site, which adds a redirect.", "Change the links to https://.", `${plural(insecure.length, "link")}: ${insecure.slice(0, 5).join(", ")}`));
+    if (insecure.length) found.push(withCount(insecure.length, "internal.http_link", "Links to the HTTP version of this site", "notice", "Links from this HTTPS page lead to insecure HTTP addresses on your own site, which adds a redirect.", "Change the links to https://.", `${plural(insecure.length, "link")}: ${insecure.slice(0, 5).join(", ")}`));
   }
   if (input.externalLinkCount > EXTERNAL_LINK_LIMIT) found.push(issue("external.too_many_links", "Very many external links", "notice", `The page links to more than ${EXTERNAL_LINK_LIMIT} other websites.`, "Keep external links to sources that help the reader.", plural(input.externalLinkCount, "external link")));
 

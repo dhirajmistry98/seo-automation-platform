@@ -1,6 +1,7 @@
 import type { Db, Document } from "mongodb";
 import { googleApiError } from "@/lib/integrations/google";
 import { searchConsoleLookup } from "@/lib/integrations/free-research";
+import { percentChange, previousReportRange } from "@/lib/integrations/google-reports";
 
 /**
  * Search Console history kept by us. Google keeps only 16 months, so every synced day is saved here
@@ -115,6 +116,34 @@ export async function syncSearchHistory(db: Db, website: Document, domain: strin
   const pageRows = toBreakdown(pages);
   const generatedAt = new Date();
   await db.collection("seo_search_breakdowns").updateOne(scope, { $set: { ...scope, property, range: recent, countries: toBreakdown(countries), pages: pageRows, folders: folders(pageRows), queries: toBreakdown(queries), generatedAt } }, { upsert: true });
+  await saveOverviewReports(db, scope, property, query, generatedAt);
   await db.collection("websites").updateOne({ _id: website._id }, { $set: { searchHistorySyncedAt: generatedAt } });
   return { ok: true as const, added, range, generatedAt };
+}
+
+/**
+ * Saves the two reports the SEO overview reads (last 28 days by query with the 28 before, and 90 days by date),
+ * in the same shape the Search Console screen saves, so the overview stays current without a visit.
+ */
+async function saveOverviewReports(db: Db, scope: { organizationId: unknown; websiteDomain: string }, property: string, query: (body: Record<string, unknown>) => Promise<Row[]>, generatedAt: Date) {
+  const endDate = iso(Date.now() - 3 * DAY);
+  const startDate = iso(Date.parse(endDate) - 27 * DAY);
+  const previous = previousReportRange(startDate, endDate);
+  const dailyStart = iso(Date.parse(endDate) - 89 * DAY);
+  const [rows, previousRows, daily] = await Promise.all([
+    query({ startDate, endDate, dimensions: ["query"], rowLimit: 250, dataState: "final" }),
+    query({ ...previous, dimensions: ["query"], rowLimit: 250, dataState: "final" }),
+    query({ startDate: dailyStart, endDate, dimensions: ["date"], rowLimit: 400, dataState: "final" }),
+  ]);
+  const prior = new Map(previousRows.map((row) => [row.keys?.join("\u0000") || "", row]));
+  const comparisonRows = rows.map((row) => {
+    const before = prior.get(row.keys?.join("\u0000") || "");
+    const pair = (key: "clicks" | "impressions") => ({ current: row[key] || 0, previous: before?.[key] || 0, changePercent: percentChange(row[key] || 0, before?.[key] || 0) });
+    return { keys: row.keys || [], clicks: pair("clicks"), impressions: pair("impressions"), position: { current: row.position || 0, previous: before?.position || 0, change: before ? Math.round(((row.position || 0) - (before.position || 0)) * 100) / 100 : null } };
+  });
+  const base = { ...scope, createdBy: "system", property, country: "", generatedAt, source: "Google Search Console API" };
+  await db.collection("google_search_console_reports").insertMany([
+    { ...base, dimension: "query", startDate, endDate, previousDateRange: previous, rowCount: rows.length, rows, comparisonRows, queryOpportunities: [] },
+    { ...base, dimension: "date", startDate: dailyStart, endDate, previousDateRange: null, rowCount: daily.length, rows: daily, comparisonRows: [] },
+  ]);
 }

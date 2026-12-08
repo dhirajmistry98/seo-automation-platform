@@ -8,7 +8,17 @@ export type SeoIssue = {
   description: string;
   recommendation: string;
   evidence: string;
+  /** How many times the problem occurs on the page (for example 40 images without alt text). Absent means 1. */
+  count?: number;
 };
+
+/** Every occurrence counts, as in Semrush: one page with 40 images missing alt text adds 40. */
+export function countIssues(pages: Array<{ issues: SeoIssue[] }>) {
+  const counts = { critical: 0, warning: 0, notice: 0 };
+  for (const page of pages) for (const item of page.issues) counts[item.severity] += Math.max(1, item.count ?? 1);
+  return counts;
+}
+const counted = (found: SeoIssue, count: number): SeoIssue => ({ ...found, count });
 
 export type CmsDetection = { name: string; confidence: "high" | "likely"; evidence: string };
 
@@ -24,6 +34,8 @@ export type AuditedPage = {
   wordCount: number;
   internalLinks: string[];
   externalLinks: string[];
+  /** Same-site links found in the rendered HTML navigation or header, prioritized during crawling. */
+  navigationLinks?: string[];
   images: Array<{ src: string; alt: string | null; decorative?: boolean }>;
   structuredData: string[];
   searchSignals?: {
@@ -126,6 +138,12 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   const externalLinks = [...new Set(links.flatMap((href) => {
     try { const link = new URL(href, base); return ["http:", "https:"].includes(link.protocol) && link.hostname !== base.hostname ? [link.href.split("#")[0]] : []; } catch { return []; }
   }))];
+  const navigationLinks = [...new Set([...html.matchAll(/<(nav|header)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)]
+    .flatMap(([, , block]) => [...block.matchAll(/<a\b[^>]*>/gi)].flatMap(([tag]) => {
+      const href = attr(tag, "href");
+      if (!href) return [];
+      try { const link = new URL(href, base); return ["http:", "https:"].includes(link.protocol) && link.hostname === base.hostname ? [link.href.split("#")[0]] : []; } catch { return []; }
+    })))];
   const images = [...html.matchAll(/<img\b[^>]*>/gi)].flatMap(([tag]) => {
     const src = attr(tag, "src");
     const alt = attr(tag, "alt");
@@ -163,7 +181,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   const issues: SeoIssue[] = [];
   if (status >= 400) {
     issues.push(issue("technical.http_error", "Page returns an HTTP error", "critical", "The requested page did not return a successful response.", "Fix the page or its redirect so it returns the intended status.", `HTTP ${status}`));
-    return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks: [], externalLinks: [], images: [], structuredData: [], searchSignals, hreflang: [], cmsDetection, issues };
+    return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks: [], externalLinks: [], navigationLinks: [], images: [], structuredData: [], searchSignals, hreflang: [], cmsDetection, issues };
   }
   const anchors = [...html.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)].flatMap(([, tag, inner]) => {
     const href = attr(tag, "href");
@@ -171,15 +189,19 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
     try {
       const target = new URL(href, base);
       if (!["http:", "https:"].includes(target.protocol)) return [];
-      const named = Boolean(strip(inner) || attr(tag, "aria-label")?.trim() || attr(tag, "title")?.trim() || [...inner.matchAll(/<img\b[^>]*>/gi)].some(([img]) => attr(img, "alt")?.trim()));
-      return [{ href: target.href, internal: target.hostname === base.hostname, nofollow: /\bnofollow\b/i.test(attr(tag, "rel") ?? ""), named }];
+      const anchorText = strip(inner) || attr(tag, "aria-label")?.trim() || attr(tag, "title")?.trim() || [...inner.matchAll(/<img\b[^>]*>/gi)].map(([img]) => attr(img, "alt")?.trim()).find(Boolean) || "";
+      return [{ href: target.href, internal: target.hostname === base.hostname, nofollow: /\bnofollow\b/i.test(attr(tag, "rel") ?? ""), named: Boolean(anchorText), anchorText }];
     } catch { return []; }
   });
   const sample = (list: Array<{ href: string }>) => [...new Set(list.map((item) => item.href))].slice(0, 5).join(", ");
   const nofollowInternal = anchors.filter((item) => item.internal && item.nofollow);
-  if (nofollowInternal.length) issues.push(issue("internal.nofollow_link", "Nofollow on internal links", "warning", "Some links to your own pages carry rel=\"nofollow\".", "Remove nofollow from links that point to your own pages.", `${nofollowInternal.length} link${nofollowInternal.length === 1 ? "" : "s"}: ${sample(nofollowInternal)}`));
+  if (nofollowInternal.length) issues.push(counted(issue("internal.nofollow_link", "Nofollow on internal links", "warning", "Some links to your own pages carry rel=\"nofollow\".", "Remove nofollow from links that point to your own pages.", `${nofollowInternal.length} link${nofollowInternal.length === 1 ? "" : "s"}: ${sample(nofollowInternal)}`), nofollowInternal.length));
+  const externalNofollow = anchors.filter((item) => !item.internal && item.nofollow);
+  if (externalNofollow.length) issues.push(counted(issue("external.nofollow_link", "Nofollow on external links", "notice", "These outgoing links ask crawlers not to follow them.", "Review whether nofollow is intentional for each external link.", `${externalNofollow.length} link${externalNofollow.length === 1 ? "" : "s"}: ${sample(externalNofollow)}`), externalNofollow.length));
+  const genericAnchors = anchors.filter((item) => /^(?:click here|read more|learn more|more|here|link|website|visit site)$/i.test(item.anchorText.trim()));
+  if (genericAnchors.length) issues.push(counted(issue("links.generic_anchor", "Generic link text", "notice", "These links do not describe the destination clearly.", "Use short, specific anchor text that tells readers what the linked page covers.", `${genericAnchors.length} link${genericAnchors.length === 1 ? "" : "s"}: ${sample(genericAnchors)}`), genericAnchors.length));
   const unnamed = anchors.filter((item) => !item.named);
-  if (unnamed.length) issues.push(issue("internal.empty_anchor", "Links with no anchor text", "notice", "Some links have no text, label or image description.", "Add descriptive link text, an aria-label, or alt text on the linked image.", `${unnamed.length} link${unnamed.length === 1 ? "" : "s"}: ${sample(unnamed)}`));
+  if (unnamed.length) issues.push(counted(issue("internal.empty_anchor", "Links with no anchor text", "notice", "Some links have no text, label or image description.", "Add descriptive link text, an aria-label, or alt text on the linked image.", `${unnamed.length} link${unnamed.length === 1 ? "" : "s"}: ${sample(unnamed)}`), unnamed.length));
   const textRatio = html.length ? strip(html).length / html.length : 0;
   if (html.length > 2000 && textRatio <= 0.1) issues.push(issue("content.low_text_ratio", "Low text to HTML ratio", "notice", "Visible text is 10% or less of the page code.", "Remove unused markup and inline code, or add useful content.", `${Math.round(textRatio * 1000) / 10}% text`));
   const resourceTags = [...html.matchAll(/<(?:script|img|iframe|video|audio|source|link)\b[^>]*>/gi)].map(([tag]) => tag);
@@ -201,7 +223,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (!title) issues.push(issue("metadata.title_missing", "Missing page title", "critical", "Search engines and browsers receive no title for this page.", "Write a clear, page-specific title that describes the main topic.", "No <title> element found"));
   else if (title.length < 15) issues.push(issue("metadata.title_short", "Title may be too short", "notice", "A very short title may not give searchers enough context.", "Check that the title names the page topic and is distinct from other pages.", `${title.length} characters`));
   else if (title.length > 60) issues.push(issue("metadata.title_long", "Title may be too long", "notice", "Long titles can be truncated in search results.", "Review whether the most useful wording can fit earlier in the title.", `${title.length} characters`));
-  if (!description) issues.push(issue("metadata.description_missing", "Missing meta description", "warning", "This page has no meta description.", "Add a concise description that accurately summarizes the page.", "No meta description found"));
+  if (!description) issues.push(issue("metadata.description_missing", "Missing meta description", "critical", "This page has no meta description.", "Add a concise description that accurately summarizes the page.", "No meta description found"));
   else if (description.trim().length < 70) issues.push(issue("metadata.description_short", "Meta description may be too short", "notice", "A short description may not communicate enough page context.", "Add a useful summary while keeping it accurate and specific to this page.", `${description.trim().length} characters`));
   else if (description.trim().length > 160) issues.push(issue("metadata.description_long", "Meta description may be too long", "notice", "Long descriptions may be truncated in search results.", "Move the most useful information earlier and consider shortening the description.", `${description.trim().length} characters`));
   const openGraph = (name: string) => metaTags.find((tag) => (attr(tag, "property") ?? "").toLowerCase() === `og:${name}`);
@@ -229,7 +251,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (!headings.some((h) => h.level === 2)) issues.push(issue("headings.h2_missing", "Missing H2 headings", "warning", "The page has no non-empty H2 headings.", "Add section headings where they help readers understand the content structure.", "No non-empty H2 found"));
   if (headings.some((heading, index) => index > 0 && heading.level > headings[index - 1].level + 1)) issues.push(issue("headings.level_skipped", "Heading levels are skipped", "notice", "A heading jumps over one or more levels after the previous heading.", "Use heading levels in order to make the document structure easier to navigate.", "A skipped heading level was found"));
   const missingAlt = images.filter((img) => !img.decorative && (img.alt === null || !img.alt.trim()));
-  if (missingAlt.length) issues.push(issue("images.alt_missing", "Images with missing or empty alt text", "warning", "Some images have no descriptive alt text.", "Add useful alt text to informative images. Mark decorative images with alt=\"\" and aria-hidden=\"true\".", `${missingAlt.length} of ${images.length} images`));
+  if (missingAlt.length) issues.push(counted(issue("images.alt_missing", "Images with missing or empty alt text", "warning", "Some images have no descriptive alt text.", "Add useful alt text to informative images. Mark decorative images with alt=\"\" and aria-hidden=\"true\".", `${missingAlt.length} of ${images.length} images`), missingAlt.length));
   const nonemptyAlt = images.map((img) => img.alt?.trim().toLowerCase()).filter((alt): alt is string => Boolean(alt));
   if (new Set(nonemptyAlt).size < nonemptyAlt.length) issues.push(issue("images.alt_duplicate", "Duplicate image alt text", "notice", "Some images share the same non-empty alt text.", "Review repeated alt text and describe each informative image in its context.", "Repeated alt text found"));
   if (/\bnoindex\b/i.test(robots)) issues.push(issue("technical.noindex", "Page is marked noindex", "warning", "A robots directive prevents this page from appearing in search results.", "Confirm this page should remain excluded; otherwise remove the noindex directive.", robots));
@@ -241,7 +263,7 @@ export function auditHtml(url: string, finalUrl: string, status: number, html: s
   if (new URL(finalUrl).protocol === "http:") issues.push(issue("technical.https_missing", "Page is not served over HTTPS", "warning", "This page is served over an unencrypted HTTP connection.", "Enable HTTPS and redirect public HTTP requests to the secure URL.", finalUrl));
   issues.push(...pageChecks({ html, finalUrl, headers, title, h1s: h1s.map((h) => h.text), canonical, structuredDataCount: structuredData.length, externalLinkCount: externalLinks.length }));
   const content = contentFingerprint(html);
-  return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks, externalLinks, images, structuredData, searchSignals, hreflang, cmsDetection, content, issues };
+  return { url, finalUrl, status, title, description, canonical, robots, headings, wordCount, internalLinks, externalLinks, navigationLinks, images, structuredData, searchSignals, hreflang, cmsDetection, content, issues };
 }
 
 export const DEEP_PAGE_DEPTH = 3;
@@ -356,29 +378,26 @@ const scoreCategories = [
   { key: "internalLinking", matches: (id: string) => id.startsWith("internal.") },
 ];
 
+/** A critical error costs more than a warning; repeated failures are capped per rule. */
+function issuePenalty(item: SeoIssue) {
+  if (item.severity === "notice") return 0;
+  const occurrences = Math.min(2, Math.log2(Math.max(1, item.count ?? 1) + 1));
+  return Math.round((item.severity === "critical" ? 60 : 20) * occurrences);
+}
+const quality = (issues: SeoIssue[]) => Math.max(0, 100 - issues.reduce((sum, item) => sum + issuePenalty(item), 0));
+
 export function getPageHealthScore(page: AuditedPage) {
   const components: Record<string, number> = {};
   for (const definition of scoreCategories) {
-    components[definition.key] = page.issues.some((item) => item.severity !== "notice" && definition.matches(item.ruleId)) ? 0 : 100;
+    components[definition.key] = quality(page.issues.filter((item) => definition.matches(item.ruleId)));
   }
-  // A page passes when no critical or warning rule fired. Notices stay visible
-  // in the findings list without changing this observed pass/fail measure.
-  const score = page.issues.some((item) => item.severity !== "notice") ? 0 : 100;
-  return { score, components };
+  return { score: quality(page.issues), components };
 }
 
 /** Every check that can raise an error or a warning. A test keeps these in step with the rules above. */
-export const ERROR_CHECKS = ["technical.canonical_broken", "technical.redirect_loop", "headings.h1_missing", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
-export const WARNING_CHECKS = ["content.duplicate", "content.placeholder_text", "external.broken_link", "metadata.description_multiple", "metadata.title_multiple", "technical.canonical_redirect", "technical.doctype_missing", "technical.html_large", "technical.meta_refresh", "technical.redirect_chain", "technical.sitemap_bad_url", "technical.sitemap_not_found", "headings.empty", "headings.h1_multiple", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.description_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "technical.noindex"];
-const ERROR_WEIGHT = 3;
-export const SCORE_VERSION = "seo-health-v6";
-
-/** Weighted checks one page failed. A page that returns an error passed nothing. Notices cost nothing. */
-function failedWeight(page: AuditedPage, total: number) {
-  if (page.issues.some((item) => item.ruleId === "technical.http_error" || item.ruleId === "technical.redirect_loop")) return total;
-  const failed = (severity: SeoIssue["severity"]) => new Set(page.issues.filter((item) => item.severity === severity).map((item) => item.ruleId)).size;
-  return Math.min(total, failed("critical") * ERROR_WEIGHT + failed("warning"));
-}
+export const ERROR_CHECKS = ["technical.canonical_broken", "technical.redirect_loop", "headings.h1_missing", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.description_missing", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
+export const WARNING_CHECKS = ["content.duplicate", "content.placeholder_text", "external.broken_link", "external.redirect", "images.broken", "metadata.description_multiple", "metadata.title_multiple", "technical.canonical_redirect", "technical.doctype_missing", "technical.html_large", "technical.meta_refresh", "technical.redirect_chain", "technical.sitemap_bad_url", "technical.sitemap_not_found", "headings.empty", "headings.h1_multiple", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "technical.noindex"];
+export const SCORE_VERSION = "seo-health-v7";
 
 export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPages?: number; skippedByRobots?: number } = {}) {
   if (!pages.length) return null;
@@ -386,16 +405,14 @@ export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPa
   const components = Object.fromEntries(scoreCategories.map(({ key }) => [key, Math.round(pageScores.reduce((sum, item) => sum + item.components[key], 0) / pageScores.length)]));
   const cleanPages = pageScores.filter((page) => page.score === 100).length;
   const affectedPages = pages.length - cleanPages;
-  // Share of weighted checks passed across the crawl, with errors counting three times a warning.
-  const perPage = ERROR_CHECKS.length * ERROR_WEIGHT + WARNING_CHECKS.length;
-  const lost = pages.reduce((sum, page) => sum + failedWeight(page, perPage), 0);
-  const score = Math.floor(100 * (1 - lost / (perPage * pages.length)));
+  // Average measured page quality. One error on a selling page must move the score.
+  const score = Math.floor(pageScores.reduce((sum, page) => sum + page.score, 0) / pageScores.length);
   const failed = Math.max(0, coverage.failedPages ?? 0);
   const blocked = Math.max(0, coverage.skippedByRobots ?? 0);
   // Keep the persisted field for older consumers, but give it a measured meaning:
   // the share of attempted URLs for which the crawler obtained HTML.
   const confidence = Math.round(100 * pages.length / (pages.length + failed + blocked));
-  const confidenceNote = `Fetched ${pages.length} HTML page${pages.length === 1 ? "" : "s"}${failed ? `; ${failed} failed` : ""}${blocked ? `; ${blocked} blocked by robots.txt` : ""}. External link quality is not measured.`;
+  const confidenceNote = `Fetched ${pages.length} HTML page${pages.length === 1 ? "" : "s"}${failed ? `; ${failed} failed` : ""}${blocked ? `; ${blocked} blocked by robots.txt` : ""}. External links are checked on a bounded sample when link checks are enabled.`;
   return { score, cleanPages, affectedPages, components, confidence, confidenceNote };
 }
 

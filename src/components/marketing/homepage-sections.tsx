@@ -491,7 +491,7 @@ export function SiteFooter({ updated }: { updated?: string } = {}) {
     { title: "Products", links: [["SEO Application", "/#application"], ["WordPress Plugin", "/#wordpress"], ["Influencer Marketing", "/#marketplace"], ["Expert Services", "/#marketplace"]] },
     { title: "Learn", links: [["Documentation", "/doc"], ["Blog", "/blog"], ["Graded report", "/free-seo-report"], ["Practical guide", "/guide"], ["Use in Claude or ChatGPT", "/mcp"]] },
     ...(SOCIAL_PROFILES.length ? [{ title: "Follow", links: SOCIAL_PROFILES.map((profile) => [profile.label, profile.url]) }] : []),
-    { title: "Account", links: [["Sign in", ROUTES.signIn], ["Create account", ROUTES.signIn], ["Support", "/support"], ["Terms and Conditions", "/terms"], ["Privacy Policy", "/privacy"]] },
+    { title: "Account", links: [["Sign in", ROUTES.signIn], ["Create account", ROUTES.signIn], ["Support", "/doc#support"], ["Terms and Conditions", "/terms"], ["Privacy Policy", "/privacy"]] },
   ];
 
   return (

@@ -12,7 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${origin}/guide`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${origin}/mcp`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${origin}/doc`, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${origin}/support`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${origin}/blog`, changeFrequency: "weekly", priority: 0.9 },
     ...BLOG_POSTS.map((post) => ({
       url: `${origin}/blog/${post.slug}`,

@@ -19,7 +19,7 @@
         "category": "Data & Analytics",
         "capabilities": ["Review SEO audits", "Research keywords", "Compare competitors", "Analyze AI visibility"],
         "websiteURL": "https://seostudio.vercel.app",
-        "supportURL": "https://seostudio.vercel.app/support",
+        "supportURL": "https://seostudio.vercel.app/doc#support",
         "privacyPolicyURL": "https://seostudio.vercel.app/privacy",
         "termsOfServiceURL": "https://seostudio.vercel.app/terms",
         "defaultPrompt": [

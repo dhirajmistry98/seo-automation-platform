@@ -20,8 +20,24 @@ const PROTOCOL_VERSION = "2026-07-28";
 const LEGACY_VERSION = "2025-11-25";
 const LEGACY_VERSIONS = [LEGACY_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "SEO Studio", version: "1.1.0" };
-const READ_FIRST = "Before giving any advice about a website, call get_live_seo_data (live Search Console, Analytics and Bing) and get_full_seo_review (everything saved), then read every area marked more=true with get_site_data. Say which sources are not connected, failed or missing, and never invent figures or promise a ranking.";
+const READ_FIRST = "For a site-wide review, call get_full_seo_review and get_live_seo_data, then page through relevant areas marked more=true with get_site_data. For a focused question, read the relevant saved area and fetch live Search Console, Analytics or Bing data when current performance matters. Say which sources are not connected, failed or missing, and never invent figures or promise a ranking.";
 const RESEARCH_TOOLS = ["suggest_keyword_ideas", "discover_competitors", "run_graded_report"];
+const TOOL_TITLES: Record<string, string> = {
+  get_live_seo_data: "Get live search and analytics data",
+  get_full_seo_review: "Review a website's saved SEO data",
+  get_site_data: "Read a page of saved site data",
+  run_graded_report: "Run a live graded SEO report",
+  list_websites: "List accessible websites",
+  get_site_snapshot: "Get a website snapshot",
+  get_keyword_opportunities: "Find keyword opportunities",
+  get_saved_research_imports: "Read uploaded research reports",
+  suggest_keyword_ideas: "Suggest keyword ideas",
+  search_site_knowledge: "Search saved site knowledge",
+  get_backlink_report: "Read a backlink report",
+  discover_competitors: "Discover and save search competitors",
+};
+const OPEN_WORLD_TOOLS = new Set(["get_live_seo_data", "run_graded_report", "suggest_keyword_ideas", "discover_competitors"]);
+const WRITING_TOOLS = new Set(["discover_competitors"]);
 const PROMPTS = MCP_PROMPTS.map(({ name, title, description }) => ({ name, title, description, arguments: [{ name: "domain", description: "The website to use.", required: false }] }));
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -35,7 +51,7 @@ const CORS_HEADERS = {
 type RpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
 type SiteDoc = { domain: string; name?: string; organizationId?: unknown; ownerId?: string; lastAudit?: Record<string, unknown>; primaryKeywords?: unknown; [key: string]: unknown };
 
-const TOOLS = [
+export const TOOLS = [
   { name: "get_live_seo_data", description: "Fetch LIVE figures now from the website's connected Google Search Console (top searches, pages, countries, devices, daily trend, ranking opportunities), Google Analytics (channels, landing pages, sources, countries) and Bing Webmaster Tools. Each source reports ok, not_connected or failed.", inputSchema: { type: "object", properties: { domain: { type: "string" }, days: { type: "integer", enum: [7, 28, 90, 365] }, analyticsPropertyId: { type: "string", description: "Only when a previous answer asked you to choose." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_full_seo_review", description: "START HERE. Lists everything saved for a website: what is available, what is missing, how old it is, and the first rows of each area (audits, issues, tasks, pages, Search Console, Analytics, PageSpeed, health history, GEO readiness, AI answers, backlinks, uploaded research, competitors).", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_site_data", description: "Read all rows of one data area, one page at a time. Keep requesting the next page while hasMore is true.", inputSchema: { type: "object", properties: { domain: { type: "string" }, area: { type: "string", enum: AREA_IDS }, page: { type: "integer", minimum: 1 } }, required: ["domain", "area"], additionalProperties: false } },
@@ -48,7 +64,16 @@ const TOOLS = [
   { name: "search_site_knowledge", description: "Search the website's saved AI knowledge base for a question or topic. Returns only relevant saved content for the requested website.", inputSchema: { type: "object", properties: { domain: { type: "string" }, query: { type: "string", minLength: 3, maxLength: 500 } }, required: ["domain", "query"], additionalProperties: false } },
   { name: "get_backlink_report", description: "Read saved backlink checks and uploaded backlink exports for one website. This reports stored data only; it does not claim a complete live backlink index.", inputSchema: { type: "object", properties: { domain: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["domain"], additionalProperties: false } },
   { name: "discover_competitors", description: "Search live Google results for topics saved on the website and return competing domains with evidence links. Saves a dated report. Search evidence is a snapshot, not a complete market index.", inputSchema: { type: "object", properties: { domain: { type: "string" }, countryCode: { type: "string", description: "Two-letter market code; defaults to the website's saved market." }, languageCode: { type: "string", description: "Language code; defaults to the website's saved language." } }, required: ["domain"], additionalProperties: false } },
-];
+].map((tool) => ({
+  ...tool,
+  title: TOOL_TITLES[tool.name],
+  annotations: {
+    title: TOOL_TITLES[tool.name],
+    readOnlyHint: !WRITING_TOOLS.has(tool.name),
+    destructiveHint: false,
+    openWorldHint: OPEN_WORLD_TOOLS.has(tool.name),
+  },
+}));
 
 function response(body: unknown, status = 200) { return NextResponse.json(body, { status, headers: CORS_HEADERS }); }
 function unauthorized(request: Request, message: string) {
@@ -297,13 +322,13 @@ export async function POST(request: Request) {
   if (method === "server/discover") return rpcResult(rpc.id, {
     protocolVersions: [PROTOCOL_VERSION, ...LEGACY_VERSIONS],
     capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
-    instructions: READ_FIRST + " SEO Studio provides read-only access to saved websites and reports this account can view. Use list_websites, then request only the website data needed. Competitor discovery searches live public Google results and saves a dated report. Data access follows current workspace permissions and the scopes approved by the user.",
+    instructions: READ_FIRST + " SEO Studio lets this account read saved websites and reports. Use list_websites, then request only the website data needed. Competitor discovery searches live public Google results and saves a dated report. Data access follows current workspace permissions and the scopes approved by the user.",
   }, modern);
   if (method === "initialize") {
     const version = typeof params.protocolVersion === "string" ? params.protocolVersion : LEGACY_VERSION;
     const supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
     const negotiated = supported.includes(version) ? version : LEGACY_VERSION;
-    return rpcResult(rpc.id, { protocolVersion: negotiated, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: READ_FIRST + " Read-only access to SEO data for websites this account can view. Use list_websites to discover the available domains." }, false);
+    return rpcResult(rpc.id, { protocolVersion: negotiated, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: READ_FIRST + " Read SEO data for websites this account can view. Competitor discovery saves a dated report. Use list_websites to discover the available domains." }, false);
   }
   if (method === "ping") return rpcResult(rpc.id, {}, modern);
   if (method === "tools/list") {
@@ -317,7 +342,7 @@ export async function POST(request: Request) {
     return rpcResult(rpc.id, { description: prompt.description, messages: [{ role: "user", content: { type: "text", text: prompt.text(cleanDomain(argsOf(params).domain)) } }] }, modern);
   }
   if (method !== "tools/call") return rpcError(rpc.id, -32601, "Method not found.", modern ? 404 : 200);
-  if (typeof params.name !== "string" || !TOOLS.some((tool) => tool.name === params.name)) return rpcResult(rpc.id, toolError("Unknown tool. Use tools/list to see available read-only tools.", modern), modern);
+  if (typeof params.name !== "string" || !TOOLS.some((tool) => tool.name === params.name)) return rpcResult(rpc.id, toolError("Unknown tool. Use tools/list to see available tools.", modern), modern);
   try {
     const result = await runTool(db, userId, scopes, params.name, argsOf(params));
     return rpcResult(rpc.id, toolResult(result, modern), modern);

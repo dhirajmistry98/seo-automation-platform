@@ -49,7 +49,7 @@ export default async function McpPage() {
 
         <section className="mcp-block">
           <p className="marketing-guide-kicker">What it can read</p>
-          <h2>{MCP_TOOL_SUMMARY.length} tools, all read-only</h2>
+          <h2>{MCP_TOOL_SUMMARY.length} tools for your SEO data</h2>
           <p className="mcp-lead">Only your own connected data and saved reports. Search volume, competitor traffic and backlink indexes are not included unless you upload them.</p>
           <div className="mcp-cards">{MCP_TOOL_SUMMARY.map(([name, text]) => <article className="mcp-card" key={name}><code>{name}</code><p>{text}</p></article>)}</div>
         </section>

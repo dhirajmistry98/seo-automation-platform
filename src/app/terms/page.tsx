@@ -37,7 +37,7 @@ export default async function TermsPage() {
         <section className="terms-operator" aria-labelledby="terms-operator-heading">
           <h2 id="terms-operator-heading">Platform operator and legal notices</h2>
           <dl>
-            <div><dt>Legal operator</dt><dd>{legalName || "SEO STUDIO — legal entity details to be supplied"}</dd></div>
+            <div><dt>Legal operator</dt><dd>{legalName || "SEO Studio"}</dd></div>
             <div><dt>Registered address</dt><dd>{legalAddress || "To be supplied before public commercial launch"}</dd></div>
             <div><dt>Legal contact</dt><dd>{legalEmail ? <a href={`mailto:${legalEmail}`}>{legalEmail}</a> : "To be configured before public commercial launch"}</dd></div>
           </dl>

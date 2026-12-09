@@ -1,0 +1,11 @@
+{
+  "name": "seo-studio",
+  "displayName": "SEO Studio",
+  "version": "1.1.0",
+  "description": "Use your SEO Studio audits, search data, keyword opportunities, backlinks, and AI visibility observations in Claude with twelve guided SEO workflows.",
+  "author": {
+    "name": "SEO Studio",
+    "url": "https://seostudio.vercel.app"
+  },
+  "privacyPolicyUrl": "https://seostudio.vercel.app/privacy"
+}

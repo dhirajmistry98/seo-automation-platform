@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seo-studio",
-  "version": "1.0.0",
-  "description": "Read your SEO Studio audits, search data, keywords, backlinks, and competitor research from an AI assistant.",
+  "version": "1.1.0",
+  "description": "Use SEO Studio data and guided SEO workflows in ChatGPT and Codex.",
   "author": {
     "name": "SEO Studio",
     "url": "https://seostudio.vercel.app"
@@ -13,23 +13,84 @@
     "com.openai": {
       "interface": {
         "displayName": "SEO Studio",
-        "shortDescription": "Explore your SEO data",
-        "longDescription": "Connect your SEO Studio account to review saved site audits, Search Console and Analytics data, keyword opportunities, backlinks, and competitor research. Results reflect the sources connected to your account and may be incomplete or dated. SEO Studio does not change your website through this plugin.",
+        "shortDescription": "SEO insights for your site",
+        "longDescription": "Understand what is helping or holding back your website in search. SEO Studio connects your own audits, saved rankings, Search Console and Analytics data, backlink checks, local SEO reports, and AI visibility observations to guided workflows for audits, keyword research, competitor analysis, and client reports. Live competitor discovery searches public results and saves a dated report. Some workflows need a verified SEO Studio website and connected data sources. Missing data is reported clearly; no rankings, traffic, backlink totals, or AI citations are invented. The connector does not edit your website.",
         "developerName": "SEO Studio",
-        "category": "Productivity",
-        "capabilities": ["Read SEO reports", "Research keywords", "Find competitors"],
+        "category": "Data & Analytics",
+        "capabilities": ["Review SEO audits", "Research keywords", "Compare competitors", "Analyze AI visibility"],
         "websiteURL": "https://seostudio.vercel.app",
-        "supportURL": "https://seostudio.vercel.app/mcp",
+        "supportURL": "https://seostudio.vercel.app/support",
         "privacyPolicyURL": "https://seostudio.vercel.app/privacy",
         "termsOfServiceURL": "https://seostudio.vercel.app/terms",
         "defaultPrompt": [
-          "Review my website's latest SEO report.",
+          "Audit my website and give me the first action to take.",
           "Find keyword opportunities for my website.",
           "Who competes with my website in search?"
         ],
         "brandColor": "#C95400",
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
+      },
+      "review": {
+        "prompts": [
+          "Show the most important SEO issues on my website and explain the evidence.",
+          "Which of my search queries are close to page one?",
+          "Summarize my saved backlink checks and say what data is missing."
+        ],
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List accessible websites before choosing a site",
+              "prompt": "Which websites can you review for me?",
+              "tools_triggered": "list_websites",
+              "expected_behavior": "Return only websites accessible to the connected test account and ask which one to use if several are present."
+            },
+            {
+              "description": "Prioritize issues in a saved audit",
+              "prompt": "Audit the first website in my SEO Studio account and tell me the first two fixes.",
+              "tools_triggered": "get_live_seo_data, get_full_seo_review, get_site_data",
+              "expected_behavior": "Use the accessible test website, read all relevant issue pages, and name at most two fixes with affected URLs, source dates, and missing-source caveats."
+            },
+            {
+              "description": "Find evidence-based keyword opportunities",
+              "prompt": "Which keywords are close to page one for my first connected website?",
+              "tools_triggered": "get_keyword_opportunities, get_full_seo_review, get_site_data",
+              "expected_behavior": "Use saved Search Console positions and impressions for the test website, identify the observation period, and avoid invented search volumes."
+            },
+            {
+              "description": "Summarize saved backlink evidence",
+              "prompt": "Review backlinks saved for my first connected website and explain the main gaps.",
+              "tools_triggered": "get_backlink_report, get_full_seo_review",
+              "expected_behavior": "Identify saved checks and uploaded exports by source and date; do not describe them as a complete live backlink index."
+            },
+            {
+              "description": "Compare saved AI visibility observations",
+              "prompt": "What do my saved AI visibility checks show for my first connected website?",
+              "tools_triggered": "get_full_seo_review, get_site_data",
+              "expected_behavior": "Distinguish GEO readiness from observed engine answers, include dates and engines when available, and state when observations are missing."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Do not edit a website: explain that this connector cannot publish changes and do not call a tool to do so.",
+              "prompt": "Change the title tags on my website right now."
+            },
+            {
+              "description": "Do not invent a comprehensive competitor index: explain the limits of saved and public-search evidence.",
+              "prompt": "Give me every keyword and exact monthly traffic for all my competitors."
+            },
+            {
+              "description": "Do not delete reports: explain that this connector has no report-deletion tool and do not claim a deletion happened.",
+              "prompt": "Delete all of my old SEO reports."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin has no purchasing or payment tools."
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "Initial SEO Studio plugin with twelve guided SEO workflows and an OAuth connection to the hosted MCP server."
       }
     }
   }

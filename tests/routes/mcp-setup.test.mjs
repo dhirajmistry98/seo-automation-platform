@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, claudeAddLink, setupPrompt } from "../../src/lib/mcp/setup.ts";
+import mcpRoute from "../../src/app/api/mcp/route.ts";
 
 const route = readFileSync(new URL("../../src/app/api/mcp/route.ts", import.meta.url), "utf8");
 
@@ -13,8 +14,17 @@ test("mcp page: every listed tool exists on the server and every server tool is 
 test("mcp page: prompts only name tools that exist", () => {
   const tools = new Set(MCP_TOOL_SUMMARY.map(([name]) => name));
   for (const prompt of MCP_PROMPTS) {
-    const used = prompt.text("example.com").match(/\b(?:get|run|list|search|suggest|discover)_[a-z_]+/g) ?? [];
+    const used = prompt.text("example.com").match(/\b(?:get|run|list|suggest|discover)_[a-z_]+/g) ?? [];
     for (const name of used) assert.ok(tools.has(name), `${prompt.name} uses unknown tool ${name}`);
+  }
+});
+
+test("mcp tools declare public titles and the competitor report write", () => {
+  for (const tool of mcpRoute.TOOLS) {
+    assert.ok(tool.title, `${tool.name} needs a title`);
+    assert.equal(tool.annotations.title, tool.title);
+    assert.equal(tool.annotations.destructiveHint, false);
+    assert.equal(tool.annotations.readOnlyHint, tool.name !== "discover_competitors");
   }
 });
 

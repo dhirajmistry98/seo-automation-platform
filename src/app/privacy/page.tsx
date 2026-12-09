@@ -37,7 +37,7 @@ export default async function PrivacyPage() {
         <section className="terms-operator" aria-labelledby="privacy-operator-heading">
           <h2 id="privacy-operator-heading">Data fiduciary and grievance contact</h2>
           <dl>
-            <div><dt>Data fiduciary</dt><dd>{legalName || "SEO STUDIO — legal entity details to be supplied"}</dd></div>
+            <div><dt>Data fiduciary</dt><dd>{legalName || "SEO Studio"}</dd></div>
             <div><dt>Registered address</dt><dd>{legalAddress || "To be supplied before public commercial launch"}</dd></div>
             <div><dt>Grievance officer / privacy contact</dt><dd>{legalEmail ? <a href={`mailto:${legalEmail}`}>{legalEmail}</a> : "To be configured before public commercial launch"}</dd></div>
           </dl>

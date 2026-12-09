@@ -1,7 +1,11 @@
-# SEO Studio agent plugin
+# SEO Studio
 
-This package connects ChatGPT and Codex to SEO Studio's hosted MCP server. Claude uses the same server as a custom connector, configured at `https://claude.ai/customize/connectors`.
+Use SEO Studio in ChatGPT, Codex, or Claude to understand your own search performance and decide what to improve next. The plugin includes twelve guided workflows for SEO audits, keyword research, competitor analysis, backlink review, local SEO, AI visibility, rankings, coaching, and reports.
 
-The package is a draft for public review. A public ChatGPT install link requires upload, OAuth testing, domain verification, review, approval, and publication in the OpenAI Plugins dashboard. Once published, set `NEXT_PUBLIC_CHATGPT_PLUGIN_URL` to the actual listing URL. A Claude directory link similarly requires Anthropic publication; set `NEXT_PUBLIC_CLAUDE_DIRECTORY_URL` only after that listing exists.
+## Connect and use
 
-To upload, zip the contents of this directory with `plugin.json` and `mcp.json` at the ZIP root. Do not include this README in the ZIP. Complete reviewer identity, test account, and domain verification in the platform dashboard. Keep credentials outside the package.
+Install the plugin, connect its SEO Studio MCP server, and sign in to your SEO Studio account when prompted. Your account must have access to at least one website. Ask which pages need attention, what search queries are close to page one, or what your saved AI visibility checks show. The agent will use the available reports and explain when data is missing or old.
+
+## Data and limits
+
+The connector sends the selected website domain and tool inputs to SEO Studio at `https://seostudio.vercel.app/api/mcp`. SEO Studio returns only websites and reports your account can access. Some tools request fresh Google, Bing, or public-page data; competitor discovery also saves a dated report to your SEO Studio workspace. The connector cannot edit your website or save generated HTML reports. See [support](https://seostudio.vercel.app/support), the [privacy policy](https://seostudio.vercel.app/privacy), and the [terms](https://seostudio.vercel.app/terms). This package is proprietary; see [LICENSE](./LICENSE).

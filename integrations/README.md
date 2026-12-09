@@ -1,0 +1,9 @@
+# SEO Studio plugin publication
+
+`seo-studio-agent-plugin/` contains one set of twelve SEO skills and manifests for two directories. OpenAI uses `plugin.json` and `mcp.json` in a ZIP whose root is this folder. Anthropic uses `.claude-plugin/plugin.json`, `.mcp.json`, the skills, and this folder's README from the GitHub repository.
+
+For the OpenAI ZIP, include `plugin.json`, `mcp.json`, `skills/`, `assets/`, `README.md`, and `LICENSE`. Keep account credentials outside the archive. A public install URL exists only after the OpenAI review and publication steps. Claude likewise supplies a listing URL after Anthropic's directory submission and review. Update `NEXT_PUBLIC_CHATGPT_PLUGIN_URL` and `NEXT_PUBLIC_CLAUDE_DIRECTORY_URL` only with the published URLs.
+
+Record a demo from a dedicated SEO Studio review account with a verified website and sample reports. Show the connection and approval screen, the plugin running `list_websites`, an audit prompt with evidence and its first action, a keyword opportunity prompt, and one unsupported request that is refused. Keep secrets and unrelated account data off screen. Host the actual recording where reviewers can play it without signing in, then add its URL to the OpenAI review metadata. Supply reviewer login steps and credentials only through the secure submission portal fields.
+
+Before submitting, configure the public mailing address and support email on the live privacy, terms, and support pages; verify those pages and the recorded demo are accessible to reviewers. The business has supplied the public name "SEO Studio" but has not yet supplied the address or support email. The current ZIP is a preparation artifact, not a completed submission. Run the review cases with the dedicated account, complete publisher and domain verification, and submit the ChatGPT plugin plus the Claude plugin and remote connector through their respective portals.

@@ -212,7 +212,9 @@ export function SearchInsightsPanel({ domain, initialTab = "Positions" }: { doma
           </select>
         </label>
         <div className="gin-tabs">{TABS.map((item) => <button type="button" key={item}
-          aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}</div>      </nav>
+          aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}</div>
+        <button type="button" className="gin-competitor-shortcut" aria-pressed={isCompetitors} onClick={() => setTab("Competitors")}>Competitors</button>
+      </nav>
       {!isFieldSpeed && !isCompetitors && <form className="gin-filters" onSubmit={(event) => { event.preventDefault(); void load(); }}>
         <label>Period<select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>Last 7 days</option><option value={28}>Last 28 days</option><option value={90}>Last 90 days</option></select></label>
         <label>Device<select value={device} onChange={(e) => setDevice(e.target.value)}>

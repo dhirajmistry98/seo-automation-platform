@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
@@ -9,13 +10,16 @@ import { CopyButton, McpQuickAdd } from "@/components/workspace/mcp-quick-add";
 import { MCP_PROMPTS, MCP_TOOL_SUMMARY } from "@/lib/mcp/setup";
 import "../home-motion.css";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "SEO Studio for Claude and ChatGPT | SEO STUDIO",
   alternates: { canonical: "/mcp" },
   description: "Connect SEO Studio to Claude, ChatGPT or any MCP app, and ask questions about your own Search Console, Analytics, audit and keyword data.",
 };
 
-export default function McpPage() {
+export default async function McpPage() {
+  await connection();
   const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "";
   const url = base ? `${base}/api/mcp` : "";
   return <>

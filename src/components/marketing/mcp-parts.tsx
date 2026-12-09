@@ -5,7 +5,7 @@ export const CLIENT_ICONS = { claude: "/claude.png", codex: "/codex.png", gemini
 const CLIENTS: Array<[string, string]> = [["Claude", CLIENT_ICONS.claude], ["Claude Code", CLIENT_ICONS.claude], ["Codex", CLIENT_ICONS.codex], ["Gemini CLI", CLIENT_ICONS.gemini]];
 
 export function ClientChips() {
-  return <ul className="home-mcp-clients" aria-label="Works with">{CLIENTS.map(([name, icon]) => <li key={name}><Image src={icon} alt="" width={16} height={16} />{name}</li>)}</ul>;
+  return <ul className="home-mcp-clients" aria-label="Works with">{CLIENTS.map(([name, icon]) => <li key={name} title={name}><Image src={icon} alt="" width={24} height={24} /><span className="sr-only">{name}</span></li>)}</ul>;
 }
 
 /** A labelled example of asking an AI app about your own search data. The numbers are not real. */

@@ -1980,6 +1980,7 @@ select:disabled { cursor: default; }
 .mcp-page .marketing-guide-hero h1 { font-size: clamp(38px, 5.6vw, 72px); }
 .mcp-page .home-mcp-clients { margin: 26px 0 22px; }
 .mcp-page .home-mcp-clients li { border-color: rgba(243, 239, 234, .2); background: rgba(243, 239, 234, .06); color: var(--brand-cream); }
+.mcp-page .home-mcp-clients li:nth-child(3) img { filter: invert(1); }
 .mcp-page .mcp-quick button, .mcp-page .mcp-quick a { border-color: rgba(243, 239, 234, .22); background: rgba(243, 239, 234, .06); color: var(--brand-cream); }
 .mcp-page .mcp-quick .mcp-quick-main { border-color: #ff6a00; background: #ff6a00; color: #fff; }
 .mcp-page .mcp-quick { max-width: 560px; }

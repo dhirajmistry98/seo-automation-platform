@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, Cable, CircleHelp, Layers3, ShieldCheck, Sparkles
 import { SiteFooter } from "@/components/marketing/homepage-sections";
 import { BlogHeader } from "@/components/blog/blog-chrome";
 import { CopyButton, McpQuickAdd } from "@/components/workspace/mcp-quick-add";
+import { featureGroups } from "@/lib/docs/features";
 import { AGENT_COMMANDS, CHECK_PROMPT, MCP_PROMPTS, MCP_TOOL_SUMMARY, PLUGIN_DOWNLOAD, listings, setupPrompt, updatePrompt } from "@/lib/mcp/setup";
 import "./doc.css";
 
@@ -43,9 +44,13 @@ export default function DocsPage() {
     <main id="docs-main" className="seo-doc-page">
       <div className="seo-doc-topbar"><div className="seo-doc-topbar-inner"><Link href="/doc" className="seo-doc-brand"><BookOpen size={17} aria-hidden="true" /> SEO STUDIO <span>DOCS</span></Link><nav aria-label="Documentation shortcuts"><Link href="/mcp">MCP setup</Link><Link href="/dashboard/integrations">Integrations <ArrowRight size={13} aria-hidden="true" /></Link></nav></div></div>
       <div className="seo-doc-layout">
-        <aside className="seo-doc-sidebar"><p>GET STARTED</p><a href="#install">Install SEO Studio</a><a href="#chatgpt">ChatGPT</a><a href="#claude">Claude</a><a href="#mcp-app">SEO Studio app</a><a href="#agents">Other agents</a><p>GUIDES</p><a href="#skills">Agent skills</a><a href="#tools">MCP tools</a><a href="#prompts">Prompts</a><a href="#integrations">Data integrations</a><a href="#update">Update skills</a><p>HELP</p><a href="#check">Check the connection</a><a href="#support">Support &amp; troubleshooting</a></aside>
+        <aside className="seo-doc-sidebar"><p>GET STARTED</p><a href="#features">What is inside</a><a href="#install">Install SEO Studio</a><a href="#chatgpt">ChatGPT</a><a href="#claude">Claude</a><a href="#mcp-app">SEO Studio app</a><a href="#agents">Other agents</a><p>GUIDES</p><a href="#skills">Agent skills</a><a href="#tools">MCP tools</a><a href="#prompts">Prompts</a><a href="#integrations">Data integrations</a><a href="#update">Update skills</a><p>HELP</p><a href="#check">Check the connection</a><a href="#support">Support &amp; troubleshooting</a></aside>
         <article className="seo-doc-content">
           <header className="seo-doc-hero"><p className="seo-doc-eyebrow"><Sparkles size={14} aria-hidden="true" /> SEO STUDIO DOCUMENTATION</p><h1>Connect SEO Studio to your AI workspace.</h1><p>Install the SEO Studio plugin for guided workflows, connect its MCP app, and use your own audits, search data, and saved reports in ChatGPT or Claude.</p><div className="seo-doc-hero-actions"><Link className="seo-doc-primary" href="#install">Install SEO Studio <ArrowRight size={15} aria-hidden="true" /></Link><Link className="seo-doc-secondary" href="/mcp">MCP setup guide</Link></div></header>
+
+          <DocSection id="features" eyebrow="00 / WHAT IS INSIDE" title="Everything in SEO Studio" intro="These are the pages in your workspace. Sign in to open them. Each page shows where its data comes from and when it was last updated, and says plainly when something needs data you have not connected.">
+            <div className="seo-doc-feature-groups">{featureGroups().map((group) => <section key={group.title} className="seo-doc-feature-group"><h3>{group.title}</h3><ul>{group.items.map((item) => <li key={item.href}><Link href={item.href}>{item.label}</Link><p>{item.text}</p></li>)}</ul></section>)}</div>
+          </DocSection>
 
           <DocSection id="install" eyebrow="01 / INSTALL" title="Choose your AI app" intro="SEO Studio has one connected MCP app and twelve workflow skills. When a public listing is available, these buttons will open its install page. For now, they open the provider setup and copy the server address.">
             <div className="seo-doc-installer"><McpQuickAdd url={setupUrl} compact guide={false} /><p>Approve access on the SEO Studio sign-in screen. You can disconnect an app later from Integrations. The custom MCP connection provides the app’s tools and prompts; it does not install the twelve skill files.</p></div>

@@ -93,3 +93,10 @@ test("agent setup: commands use our marketplace and plugin names, prompts only n
   const real = new Set(MCP_TOOL_SUMMARY.map(([name]) => name));
   for (const text of [update, setupPrompt(url), CHECK_PROMPT]) for (const [, name] of text.matchAll(/\b((?:list|get|run|discover|suggest|search)_[a-z_]+)\b/g)) assert.ok(real.has(name), `${name} is not a real tool`);
 });
+
+test("docs: every dashboard page in the sidebar has a description on /doc", async () => {
+  const { featureGroups } = await import("../../src/lib/docs/features.ts");
+  const items = featureGroups().flatMap((group) => group.items);
+  assert.ok(items.length >= 30);
+  for (const item of items) assert.ok(item.text.length > 15, `${item.href} has no description`);
+});

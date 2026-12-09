@@ -89,3 +89,6 @@
 .seo-doc-reference-list code { color:#ff9a55; }
 .seo-doc-integration-row a,.seo-doc-note a,.seo-doc-last-link a { color:#ff8a39; }
 @media (max-width:650px) { .seo-doc-sidebar { border-color:rgba(243,239,234,.15); } .seo-doc-sidebar a { background:rgba(243,239,234,.07); color:#f3efea; } }
+
+.seo-doc-code{margin:10px 0 0;padding:12px 14px;border-radius:10px;background:#0f1722;color:#e8eef7;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;overflow-x:auto}
+.seo-doc-installer .mcp-inline-copy{margin-bottom:8px}

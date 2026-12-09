@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, PLUGIN_SKILLS, claudeAddLink, setupPrompt } from "../../src/lib/mcp/setup.ts";
+import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, PLUGIN_SKILLS, AGENT_COMMANDS, CHECK_PROMPT, PLUGIN_REPO, claudeAddLink, setupPrompt, updatePrompt } from "../../src/lib/mcp/setup.ts";
 import mcpRoute from "../../src/app/api/mcp/route.ts";
 
 const route = readFileSync(new URL("../../src/app/api/mcp/route.ts", import.meta.url), "utf8");
@@ -59,4 +59,37 @@ test("plugin: skills document the real tools and never the removed OpenSEO catal
     assert.doesNotMatch(text, /no SEO Studio API or MCP endpoint has been verified/);
   }
   assert.equal(JSON.parse(readFileSync(new URL(".mcp.json", plugin), "utf8")).mcpServers["seo-studio"].url, "https://seostudio.vercel.app/api/mcp");
+});
+
+test("distribution files: submission file, marketplaces and Cursor manifest match the real tools and plugin", () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"));
+  const submission = read("deploy/chatgpt-app-submission.json");
+  assert.deepEqual(Object.keys(submission.tools).sort(), MCP_TOOL_SUMMARY.map(([name]) => name).sort());
+  for (const [name, , kind] of MCP_TOOL_SUMMARY) {
+    assert.equal(submission.tools[name].annotations.readOnlyHint, kind === "read", name);
+    assert.equal(submission.tools[name].annotations.destructiveHint, false, name);
+    for (const text of Object.values(submission.tools[name].justifications)) assert.ok(text.length > 20, name);
+  }
+  assert.ok(submission.test_cases.length >= 3 && submission.negative_test_cases.length >= 3);
+  for (const path of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", ".cursor-plugin/marketplace.json"]) {
+    const marketplace = read(path);
+    assert.equal(marketplace.plugins[0].source, "./plugins/seo-studio");
+    assert.ok(existsSync(new URL("../../plugins/seo-studio/", import.meta.url)));
+  }
+  const versions = [".claude-plugin", ".codex-plugin", ".cursor-plugin"].map((dir) => read(`plugins/seo-studio/${dir}/plugin.json`).version);
+  assert.equal(new Set(versions).size, 1);
+});
+
+test("agent setup: commands use our marketplace and plugin names, prompts only name real tools", () => {
+  const marketplace = JSON.parse(readFileSync(new URL("../../.claude-plugin/marketplace.json", import.meta.url), "utf8"));
+  const pluginName = marketplace.plugins[0].name;
+  assert.match(AGENT_COMMANDS.claudeInstall, new RegExp(`/plugin install ${pluginName}@${marketplace.name}`));
+  assert.ok(AGENT_COMMANDS.claudeInstall.includes(PLUGIN_REPO));
+  assert.ok(existsSync(new URL(`../../plugins/seo-studio/skills/seo-coach/SKILL.md`, import.meta.url)));
+  const url = "https://example.test/api/mcp";
+  const update = updatePrompt(url);
+  assert.ok(update.includes(url) && update.includes("example.test/mcp#skills"));
+  assert.ok(setupPrompt(url).includes("/plugin install seo-studio@seo-studio"));
+  const real = new Set(MCP_TOOL_SUMMARY.map(([name]) => name));
+  for (const text of [update, setupPrompt(url), CHECK_PROMPT]) for (const [, name] of text.matchAll(/\b((?:list|get|run|discover|suggest|search)_[a-z_]+)\b/g)) assert.ok(real.has(name), `${name} is not a real tool`);
 });

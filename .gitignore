@@ -11,3 +11,6 @@ coverage/
 *.log
 .DS_Store
 .vercel
+
+# Reference copy of OpenSEO, not part of this app
+/open-seo/

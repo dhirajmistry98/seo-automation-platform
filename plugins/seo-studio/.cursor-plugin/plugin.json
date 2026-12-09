@@ -1,0 +1,26 @@
+{
+  "name": "seo-studio",
+  "displayName": "SEO Studio",
+  "version": "1.2.0",
+  "description": "Research keywords and competitors, audit sites, check AI visibility, and use your connected Search Console and Analytics data from your AI assistant.",
+  "author": {
+    "name": "SEO Studio",
+    "url": "https://seostudio.vercel.app"
+  },
+  "homepage": "https://seostudio.vercel.app",
+  "repository": "https://github.com/dhirajmistry98/seo-automation-platform",
+  "keywords": [
+    "seo",
+    "keyword-research",
+    "serp",
+    "site-audit",
+    "backlinks",
+    "search-console",
+    "local-seo",
+    "ai-visibility",
+    "competitor-analysis"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "logo": "assets/logo.png"
+}

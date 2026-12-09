@@ -280,3 +280,20 @@
 .dom-bar > span { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: rgba(120, 113, 108, .16); }
 .dom-bar i { display: block; height: 100%; background: #ff6a00; }
 .dom-bar b { min-width: 44px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Google Maps rank grid */
+.mrg-title{margin:18px 0 8px;font-size:16px}
+.mrg-places{display:grid;gap:8px;margin:12px 0}
+.mrg-places label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line,#d9dee7);border-radius:10px;cursor:pointer}
+.mrg-places label.is-on{border-color:#2563eb;background:rgba(37,99,235,.06)}
+.mrg-places small{display:block;opacity:.7}
+.mrg-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
+.mrg-stats div{padding:12px;border:1px solid var(--line,#d9dee7);border-radius:10px}
+.mrg-stats b{display:block;font-size:22px}.mrg-stats span{font-size:12px;opacity:.7}
+.mrg-grid{display:grid;gap:6px;max-width:460px}
+.mrg-cell{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;font-weight:700;font-size:15px;color:#fff}
+.mrg-cell.is-top{background:#16a34a}.mrg-cell.is-mid{background:#d97706}.mrg-cell.is-low{background:#dc2626}.mrg-cell.is-none{background:#6b7280}
+.mrg-note{font-size:12.5px;opacity:.75;margin:10px 0}
+.mrg-history ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.mrg-history button{width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line,#d9dee7);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.mrg-history button[aria-pressed="true"]{border-color:#2563eb}

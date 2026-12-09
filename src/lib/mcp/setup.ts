@@ -45,6 +45,7 @@ SEO Studio is a remote MCP server (HTTP): \`${mcpUrl}\`. Use the name \`seo-stud
 - **Claude on the web or desktop app:** you cannot add connectors from this chat, so don't run commands. Tell me to ${claude}. Then I approve access on the SEO Studio screen.
 - **Claude Code:** run \`claude mcp add --transport http --scope user seo-studio ${mcpUrl}\`. Check the installed version's help first.
 - **Cursor, VS Code, Gemini CLI and other agents:** check the agent's current documentation for adding a remote HTTP MCP server, then add the same address.
+- **Plugin with skills (recommended where supported):** Claude Code: \`/plugin marketplace add dhirajmistry98/seo-automation-platform\` then \`/plugin install seo-studio@seo-studio\`. Codex CLI: \`codex plugin marketplace add dhirajmistry98/seo-automation-platform\`, \`codex plugin add seo-studio@seo-studio\`, then \`codex mcp login seo-studio\`. Check the installed version's help first.
 - The direct MCP connector provides guided prompts. The installable SEO Studio plugin also includes workflow skills. If this client does not show them, use the connected tools with plain-language requests.
 
 ## 4. Sign in
@@ -138,3 +139,47 @@ export const PLUGIN_SKILLS: Array<[string, string]> = [
 
 export const PLUGIN_DOWNLOAD = "/downloads/seo-studio-plugin.zip";
 export const skillDownload = (name: string) => `/downloads/skills/${name}.zip`;
+
+export const PLUGIN_REPO = "dhirajmistry98/seo-automation-platform";
+
+/** Install and update commands per agent. Shown on /doc. Commands for Codex, Hermes and the skills CLI follow those tools' documented syntax and are not tested here. */
+export const AGENT_COMMANDS = {
+  claudeInstall: `/plugin marketplace add ${PLUGIN_REPO}\n/plugin install seo-studio@seo-studio`,
+  claudeUpdate: `/plugin marketplace update seo-studio\n/plugin update seo-studio@seo-studio\n/reload-plugins`,
+  codexInstall: `codex plugin marketplace add ${PLUGIN_REPO}\ncodex plugin add seo-studio@seo-studio\ncodex mcp login seo-studio`,
+  codexUpdate: `codex plugin marketplace upgrade seo-studio`,
+  hermesInstall: `hermes skills install ${PLUGIN_REPO}/plugins/seo-studio/skills/seo-coach`,
+  hermesUpdate: `hermes skills check\nhermes skills update seo-coach`,
+  skillsInstall: `npx skills add https://github.com/${PLUGIN_REPO}/tree/main/plugins/seo-studio/skills`,
+  skillsUpdate: `npx skills list\nnpx skills update seo-coach seo-audit`,
+} as const;
+
+export const CHECK_PROMPT = "Use SEO Studio to list my websites and run get_full_seo_review on one of them. Do not run anything else.";
+
+export function updatePrompt(mcpUrl: string) {
+  return `Update my SEO Studio skills in this agent. Keep my connection and my own edits.
+
+## 1. Find out how SEO Studio was installed
+
+- Identify this agent and its version.
+- Check whether SEO Studio came from a plugin marketplace, a skills tool, an uploaded skill zip, or only an MCP connection (${mcpUrl}). An MCP connection alone has no skill files to update.
+
+## 2. Update using the method that matches
+
+- **Claude Code plugin:** ${AGENT_COMMANDS.claudeUpdate.replaceAll("\n", "; ")}
+- **Codex plugin:** ${AGENT_COMMANDS.codexUpdate}. Then reload or restart Codex.
+- **Skills tool:** ${AGENT_COMMANDS.skillsUpdate.replaceAll("\n", "; ")}. Use the skill names I actually installed.
+- **Uploaded zips (Claude on the web):** tell me to download the new zips from ${siteOf(mcpUrl)}/mcp#skills and upload them under Customize > Skills. Do not replace files yourself.
+- **ChatGPT:** if I use the plugin, tell me to start a new chat. If I use a custom connection, tell me to open its details, select Refresh, then start a new chat.
+
+## 3. Be careful
+
+- Back up or warn me before replacing a skill I edited. Never discard my edits without asking.
+- Do not change MCP connection settings, sign-in or other integrations.
+
+## 4. Verify and finish
+
+- Start a new session if the agent needs one to load updated skills.
+- Confirm you can find the skill seo-coach. Then run list_websites. Both are free.
+- Reply in 100 words or fewer: what was updated, what I must do myself, and one thing to try next.`;
+}

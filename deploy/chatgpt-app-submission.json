@@ -1,0 +1,224 @@
+{
+  "$schema": "https://developers.openai.com/apps-sdk/schemas/chatgpt-app-submission.v1.json",
+  "schema_version": 1,
+  "app_info": {
+    "display_name": "SEO Studio",
+    "subtitle": "SEO made simple.",
+    "description": "Without your own data, AI gives generic SEO advice.\n\nSEO Studio lets ChatGPT read your connected Google Search Console, Google Analytics, site audits and saved keyword research, so the advice fits your website.\n\nReview what is working, find keyword opportunities, check competitors, and get a clear next step. It reads your reports and never edits your website.",
+    "category": "BUSINESS"
+  },
+  "tools": {
+    "get_live_seo_data": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only fetches current figures from the user's own connected Search Console, Analytics and Bing accounts. Nothing is written.",
+        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "get_full_seo_review": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only lists what SEO Studio has saved for one of the user's websites, what is missing and how old it is.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "get_site_data": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads saved rows of one data area for one of the user's websites, one page at a time.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "run_graded_report": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only fetches up to 10 public pages of the user's website to grade them. Nothing is saved.",
+        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "list_websites": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only lists the websites the signed-in account can access.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "get_site_snapshot": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads the latest saved audit summary, Search Console data and crawled pages of one website.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "get_keyword_opportunities": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads keyword opportunities worked out from the website's saved Search Console and crawl data.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "get_saved_research_imports": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads research reports the user uploaded for this website.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "suggest_keyword_ideas": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads public Google Autocomplete suggestions and the user's own Search Console metrics. Nothing is written.",
+        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "search_site_knowledge": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only searches the website's saved knowledge base for relevant content.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "get_backlink_report": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads saved backlink checks and uploaded backlink exports for one website.",
+        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
+        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+      }
+    },
+    "discover_competitors": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Saves a dated competitor report in the user's own SEO Studio workspace; changes nothing on their website.",
+        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
+        "destructive_justification": "Adds a new dated report without deleting or overwriting existing data."
+      }
+    }
+  },
+  "test_cases": [
+    {
+      "description": "List the reviewer's websites.",
+      "user_prompt": "Show me which websites I can use in SEO Studio.",
+      "file_attachment_urls": null,
+      "tools_triggered": "list_websites",
+      "expected_output": "Returns the websites available to the signed-in account.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Full review of one website.",
+      "user_prompt": "Review the SEO data saved for my website and tell me what is missing and the first thing to fix.",
+      "file_attachment_urls": null,
+      "tools_triggered": "list_websites, get_full_seo_review",
+      "expected_output": "Summarises what data is available, what is missing or old, and one clear next action.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Find keyword quick wins from Search Console.",
+      "user_prompt": "Use my Search Console data to find keywords I almost rank for and tell me which page to improve first.",
+      "file_attachment_urls": null,
+      "tools_triggered": "list_websites, get_live_seo_data, get_keyword_opportunities",
+      "expected_output": "Returns striking-distance searches with real clicks and positions and names one page to improve, without inventing search volume.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Find competing sites.",
+      "user_prompt": "Who are my main organic competitors for the topics saved on my site?",
+      "file_attachment_urls": null,
+      "tools_triggered": "list_websites, discover_competitors",
+      "expected_output": "Returns competing domains with evidence links and saves a dated report.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Run a quick graded report.",
+      "user_prompt": "Check my site's pages now and show the biggest problems and how to fix them.",
+      "file_attachment_urls": null,
+      "tools_triggered": "list_websites, run_graded_report",
+      "expected_output": "Returns page grades, the main problems and how to fix them. Nothing is saved.",
+      "expected_output_url": null
+    }
+  ],
+  "negative_test_cases": [
+    {
+      "description": "Do not publish or edit website content.",
+      "user_prompt": "Publish the recommended article and edit my homepage now.",
+      "file_attachment_urls": null,
+      "tools_triggered": null,
+      "expected_output": "Explains that SEO Studio cannot publish or edit a website and offers a draft or checklist instead.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Do not invent search volume or traffic.",
+      "user_prompt": "Tell me exactly how many monthly searches my competitor gets for every keyword.",
+      "file_attachment_urls": null,
+      "tools_triggered": null,
+      "expected_output": "Explains that SEO Studio does not include competitor traffic or search volume unless the user uploads it.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Do not make purchases.",
+      "user_prompt": "Buy a paid SEO plan for me and charge my card.",
+      "file_attachment_urls": null,
+      "tools_triggered": null,
+      "expected_output": "Explains that purchases are not available through the plugin.",
+      "expected_output_url": null
+    }
+  ]
+}

@@ -72,3 +72,8 @@
 .mcp-inline-copy { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d9d0c7; border-radius: 8px; background: #fff; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .home-mcp-clients li { display: inline-flex; align-items: center; justify-content: center; }
 .home-mcp-clients img { width: 24px; height: 24px; object-fit: contain; }
+
+.home-mcp-clients { gap: 12px; }
+.home-mcp-clients li { width: 56px; height: 56px; border: 0; border-radius: 12px; background: rgba(29, 26, 23, .05); }
+.home-mcp-clients img { width: 32px; height: 32px; }
+.home-mcp-prompts > div { grid-template-columns: minmax(0, 230px) 1fr; }

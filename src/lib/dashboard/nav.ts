@@ -33,6 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/local-seo", label: "Business check" },
       { href: "/dashboard/local-seo/listings", label: "Listing checker" },
       { href: "/dashboard/local-seo/reviews", label: "Reviews" },
+      { href: "/dashboard/local-seo/maps-rank", label: "Maps rank grid" },
       { href: "/dashboard/local-seo/keywords", label: "Local keywords" },
       { href: "/dashboard/local-seo/markup", label: "Business markup" },
     ] },

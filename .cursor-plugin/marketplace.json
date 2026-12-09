@@ -1,0 +1,16 @@
+{
+  "name": "seo-studio",
+  "owner": {
+    "name": "SEO Studio",
+    "url": "https://seostudio.vercel.app"
+  },
+  "description": "SEO Studio's plugin marketplace.",
+  "plugins": [
+    {
+      "name": "seo-studio",
+      "source": "./plugins/seo-studio",
+      "description": "Research keywords and competitors, review audits, and use your connected Search Console and Analytics data from your AI assistant.",
+      "category": "SEO"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # SEO Studio
 
-Use SEO Studio in ChatGPT, Codex, or Claude to understand your own search performance and decide what to improve next. The plugin includes twelve guided workflows for SEO audits, keyword research, competitor analysis, backlink review, local SEO, AI visibility, rankings, coaching, and reports.
+Use SEO Studio in ChatGPT, Codex, or Claude to understand your own search performance and decide what to improve next. The package includes one SEO Studio MCP app and twelve guided skills: AI prompt research, AI visibility audit, competitive landscape, competitor analysis, keyword clustering, keyword research, link prospecting, local SEO, SEO audit, SEO coach, SEO project setup, and SEO report.
 
 ## Guided workflows
 
@@ -10,16 +10,16 @@ Use SEO Studio in ChatGPT, Codex, or Claude to understand your own search perfor
 - **Keyword clustering** — group returned queries into page topics.
 - **Competitive landscape** — map competing search domains and shared topics.
 - **Competitor analysis** — compare one named competitor using available evidence.
-- **Backlink review** — inspect saved links and uploaded exports.
+- **Link prospecting** — qualify possible prospects from saved backlink and search evidence, and draft outreach when asked.
 - **Local SEO** — review listings, Business Profile, and reviews.
 - **AI visibility audit** — distinguish technical readiness from observed AI answers.
 - **AI prompt research** — propose questions and examine saved answer checks.
-- **Rank tracking review** — explain saved positions and comparable movements.
+- **SEO project setup** — prepare website, goal, market, competitor, and data-source context; review existing ranking evidence and direct users to the app for tracking changes.
 - **SEO report** — turn research into a concise report and action plan.
 
 ## Connect and use
 
-Install the plugin, connect its SEO Studio MCP server, and sign in to your SEO Studio account when prompted. Your account must have access to at least one website. Ask which pages need attention, what search queries are close to page one, or what your saved AI visibility checks show. The agent will use the available reports and explain when data is missing or old.
+Install the public plugin listing to receive all twelve skills, connect its SEO Studio MCP app, and sign in to your SEO Studio account when prompted. Your account must have access to at least one website. Ask which pages need attention, what search queries are close to page one, or what your saved AI visibility checks show. The agent will use the available reports and explain when data is missing or old. A private custom MCP connection exposes the app tools and prompts but does not install the skill package.
 
 ## Data and limits
 

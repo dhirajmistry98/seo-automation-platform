@@ -21,11 +21,11 @@ const skills = [
   ["keyword-clustering", "Keyword clustering", "Group returned search queries by topic and map them to existing or proposed pages."],
   ["competitive-landscape", "Competitive landscape", "Map saved competitors, shared search topics, and evidence-backed gaps."],
   ["competitor-analysis", "Competitor analysis", "Compare one competitor using the search and research evidence available to your account."],
-  ["backlink-review", "Backlink review", "Review saved backlink checks and uploaded exports with their source and date."],
+  ["link-prospecting", "Link prospecting", "Qualify possible prospects from saved backlink and search evidence; draft outreach only when asked."],
   ["local-seo", "Local SEO", "Review saved listings, Business Profile details, and available review information."],
   ["ai-visibility-audit", "AI visibility audit", "Separate technical AI search readiness from observed AI answers and citations."],
   ["ai-prompt-research", "AI prompt research", "Find customer questions to test and review saved AI answer checks."],
-  ["rank-tracking-review", "Rank tracking review", "Explain saved positions and movements while matching market, device, and period."],
+  ["seo-project-setup", "SEO project setup", "Prepare website, goals, market, competitors, and data-source context for SEO Studio workflows."],
   ["seo-report", "SEO report", "Turn available SEO evidence into a concise verdict and prioritized action plan."],
 ] as const;
 

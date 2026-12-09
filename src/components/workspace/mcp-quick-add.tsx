@@ -35,6 +35,6 @@ export function McpQuickAdd({ url, compact = false, guide = true }: { url: strin
     </div>
     {addressCopy !== "idle" && <p className="mcp-quick-note" role="status">{addressCopy === "copied" ? "Server address copied. Paste it into the connection form if needed." : <>Copy this server address into the connection form: <code>{url}</code></>}</p>}
     {!compact && (!links.chatgpt || !links.claude) && <p className="mcp-quick-note">Until a public listing is available, connect SEO Studio through a custom MCP connection. Clicking a setup button copies the server address. In ChatGPT, choose + → Add custom MCP server; in Claude, choose + Add → Add custom connector. Paste the address if the form is empty.</p>}
-    {!compact && guide && <Link className="mcp-quick-guide" href="/mcp">Setup guide <ArrowRight size={15} aria-hidden="true" /></Link>}
+    {!compact && guide && <Link className="mcp-quick-guide" href="/doc">Setup guide <ArrowRight size={15} aria-hidden="true" /></Link>}
   </div>;
 }

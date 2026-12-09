@@ -30,11 +30,11 @@ export function McpQuickAdd({ url, compact = false, guide = true }: { url: strin
   return <div className={`mcp-quick${compact ? " is-compact" : ""}`}>
     {!compact && <CopyButton className="mcp-quick-main" text={setupPrompt(url, links)} label="Copy setup prompt" done="Copied. Paste it into your AI agent" />}
     <div>
-      <a href={chatgptHref} target="_blank" rel="noopener noreferrer" onClick={copyAddress}><Image src="/codex.png" alt="" width={18} height={18} /> Add to ChatGPT</a>
-      <a href={claudeHref} target="_blank" rel="noopener noreferrer" onClick={copyAddress}><Image src="/claude.png" alt="" width={18} height={18} /> Add to Claude</a>
+      <a href={chatgptHref} target="_blank" rel="noopener noreferrer" onClick={links.chatgpt ? undefined : copyAddress}><Image src="/codex.png" alt="" width={18} height={18} /> {links.chatgpt ? "Add to ChatGPT" : "Set up in ChatGPT"}</a>
+      <a href={claudeHref} target="_blank" rel="noopener noreferrer" onClick={links.claude ? undefined : copyAddress}><Image src="/claude.png" alt="" width={18} height={18} /> {links.claude ? "Add to Claude" : "Connect to Claude"}</a>
     </div>
     {addressCopy !== "idle" && <p className="mcp-quick-note" role="status">{addressCopy === "copied" ? "Server address copied. Paste it into the connection form if needed." : <>Copy this server address into the connection form: <code>{url}</code></>}</p>}
-    {!compact && <p className="mcp-quick-note">Clicking copies the server address. In ChatGPT, choose + → Add custom MCP server; in Claude, choose + Add → Add custom connector. Paste the address if the form is empty.</p>}
+    {!compact && (!links.chatgpt || !links.claude) && <p className="mcp-quick-note">Until a public listing is available, connect SEO Studio through a custom MCP connection. Clicking a setup button copies the server address. In ChatGPT, choose + → Add custom MCP server; in Claude, choose + Add → Add custom connector. Paste the address if the form is empty.</p>}
     {!compact && guide && <Link className="mcp-quick-guide" href="/mcp">Setup guide <ArrowRight size={15} aria-hidden="true" /></Link>}
   </div>;
 }

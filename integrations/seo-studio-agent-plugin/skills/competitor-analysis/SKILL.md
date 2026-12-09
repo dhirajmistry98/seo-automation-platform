@@ -5,4 +5,17 @@ description: Use when the user names one competitor and wants an evidence-based 
 
 # Competitor analysis
 
-Start with the user's accessible site from `list_websites`; the competitor need not be an SEO Studio website. Call `get_full_seo_review`, then read `competitors`, `search_queries`, `pages`, and `research_imports` as needed. Use `discover_competitors` only if a fresh public Google comparison is requested; it saves a dated report. Compare the returned queries and evidence links with the user's own pages and positions. If the user uploaded competitor ranking or backlink exports, identify the provider and observation date. State clearly when the available evidence cannot establish a competitor's full keyword set, traffic, or backlink profile. Finish with one or two content opportunities supported by the comparison.
+## Goal
+
+Compare one named competitor with the user's own site and turn the evidence into a small number of useful actions.
+
+## Research
+
+1. Find the user's accessible website with `list_websites`; the competitor does not need to be an SEO Studio website. Ask for the competitor domain if it is unclear.
+2. Call `get_full_seo_review`. Read available `competitors`, `search_queries`, `pages`, and `research_imports` with `get_site_data`, following `hasMore` for relevant areas.
+3. Call `discover_competitors` only when the user asks for a fresh public Google comparison. It saves a dated report, so say that before using it.
+4. Compare returned query overlap and evidence links with the user's own pages. Identify the provider and date of any uploaded competitor ranking or backlink export. Do not mix those metrics with a different period or market.
+
+## Deliver
+
+Explain why the competitor was selected, where it appears in the evidence, and one or two content or page opportunities. Cite the returned URLs and dates. State when the data cannot establish its complete keyword set, exact traffic, backlink profile, or sales performance.

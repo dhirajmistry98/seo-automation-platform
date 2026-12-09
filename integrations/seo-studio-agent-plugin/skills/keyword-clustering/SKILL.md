@@ -5,4 +5,17 @@ description: Use when the user wants to group saved or researched keywords into 
 
 # Keyword clustering
 
-Call `list_websites`, `get_full_seo_review`, and then page through `search_queries`, `keyword_lists`, and `pages` with `get_site_data`. Use `get_keyword_opportunities` for known content gaps. Group only returned keywords by shared topic and likely intent; mark intent as an inference. Map a cluster to a crawled page when its URL and content fit, otherwise propose a new page. Note conflicting pages that target the same intent. Show source and date for every metric. This skill does not save tags or change pages; if the user wants to persist the plan, point them to Keyword Lists in SEO Studio.
+## Goal
+
+Organize actual search phrases into page topics, so each page has a clear purpose and nearby terms stay together.
+
+## Research
+
+1. Select a site with `list_websites` and call `get_full_seo_review`.
+2. Page through available `search_queries`, `keyword_lists`, and `pages` with `get_site_data`. Call `get_keyword_opportunities` for supported content gaps.
+3. Group returned phrases by topic and likely search intent. Mark intent labels as an inference from the words and site context.
+4. Map a cluster to an existing crawled page only when its URL and returned content fit. Otherwise propose a new page. Flag two pages targeting the same intent as a possible conflict, not a proven ranking problem.
+
+## Deliver
+
+Use a table with cluster, phrases, evidence and date, target page, and next action. Order clusters by the site's real impressions, positions, and business relevance when available. Do not invent search volume or difficulty. This connector cannot save tags or edit pages; direct the user to SEO Studio Keyword Lists if they want to persist the plan.

@@ -5,4 +5,17 @@ description: Use when the user asks about local listings, their Google Business 
 
 # Local SEO review
 
-Choose the website with `list_websites` and call `get_full_seo_review`. Read the available `local_listings`, `business_profile`, `business_profile_reviews`, and `business_profile_review_items` areas using `get_site_data`, following `hasMore`. Identify listing inconsistencies, incomplete profile details, and review themes from returned data. Quote dates and locations. If these areas are missing, explain how to connect Business Profile or run local checks in SEO Studio. Do not claim a live Maps ranking, nearby competitor count, or review response that the returned data does not show. This skill cannot edit the profile or reply to reviews.
+## Goal
+
+Review the business's saved local presence and give location-specific fixes supported by the returned data.
+
+## Research
+
+1. Select the website with `list_websites` and call `get_full_seo_review`.
+2. Read available `local_listings`, `business_profile`, `business_profile_reviews`, and `business_profile_review_items` with `get_site_data`, following `hasMore`.
+3. Compare business name, address, phone, categories, hours, and profile details only when the saved rows contain those fields. Summarize review themes from returned review text, separating praise from complaints.
+4. Record the location, provider, and observation date. If an area is missing, explain how to connect Business Profile or run the local check in SEO Studio.
+
+## Deliver
+
+Give the top three location-specific actions with the exact listing or profile field to inspect, evidence, and how the user can verify the fix. Do not claim a live Maps ranking, nearby competitor count, or posted review reply without returned evidence. This connector cannot edit the profile or reply to reviews.

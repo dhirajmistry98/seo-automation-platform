@@ -5,4 +5,17 @@ description: Use when the user asks how their site appears in AI answers or want
 
 # AI visibility audit
 
-Select the user's site with `list_websites`, call `get_full_seo_review`, and read the `ai_readiness`, `ai_engine_results`, and `ai_answers` areas with `get_site_data`. Distinguish a technical readiness score from an observed AI answer or citation. Report the engine, prompt, date, and evidence when the saved result provides them. Compare changes only across comparable saved runs. Recommend improvements to content clarity, structured data, or crawl access only when the audit evidence supports them. Never equate a readiness grade with actual brand mentions or promise future citations.
+## Goal
+
+Explain both how prepared the site is for AI discovery and what saved AI answer checks observed. These are different measurements.
+
+## Research
+
+1. Choose the user's website with `list_websites` and call `get_full_seo_review`.
+2. Read available `ai_readiness`, `ai_engine_results`, and `ai_answers` areas with `get_site_data`, following every `hasMore` page needed for the requested period.
+3. Record the date, engine, prompt, and cited source for each observed answer when returned. Identify readiness checks separately, including crawl access, rendered content, and structured data only where measured.
+4. Compare runs only when their prompts, engines, and periods are comparable. Mark a missing connection or absent run as missing evidence, never as a failed visibility result.
+
+## Deliver
+
+Start with a verdict that names the most important supported action. Show two small sections: technical readiness and observed AI answers. For each recommendation, include its exact source finding and affected page. Suggest content clarity, schema, or crawl fixes only when the saved audit supports them. Do not turn a readiness grade into a claimed citation, market share, or promise of future inclusion.

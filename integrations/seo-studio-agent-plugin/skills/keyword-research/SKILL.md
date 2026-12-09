@@ -5,9 +5,18 @@ description: Use when the user asks for keyword ideas, search queries, content o
 
 # Keyword research
 
-1. Select an accessible domain with `list_websites` and call `get_keyword_opportunities` and `get_full_seo_review`.
-2. Read the full `search_queries` and `keyword_lists` areas with `get_site_data` if available. For seed phrases, call `suggest_keyword_ideas`; Google Autocomplete ideas are suggestions, not measured search volume.
-3. If the user uploaded keyword exports, call `get_saved_research_imports` and identify their source and observation date.
-4. Group candidate terms by topic and page intent. Prioritize real Search Console impressions, current position, and content gaps. Quote volume or difficulty only when an uploaded source actually provides it.
+## Goal
 
-Return a small table of phrase, evidence, suggested page, and next action. Do not claim that a suggestion already ranks or that a keyword has a specific monthly volume without supporting data.
+Find keyword opportunities grounded in the site's own search performance and clearly label unmeasured ideas.
+
+## Research
+
+1. Select an accessible domain with `list_websites`; ask which site to use if the request is ambiguous.
+2. Call `get_keyword_opportunities` and `get_full_seo_review`. Page through available `search_queries` and `keyword_lists` with `get_site_data`.
+3. For user supplied seed phrases, call `suggest_keyword_ideas`. Google Autocomplete returns suggestions, not monthly search volume or evidence that the site ranks.
+4. If keyword exports exist, call `get_saved_research_imports`. Name the provider and observation date before quoting volume or difficulty from those rows.
+5. Group terms by topic and likely page intent. Prioritize real Search Console impressions, current average position, and content gaps; mark intent and likely benefit as inferences.
+
+## Deliver
+
+Return a small table of phrase, measured evidence or idea source, suitable page, and next action. Add the report period and the most important missing data. Never turn Autocomplete suggestions into measured demand or imply that one average position is a fixed daily rank.

@@ -5,4 +5,17 @@ description: Use when the user asks who competes with their website in search or
 
 # Competitive landscape
 
-Choose the user's website with `list_websites`. Read saved `competitors`, `search_queries`, and uploaded `research_imports` through `get_full_seo_review` and `get_site_data`. If the user asks for a current search comparison, call `discover_competitors` using the site's market; tell the user it searches public Google results and saves a dated report in SEO Studio. Explain why each domain appears, citing the returned search evidence. Distinguish direct business rivals from domains that merely rank for the same query. Do not invent competitor traffic, backlink totals, or market share.
+## Goal
+
+Map the domains that compete for the user's search topics and identify the clearest content gaps.
+
+## Research
+
+1. Select the user's website with `list_websites`. Call `get_full_seo_review` and read available `competitors`, `search_queries`, and `research_imports` pages with `get_site_data`.
+2. If the user requests a current comparison, call `discover_competitors` for the site's market. Tell the user this searches public Google results and saves a dated report in SEO Studio.
+3. For each candidate, record the specific query or evidence link that explains its presence. Distinguish a direct business rival from an information site, marketplace, or other domain that shares a search result.
+4. Compare only overlapping observed topics. Treat uploaded exports according to their named provider and date.
+
+## Deliver
+
+Show a short competitor table with domain, type, evidence, shared topic, and recommended response. Identify one or two gaps that the user's site can address. Do not invent organic traffic, total ranking keywords, backlink totals, or market share; the connector does not have a complete competitor index.

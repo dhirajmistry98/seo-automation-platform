@@ -5,9 +5,17 @@ description: Use when the user asks for an SEO audit, technical issues, page hea
 
 # SEO audit
 
-1. Call `list_websites` and use only a website the account can access. Ask which website if several fit.
-2. Call `get_live_seo_data` and `get_full_seo_review`. Read all remaining `audits`, `issues`, `pages`, `pagespeed`, and `ai_readiness` rows with `get_site_data` when an area reports `more=true`.
-3. If the user explicitly wants a fresh check, call `run_graded_report` for the selected domain. It checks at most ten live pages and does not save a crawl.
-4. Choose one or two fixes using returned severity, affected URLs, and search evidence. Give the exact page and change, explain why it matters, and separate measured results from an inference.
+## Goal
 
-State the observation dates and missing sources. Do not claim a complete crawl or promise a ranking. For a durable site audit, direct the user to SEO Studio's Site Audit page.
+Find the first one or two SEO fixes worth making on a website, using actual page and search evidence.
+
+## Before recommending
+
+1. Call `list_websites` and use only a website the account can access. Ask which website if several fit.
+2. Call `get_live_seo_data` and `get_full_seo_review`. Read the relevant remaining `audits`, `issues`, `pages`, `pagespeed`, and `ai_readiness` rows with `get_site_data` when an area reports `more=true`.
+3. If the user requests a fresh check, call `run_graded_report` for the selected domain. It checks at most ten live pages and does not save a crawl. Distinguish its result from any older saved audit.
+4. Rank possible fixes using returned severity, affected URLs, and search evidence. Do not use a generic checklist to override a more consequential measured issue.
+
+## Deliver
+
+Start with a one-sentence verdict. Give one or two actions with the exact affected page, change to make, evidence and date, and a way to verify the fix. Explain missing sources and stale data. Do not claim a complete crawl or promise a ranking. For a durable full-site audit, direct the user to SEO Studio's Site Audit page.

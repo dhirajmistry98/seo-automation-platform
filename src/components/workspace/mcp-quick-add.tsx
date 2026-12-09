@@ -1,22 +1,32 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
-import { Check, Copy, Sparkles } from "lucide-react";
-import { claudeAddLink, setupPrompt } from "@/lib/mcp/setup";
+import { ArrowRight, Check, Copy, Sparkles, MessageSquare } from "lucide-react";
+import { claudeAddLink, listings, setupPrompt } from "@/lib/mcp/setup";
 
-/** One-click ways to connect: open Claude's add-connector dialog, copy the setup prompt, or copy the address for ChatGPT. */
-export function McpQuickAdd({ url, compact = false }: { url: string; compact?: boolean }) {
-  const [copied, setCopied] = useState("");
+/** Copies text and shows a short confirmation. */
+export function CopyButton({ text, label, done, className }: { text: string; label: string; done: string; className?: string }) {
+  const [state, setState] = useState<"idle" | "done" | "blocked">("idle");
+  return <>
+    <button type="button" className={className} onClick={async () => {
+      try { await navigator.clipboard.writeText(text); setState("done"); window.setTimeout(() => setState("idle"), 1800); } catch { setState("blocked"); }
+    }}>{state === "done" ? <Check size={16} /> : <Copy size={16} />}{state === "done" ? done : label}</button>
+    {state === "blocked" && <small role="status">Your browser blocked copying. Select the text on the page instead.</small>}
+  </>;
+}
+
+/** Connect buttons: copy the setup prompt, add to ChatGPT, add to Claude. Listing links are used once they exist. */
+export function McpQuickAdd({ url, compact = false, guide = true }: { url: string; compact?: boolean; guide?: boolean }) {
   if (!url) return <p className="mcp-quick-note">Set NEXT_PUBLIC_APP_URL to show the connection buttons.</p>;
-  const copy = async (text: string, label: string) => {
-    try { await navigator.clipboard.writeText(text); setCopied(label); window.setTimeout(() => setCopied(""), 1800); }
-    catch { setCopied("blocked"); }
-  };
+  const links = listings();
+  const chatgptHref = links.chatgpt ?? "/mcp#chatgpt";
+  const claudeHref = links.claude ?? claudeAddLink(url);
   return <div className={`mcp-quick${compact ? " is-compact" : ""}`}>
-    {!compact && <button type="button" className="mcp-quick-main" onClick={() => void copy(setupPrompt(url), "prompt")}>{copied === "prompt" ? <Check size={16} /> : <Copy size={16} />}{copied === "prompt" ? "Copied. Paste it into your AI agent" : "Copy setup prompt"}</button>}
+    {!compact && <CopyButton className="mcp-quick-main" text={setupPrompt(url, links)} label="Copy setup prompt" done="Copied. Paste it into your AI agent" />}
     <div>
-      <a href={claudeAddLink(url)} target="_blank" rel="noopener noreferrer"><Sparkles size={15} aria-hidden="true" /> Add to Claude</a>
-      <button type="button" onClick={() => void copy(url, "url")}>{copied === "url" ? <Check size={15} /> : <Copy size={15} />}{copied === "url" ? "Address copied" : "Copy address for ChatGPT"}</button>
+      {links.chatgpt ? <a href={chatgptHref} target="_blank" rel="noopener noreferrer"><MessageSquare size={15} aria-hidden="true" /> Add to ChatGPT</a> : <Link href={chatgptHref}><MessageSquare size={15} aria-hidden="true" /> Add to ChatGPT</Link>}
+      <a href={claudeHref} target="_blank" rel="noopener noreferrer"><Sparkles size={15} aria-hidden="true" /> Add to Claude</a>
     </div>
-    {copied === "blocked" && <small role="status">Your browser blocked copying. Select the address in the box below instead.</small>}
+    {!compact && guide && <Link className="mcp-quick-guide" href="/mcp">Setup guide <ArrowRight size={15} aria-hidden="true" /></Link>}
   </div>;
 }

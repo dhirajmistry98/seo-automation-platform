@@ -23,5 +23,9 @@ test("mcp page: the Claude link carries the name and the encoded address", () =>
   assert.equal(link.origin + link.pathname, "https://claude.ai/customize/connectors");
   assert.equal(link.searchParams.get("modal"), "add-custom-connector");
   assert.equal(link.searchParams.get("connectorUrl"), "https://example.com/api/mcp");
-  assert.match(setupPrompt("https://example.com/api/mcp"), /never ask me to paste it/);
+  const prompt = setupPrompt("https://example.com/api/mcp");
+  assert.match(prompt, /never in chat/);
+  assert.match(prompt, /claude mcp add --transport http --scope user seo-studio https:\/\/example\.com\/api\/mcp/);
+  assert.match(prompt, /https:\/\/example\.com\/mcp#chatgpt/);
+  assert.match(setupPrompt("https://example.com/api/mcp", { chatgpt: "https://chatgpt.com/plugins/x" }), /plugins\/x/);
 });

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "seo-studio": {
+      "type": "http",
+      "url": "https://seostudio.vercel.app/api/mcp"
+    }
+  }
+}

@@ -104,18 +104,37 @@ export const MCP_PROMPTS = [
   { name: "seo_report", title: "SEO report", description: "Summarize a site's evidence in a client-ready report.", text: (domain: string) => `For ${domainOf(domain)}, call get_live_seo_data and get_full_seo_review, then read needed areas with get_site_data. Write a concise verdict, evidence table with dates, and prioritized actions. If this client can create an HTML file, use inline CSS and no external requests. The MCP server cannot save generated HTML into SEO Studio; do not claim it did. ${DATA_RULES}` },
 ] as const;
 
-/** One line per tool for the public page. A test keeps this in step with the server. */
-export const MCP_TOOL_SUMMARY: Array<[string, string]> = [
-  ["get_live_seo_data", "Live Google Search Console, Analytics and Bing figures"],
-  ["get_full_seo_review", "Everything saved for a website, what is missing and how old it is"],
-  ["get_site_data", "Every row of one saved data area, page by page"],
-  ["run_graded_report", "Check up to 10 live pages and grade them"],
-  ["list_websites", "The websites your account can read"],
-  ["get_site_snapshot", "Latest audit summary, search data and crawled pages"],
-  ["get_keyword_opportunities", "Quick wins and content gaps from your own search data"],
-  ["get_saved_research_imports", "Uploaded keyword, ranking, backlink and trend files"],
-  ["suggest_keyword_ideas", "Google Autocomplete ideas with your Search Console numbers"],
-  ["search_site_knowledge", "Search your saved site knowledge"],
-  ["get_backlink_report", "Saved backlink checks and uploaded exports"],
-  ["discover_competitors", "Find competitors in live Google results and save a dated report"],
+/** One line per tool for the public page. `write` means it saves something. A test keeps this in step with the server. */
+export const MCP_TOOL_SUMMARY: Array<[string, string, "read" | "write"]> = [
+  ["get_live_seo_data", "Live Google Search Console, Analytics and Bing figures", "read"],
+  ["get_full_seo_review", "Everything saved for a website, what is missing and how old it is", "read"],
+  ["get_site_data", "Every row of one saved data area, page by page", "read"],
+  ["run_graded_report", "Check up to 10 live pages and grade them", "read"],
+  ["list_websites", "The websites your account can read", "read"],
+  ["get_site_snapshot", "Latest audit summary, search data and crawled pages", "read"],
+  ["get_keyword_opportunities", "Quick wins and content gaps from your own search data", "read"],
+  ["get_saved_research_imports", "Uploaded keyword, ranking, backlink and trend files", "read"],
+  ["suggest_keyword_ideas", "Google Autocomplete ideas with your Search Console numbers", "read"],
+  ["search_site_knowledge", "Search your saved site knowledge", "read"],
+  ["get_backlink_report", "Saved backlink checks and uploaded exports", "read"],
+  ["discover_competitors", "Find competitors in live Google results and save a dated report", "write"],
 ];
+
+/** The skills in the downloadable plugin (plugins/seo-studio/skills). A test keeps this in step with the folders. */
+export const PLUGIN_SKILLS: Array<[string, string]> = [
+  ["ai-prompt-research", "Find the questions people ask about a market and which sites AI answers cite."],
+  ["ai-visibility-audit", "Audit how a brand shows up in AI answers and what to change."],
+  ["competitive-landscape", "Map market leaders, winning content themes and strategic gaps."],
+  ["competitor-analysis", "Analyse one competitor's organic footprint, content and gaps."],
+  ["keyword-clustering", "Cluster keywords by intent and map them to existing or new pages."],
+  ["keyword-research", "Discover and prioritise keyword opportunities from your own data."],
+  ["link-prospecting", "Find link prospects and draft outreach."],
+  ["local-seo", "Audit a Google Business Profile and local competitors."],
+  ["seo-audit", "Audit technical and on-page SEO and report the few fixes that matter."],
+  ["seo-coach", "A friendly coach that explains workflows and recommends next steps."],
+  ["seo-project-setup", "Interview you about the website and save its goals and context."],
+  ["seo-report", "Create a branded, standalone SEO report."],
+];
+
+export const PLUGIN_DOWNLOAD = "/downloads/seo-studio-plugin.zip";
+export const skillDownload = (name: string) => `/downloads/skills/${name}.zip`;

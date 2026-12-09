@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:routes": "tsx --import ./tests/support/register.mjs --test tests/routes/*.test.mjs"
+    "test:routes": "tsx --import ./tests/support/register.mjs --test tests/routes/*.test.mjs",
+    "build:plugins": "node scripts/build-plugins.mjs"
   },
   "dependencies": {
     "@auth/mongodb-adapter": "^3.11.3",

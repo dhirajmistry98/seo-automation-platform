@@ -1,0 +1,50 @@
+{
+  "name": "seo-studio",
+  "version": "1.2.0",
+  "description": "Research keywords and competitors, audit sites, check AI visibility, and use your connected Search Console and Analytics data from your AI assistant.",
+  "author": {
+    "name": "SEO Studio",
+    "url": "https://seostudio.vercel.app"
+  },
+  "homepage": "https://seostudio.vercel.app",
+  "repository": "https://github.com/dhirajmistry98/seo-automation-platform",
+  "keywords": [
+    "seo",
+    "keyword-research",
+    "serp",
+    "site-audit",
+    "backlinks",
+    "search-console",
+    "local-seo",
+    "ai-visibility",
+    "competitor-analysis"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "SEO Studio",
+    "shortDescription": "SEO made simple.",
+    "longDescription": "Get found on Google and recommended by AI.\n\nWith the SEO Studio plugin, your AI assistant can use your own Search Console, Analytics, audit and keyword data to give advice tailored to your website.\n\nResearch keywords, analyse competitors, review technical audits and check AI visibility, then get a clear report with one next action.",
+    "developerName": "SEO Studio",
+    "category": "Productivity",
+    "capabilities": [
+      "Keyword research",
+      "Competitor analysis",
+      "Site audits",
+      "Search Console"
+    ],
+    "websiteURL": "https://seostudio.vercel.app",
+    "privacyPolicyURL": "https://seostudio.vercel.app/privacy",
+    "termsOfServiceURL": "https://seostudio.vercel.app/terms",
+    "supportURL": "https://seostudio.vercel.app/support",
+    "defaultPrompt": [
+      "Research keywords for my site and shortlist the best opportunities.",
+      "Audit my site and give me a one-page report with a single next action.",
+      "Which pages are losing clicks in Search Console and why?",
+      "Who are my top organic competitors and what do they rank for that I don't?",
+      "Suggest questions to track in AI answers for my business."
+    ],
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
+  }
+}

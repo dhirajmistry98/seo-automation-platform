@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, claudeAddLink, setupPrompt } from "../../src/lib/mcp/setup.ts";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, PLUGIN_SKILLS, claudeAddLink, setupPrompt } from "../../src/lib/mcp/setup.ts";
 import mcpRoute from "../../src/app/api/mcp/route.ts";
 
 const route = readFileSync(new URL("../../src/app/api/mcp/route.ts", import.meta.url), "utf8");
@@ -40,4 +40,23 @@ test("mcp page: the Claude link carries the name and the encoded address", () =>
   assert.match(prompt, /https:\/\/chatgpt\.com\/plugins/);
   assert.match(prompt, /Add custom MCP server/);
   assert.match(setupPrompt("https://example.com/api/mcp", { chatgpt: "https://chatgpt.com/plugins/x" }), /plugins\/x/);
+});
+
+const plugin = new URL("../../plugins/seo-studio/", import.meta.url);
+
+test("plugin: the skill list matches the folders, and each skill has a zip", () => {
+  const folders = readdirSync(new URL("skills/", plugin)).sort();
+  assert.deepEqual(PLUGIN_SKILLS.map(([name]) => name).sort(), folders);
+  for (const name of folders) assert.ok(existsSync(new URL(`../../public/downloads/skills/${name}.zip`, import.meta.url)), `${name}.zip missing: run npm run build:plugins`);
+  assert.ok(existsSync(new URL("../../public/downloads/seo-studio-plugin.zip", import.meta.url)));
+});
+
+test("plugin: skills document the real tools and never the removed OpenSEO catalog", () => {
+  const reference = readFileSync(new URL("skills/seo-audit/references/seo-studio-tools.md", plugin), "utf8");
+  for (const [name] of MCP_TOOL_SUMMARY) assert.ok(reference.includes(`\`${name}\``), `${name} missing from the plugin tool list`);
+  for (const skill of PLUGIN_SKILLS) {
+    const text = readFileSync(new URL(`skills/${skill[0]}/SKILL.md`, plugin), "utf8");
+    assert.doesNotMatch(text, /no SEO Studio API or MCP endpoint has been verified/);
+  }
+  assert.equal(JSON.parse(readFileSync(new URL(".mcp.json", plugin), "utf8")).mcpServers["seo-studio"].url, "https://seostudio.vercel.app/api/mcp");
 });

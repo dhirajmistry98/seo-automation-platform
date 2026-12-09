@@ -1,0 +1,6 @@
+interface:
+  display_name: "Keyword Clustering"
+  short_description: "Cluster keywords by intent and map them to pages"
+  icon_small: "./assets/logo.png"
+  icon_large: "./assets/logo.png"
+  brand_color: "#101010"

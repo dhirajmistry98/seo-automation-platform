@@ -31,6 +31,11 @@ export function lengthClass(query: string): "short" | "long-tail" {
   return normalizeQuery(query).split(" ").filter(Boolean).length >= 3 ? "long-tail" : "short";
 }
 
+/** True when the words themselves ask for information, not merely when nothing else matched. */
+export function asksForInformation(query: string) {
+  return INFORMATIONAL.test(normalizeQuery(query)) || isQuestion(query);
+}
+
 /** Rule-based intent. `brandTerms` are the site's own names; queries containing them are navigational. */
 export function classifyIntent(query: string, brandTerms: string[] = []): Intent {
   const text = normalizeQuery(query);

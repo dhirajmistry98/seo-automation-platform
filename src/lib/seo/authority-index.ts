@@ -1,4 +1,4 @@
-export const AUTHORITY_INDEX_VERSION = "authority-v1";
+export const AUTHORITY_INDEX_VERSION = "authority-v2";
 
 export const AUTHORITY_WEIGHTS = {
   backlinkStrength: 30,
@@ -27,13 +27,14 @@ export function calculateAuthorityIndex(input: AuthorityInput) {
   const referringDomains = backlinks ? count(backlinks.referring_domains) : null;
   const referringIps = backlinks ? count(backlinks.referring_ips) : null;
   const spamScore = backlinks ? count(backlinks.backlinks_spam_score) : null;
-  if (referringDomains === null) missing.push("backlink data (run a backlinks report)");
+  if (referringDomains === null) missing.push("a backlink file (import one on the Research page)");
   if (!rows?.length || !rows.some((row) => count(row.clicks) !== null)) missing.push("Google Search Console query report with clicks");
   if (!pages?.length) missing.push("completed website crawl");
 
   const primaryKeywords = [...new Set((input.primaryKeywords ?? []).map((keyword) => keyword.trim().toLowerCase()).filter(Boolean))].slice(0, 30);
-  if (!primaryKeywords.length) missing.push("primary keywords in website settings");
-  if (referringIps === null && spamScore === null) missing.push("link profile quality signals");
+  const optional: string[] = [];
+  if (!primaryKeywords.length) optional.push("primary keywords in website settings");
+  if (referringIps === null && spamScore === null) optional.push("link quality signals (referring IPs or spam score)");
 
   const backlinkStrength = referringDomains === null ? null : logarithmic(referringDomains, 10_000);
   const clicks = rows?.some((row) => count(row.clicks) !== null)
@@ -72,6 +73,7 @@ export function calculateAuthorityIndex(input: AuthorityInput) {
     confidence: clamp(observedWeight * (rows?.length ? Math.min(1, rows.length / 25) : 0) * (pages?.length ? Math.min(1, pages.length / 5) : 0)),
     components,
     missing,
+    optional,
     inputs: { referringDomains, referringIps, backlinksSpamScore: spamScore, searchQueryRows: rows?.length ?? 0, searchClicks: clicks, crawledPages: pages?.length ?? 0, primaryKeywords: primaryKeywords.length },
   };
 }

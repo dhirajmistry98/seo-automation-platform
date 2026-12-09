@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ColumnChart, DonutChart, MiniArea, RingScore } from "@/components/workspace/charts";
+import { McpBanner } from "@/components/workspace/mcp-banner";
 import { SearchConsoleAutoSync } from "@/components/workspace/search-console-autosync";
 import { type ExplorerTab } from "@/components/workspace/trend-explorer";
 import { OverviewTrends } from "@/components/workspace/overview-trends";
@@ -66,7 +67,9 @@ export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: 
   const topTenKeywords = search?.queries.filter((row) => row.position <= 10).length ?? 0;
   const keywordRows = (search?.queries ?? []).slice().sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10).map((row) => ({ keyword: row.query, clicks: row.clicks, impressions: row.impressions, ctr: row.impressions ? row.clicks / row.impressions : 0, position: row.position }));
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
+  const mcpUrl = process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/mcp` : "";
   return <div className="sx">
+    <McpBanner url={mcpUrl} />
     {searchNeedsRefresh && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} refreshKey={latestSearchDate} canConnect={canConnect} />}
     <section className="sx-kpis" aria-label="Key metrics">
       <div className="sx-kpi"><span>Organic traffic</span><Link className="sx-big sx-big-link" href={searchHref}><b>{search ? fmt(search.clicks, 0) : "—"}</b>{signed(clicksTrend(history))}</Link>{search ? <><Row name="Organic keywords" value={search.keywords >= 250 ? "250+" : fmt(search.keywords, 0)} href={searchHref} /><MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /><p className="sx-hint">{updated(search.fetchedAt)}</p></> : <p className="sx-hint">Connect Search Console</p>}</div>

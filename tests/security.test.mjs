@@ -269,18 +269,22 @@ test("Auth.js user formatting safely ignores legacy string userId fields", () =>
 test("Authority Index requires real source data and does not use SEO Health scores", () => {
   const empty = calculateAuthorityIndex({});
   assert.equal(empty.score, null);
-  assert.ok(empty.missing.includes("backlink data (run a backlinks report)"));
+  assert.ok(empty.missing.includes("a backlink file (import one on the Research page)"));
   const complete = calculateAuthorityIndex({
     backlinks: { referring_domains: 80, referring_ips: 60, backlinks_spam_score: 18 },
     searchQueries: [{ keys: ["seo audit software"], clicks: 150 }, { keys: ["website audit"], clicks: 40 }],
     pages: [{ finalUrl: "https://example.com/", status: 200, robots: "", healthScore: { score: 0 } }, { finalUrl: "http://example.com/about", status: 200, robots: "", healthScore: { score: 100 } }],
     primaryKeywords: ["seo audit", "website audit"],
   });
-  assert.equal(complete.version, "authority-v1");
+  assert.equal(complete.version, "authority-v2");
   assert.ok(complete.score !== null && complete.score >= 0 && complete.score <= 100);
   assert.equal(complete.components.topicalCoverage, 100);
   assert.equal(complete.components.technicalTrust, 50);
   assert.ok(complete.confidence < 100);
+  const fileOnly = calculateAuthorityIndex({ backlinks: { referring_domains: 80 }, searchQueries: [{ keys: ["chair"], clicks: 10 }], pages: [{ url: "https://example.com/", status: 200 }] });
+  assert.ok(typeof fileOnly.score === "number");
+  assert.equal(fileOnly.components.linkProfileQuality, null);
+  assert.equal(fileOnly.optional.length, 2);
 });
 
 test("account deletion revokes the current and every active JWT session", async () => {

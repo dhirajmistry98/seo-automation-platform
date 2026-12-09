@@ -489,7 +489,7 @@ export function SiteFooter({ updated }: { updated?: string } = {}) {
   const groups = [
     { title: "Explore", links: [["Home", "/#home"], ["Features", "/#features"], ["Marketplace", "/#marketplace"], ["Integrations", "/#integrations"], ["FAQ", "/#faq"]] },
     { title: "Products", links: [["SEO Application", "/#application"], ["WordPress Plugin", "/#wordpress"], ["Influencer Marketing", "/#marketplace"], ["Expert Services", "/#marketplace"]] },
-    { title: "Learn", links: [["Blog", "/blog"], ["Graded report", "/free-seo-report"], ["Practical guide", "/guide"], ["Get started", "/guide#first-steps"]] },
+    { title: "Learn", links: [["Blog", "/blog"], ["Graded report", "/free-seo-report"], ["Practical guide", "/guide"], ["Get started", "/guide#first-steps"], ["Use in Claude or ChatGPT", "/mcp"]] },
     ...(SOCIAL_PROFILES.length ? [{ title: "Follow", links: SOCIAL_PROFILES.map((profile) => [profile.label, profile.url]) }] : []),
     { title: "Account", links: [["Sign in", ROUTES.signIn], ["Create account", ROUTES.signIn], ["Terms and Conditions", "/terms"], ["Privacy Policy", "/privacy"]] },
   ];

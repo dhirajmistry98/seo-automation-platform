@@ -53,7 +53,7 @@ export function AuthorityIndexCard({ domain, initialHistory }: { domain: string;
     <div className="authority-index-layout">
       <div className="authority-index-summary">
         <span className="authority-index-number">{latest ? latest.score : "—"}<small>{latest ? "/ 100" : "No score yet"}</small></span>
-        <p>{latest ? `Confidence ${latest.confidence}/100 · ${new Date(latest.calculatedAt).toLocaleString()} · ${latest.version}` : "Run a backlink summary, a Search Console query report, and an audit first. Add primary keywords in website settings."}</p>
+        <p>{latest ? `Confidence ${latest.confidence}/100 · ${new Date(latest.calculatedAt).toLocaleString()} · ${latest.version}` : "Import a backlink file, run a Search Console query report and run an audit first. Primary keywords in website settings make it more complete."}</p>
         <button type="button" onClick={calculate} disabled={busy}>{busy ? <><LoaderCircle size={15} className="research-spinner" /> Calculating…</> : <><Activity size={15} /> Calculate from saved data</>}</button>
         {message && <p role={missing.length ? "alert" : "status"} className={missing.length ? "research-error" : "research-success"}>{message}</p>}
         {missing.length > 0 && <ul className="authority-index-missing">{missing.map((item) => <li key={item}>{item}</li>)}</ul>}

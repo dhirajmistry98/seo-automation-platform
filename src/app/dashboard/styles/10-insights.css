@@ -253,3 +253,27 @@
 .cp-list small { display: block; margin-top: 3px; color: var(--report-muted); font-size: 12px; overflow-wrap: anywhere; }
 .cp-list-score { font-size: 15px; font-weight: 650; }
 .cp-list-note { margin: 0; border-top: 1px solid var(--report-line); padding: 9px 14px; }
+
+/* ── Domain overview sections ── */
+.dom-refresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 4px; color: #6f665e; font-size: 12.5px; }
+.dom-refresh button { border: 1px solid #ff6a00; border-radius: 9px; background: transparent; padding: 6px 12px; color: #c2410c; font: inherit; font-weight: 600; cursor: pointer; }
+.dom-refresh button:focus-visible { outline: 2px solid #ff6a00; outline-offset: 2px; }
+.dom-refresh p { flex-basis: 100%; margin: 0; }
+.dom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; gap: 14px; margin-top: 10px; }
+.dom-card.is-full { grid-column: 1 / -1; }
+.dom-card header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+.dom-card h4 { margin: 0; font-size: 14px; }
+.dom-card header small { color: #8a8178; font-size: 11.5px; }
+.gin-table.dom-table th, .gin-table.dom-table td { padding: 9px 10px; vertical-align: middle; }
+.gin-table.dom-table td { max-width: none; overflow-wrap: break-word; }
+.gin-table.dom-table .is-num { width: 1%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dom-path { display: block; max-width: min(56vw, 520px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dom-tag { display: inline-block; border-radius: 999px; background: rgba(120, 113, 108, .14); padding: 2px 9px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.dom-tag.is-navigational { background: rgba(124, 58, 237, .15); }
+.dom-tag.is-transactional { background: rgba(22, 163, 74, .17); }
+.dom-tag.is-commercial { background: rgba(234, 179, 8, .22); }
+.dom-tag.is-informational { background: rgba(37, 99, 235, .15); }
+.dom-bar { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.dom-bar > span { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: rgba(120, 113, 108, .16); }
+.dom-bar i { display: block; height: 100%; background: #ff6a00; }
+.dom-bar b { min-width: 44px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }

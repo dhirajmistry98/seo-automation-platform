@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, KeyRound, LoaderCircle, RotateCcw, ShieldCheck, Unplug } from "lucide-react";
 import { McpGuide } from "./mcp-guide";
+import { McpQuickAdd } from "./mcp-quick-add";
 import { McpDataChecklist } from "./mcp-data-checklist";
 
 type Connection = { clientId: string; name: string; connectedAt: string | null; lastUsedAt: string | null };
@@ -88,6 +89,7 @@ export function McpAccessCard({ websites = [] }: { websites?: string[] }) {
     </header>
     <p className="integration-mcp-copy">Use the remote MCP server to let a supported AI client read saved SEO reports, search your site knowledge and discover competitors from live Google results.</p>
     <p className="integration-mcp-scope"><ShieldCheck size={15} aria-hidden="true" /> Access follows your current website permissions. The AI can’t change site content or integration settings. Running competitor discovery saves its dated report.</p>
+    <McpQuickAdd url={endpoint} />
     <div className="mcp-step">
       <h3>Claude or ChatGPT</h3>
       <p>Add a custom connector, name it <b>SEO Studio</b>, paste this address, then press <b>Allow</b>. No key needed.</p>

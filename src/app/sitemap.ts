@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${origin}/free-seo-check`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${origin}/free-seo-report`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${origin}/guide`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${origin}/mcp`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${origin}/blog`, changeFrequency: "weekly", priority: 0.9 },
     ...BLOG_POSTS.map((post) => ({
       url: `${origin}/blog/${post.slug}`,

@@ -5,8 +5,10 @@ import { loadSiteOverview } from "@/lib/seo/site-overview-data";
 import { anchorSummary, backlinkTotals, positioning, type AnchorRow, type BacklinkRow, type OverviewRow } from "@/lib/seo/domain-report";
 import type { MentionSummary } from "@/lib/ai/visibility/metrics";
 import { DomainSections } from "@/components/workspace/domain-sections";
-import { intentSummary, linkSummary, type LinkRow } from "@/lib/seo/domain-sections";
-import { classifyIntent } from "@/lib/seo/keyword-strategy";
+import { DomainRefresh, SaveAuthority } from "@/components/workspace/domain-refresh";
+import { intentSummary, linkSummary, queryIntent, type LinkRow } from "@/lib/seo/domain-sections";
+import { rankingDistribution } from "@/lib/seo/site-overview";
+import { loadAuthority } from "@/lib/seo/authority-data";
 import { topCitedSources, type CheckResult } from "@/lib/ai/visibility/check";
 import { isExcludedCompetitor } from "@/lib/seo/competitor-discovery";
 
@@ -33,7 +35,7 @@ function PositioningMap({ points, own }: { points: ReturnType<typeof positioning
 export async function DomainReport({ db, site }: { db: Db; site: { organizationId?: unknown; domain: string } }) {
   const scope = { organizationId: site.organizationId, websiteDomain: site.domain } as never;
   const research = (kind: string, extra: object = {}) => db.collection("seo_research_reports").find({ ...(scope as object), kind, ...extra } as never).sort({ fetchedAt: -1 }).limit(50);
-  const [overview, backlinkReport, trendReports, pageReport, aiRun, authority, breakdowns, discovery] = await Promise.all([
+  const [overview, backlinkReport, trendReports, pageReport, aiRun, authority, breakdowns, discovery, website] = await Promise.all([
     loadSiteOverview(db, site),
     research("import_backlinks", { targetDomain: site.domain }).limit(1).next(),
     research("import_overview").project({ targetDomain: 1, provider: 1, result: 1 }).toArray(),
@@ -42,7 +44,10 @@ export async function DomainReport({ db, site }: { db: Db; site: { organizationI
     db.collection("seo_authority_scores").find(scope).sort({ calculatedAt: -1 }).limit(1).next(),
     db.collection("seo_search_breakdowns").find(scope).limit(1).next(),
     research("competitors").limit(1).next(),
+    db.collection("websites").findOne({ organizationId: site.organizationId, domain: site.domain } as never),
   ]);
+  const live = website ? (await loadAuthority(db, website, site.domain)).result : null;
+  const score = live?.score ?? (authority?.score as number | undefined);
   const search = overview.search;
   const links = backlinkReport ? backlinkTotals((backlinkReport.result ?? []) as BacklinkRow[]) : null;
   const anchors = backlinkReport ? anchorSummary((backlinkReport.result ?? []) as AnchorRow[], site.domain) : null;
@@ -54,29 +59,42 @@ export async function DomainReport({ db, site }: { db: Db; site: { organizationI
   const history = overview.trends.search;
   const encoded = encodeURIComponent(site.domain);
   const searchHref = `/dashboard/search-insights?site=${encoded}`, importHref = `/dashboard/research/${encoded}#research-imports`, aiHref = `/dashboard/visibility/${encoded}`;
-  const dist = search?.distribution;
   const brand = [site.domain.replace(/^www\./, "").split(".")[0].toLowerCase()];
-  const queries = search?.queries ?? [];
-  const topQueries = [...queries].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10).map((row) => ({ ...row, intent: classifyIntent(row.query, brand) }));
+  // The synced breakdown holds up to 5,000 searches; the overview report stops at 250. Use the fuller list unless it is older.
+  const range = breakdowns?.range as { startDate?: string; endDate?: string } | undefined;
+  const synced = Array.isArray(breakdowns?.queries) && breakdowns.queries.length && String(range?.endDate ?? "") >= String(search?.endDate ?? "")
+    ? (breakdowns.queries as Array<{ key: string; clicks: number; impressions: number; position: number }>).map((row) => ({ query: row.key, clicks: row.clicks, impressions: row.impressions, position: row.position }))
+    : null;
+  const queries = synced ?? search?.queries ?? [];
+  const keywordCount = !queries.length && !search ? "—" : queries.length >= (synced ? 5000 : 250) ? `${n(queries.length)}+` : n(queries.length);
+  const period = (from: unknown, to: unknown) => (from && to ? `${day(from)} – ${day(to)}` : "");
+  const keywordPeriod = synced ? period(range?.startDate, range?.endDate) : period(search?.startDate, search?.endDate);
+  const dist = queries.length ? rankingDistribution(queries) : null;
+  const topQueries = [...queries].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10).map((row) => ({ ...row, intent: queryIntent(row.query, brand) }));
   type Metric = { key: string; clicks: number; impressions: number; position: number };
   const most = (rows: unknown) => (Array.isArray(rows) ? [...rows as Metric[]].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, 10) : []);
   const countries = most(breakdowns?.countries), pages = most(breakdowns?.pages);
   const cited = Array.isArray(aiRun?.results) ? topCitedSources(aiRun.results as CheckResult[], site.domain, 10) : [];
+  const answered = engines.reduce((sum, row) => sum + row.answered, 0);
   const competitors = (Array.isArray(discovery?.result) ? discovery.result as Array<{ domain?: unknown; visibility?: unknown; sharedKeywords?: unknown }> : [])
     .flatMap((row) => typeof row.domain === "string" && !isExcludedCompetitor(row.domain)
-      ? [{ domain: row.domain, visibility: typeof row.visibility === "number" ? row.visibility : null, topics: Array.isArray(row.sharedKeywords) ? row.sharedKeywords.length : 0 }] : [])
+      ? [{ domain: row.domain, visibility: typeof row.visibility === "number" ? row.visibility : null, topics: Array.isArray(row.sharedKeywords) ? row.sharedKeywords.map(String) : [] }] : [])
     .slice(0, 10);
 
   return <section className="workspace-panel gin" aria-label={`Domain report for ${site.domain}`}>
     <h3>SEO · {site.domain}</h3>
+    <DomainRefresh domain={site.domain} syncedAt={breakdowns?.generatedAt instanceof Date ? breakdowns.generatedAt.toISOString() : null} hasSearch={Boolean(search)} />
+    {typeof live?.score === "number" && live.score !== authority?.score && <SaveAuthority domain={site.domain} score={live.score} />}
     <div className="gin-grid">
-      <Stat label="SEO Authority Index" value={n(authority?.score as number | undefined)} note={authority?.calculatedAt ? day(authority.calculatedAt) : "Not calculated yet"} href={`/dashboard/report/${encoded}`} />
+      <Stat label="SEO Authority Index" value={n(score)} note={typeof live?.score === "number" ? `Our estimate out of 100 · confidence ${live.confidence}` : typeof score === "number" ? `Last calculated ${day(authority?.calculatedAt)}` : "Needs data, see below"} href={links ? `/dashboard/research/${encoded}` : importHref} />
       <Stat label="Organic clicks" value={n(search?.clicks)} note={searchNote} href={searchHref} />
-      <Stat label="Organic keywords" value={search && search.keywords >= 250 ? "250+" : n(search?.keywords)} note={searchNote} href={searchHref} />
+      <Stat label="Organic keywords" value={keywordCount} note={keywordPeriod || searchNote} href={searchHref} />
       <Stat label="Pages seen in Google" value={n(seen)} note={seen === null ? "Run a Pages report in Search Console" : `${day(pageReport?.startDate)} – ${day(pageReport?.endDate)}`} href={`/dashboard/integrations?site=${encoded}`} />
       <Stat label="Referring domains" value={n(links?.referringDomains)} note={linkNote} href={importHref} />
       <Stat label="Backlinks" value={n(links?.backlinks)} note={linkNote} href={importHref} />
     </div>
+    {live && live.score === null && <p className="gin-empty"><strong>To calculate the Authority Index, add:</strong> {live.missing.join("; ")}. {!links && <Link href={importHref}>Import a backlink CSV</Link>}</p>}
+    {typeof live?.score === "number" && <p className="gin-empty">The Authority Index is SEO Studio&apos;s own estimate from your backlinks, search clicks and audit. It is not Semrush&apos;s or Google&apos;s score.{live.optional.length ? ` It would be more complete with ${live.optional.join(" and ")}.` : ""}</p>}
     <h3>AI search{aiRun?.createdAt ? ` · checked ${day(aiRun.createdAt)}` : ""}</h3>
     {engines.length ? <div className="gin-scroll"><table className="gin-table"><thead><tr><th>Engine</th><th>Answers</th><th>Mentions</th><th>Citations</th></tr></thead><tbody>{engines.map((row) => <tr key={row.engine}><td>{row.label}</td><td>{row.answered}</td><td>{row.mentioned}</td><td>{row.cited}</td></tr>)}</tbody></table></div> : <p className="gin-empty"><Link href={aiHref}>Run an AI answer check</Link></p>}
     <div className="gin-grid is-wide">
@@ -90,6 +108,13 @@ export async function DomainReport({ db, site }: { db: Db; site: { organizationI
     </div> : <p className="gin-empty">{backlinkReport ? "The imported backlink file has no anchor text column." : <Link href={importHref}>Import a backlink CSV</Link>} to see anchor texts.</p>}
     <DomainSections queries={topQueries} intents={intentSummary(queries, brand)} countries={countries} pages={pages} cited={cited} competitors={competitors}
       links={backlinkReport ? linkSummary((backlinkReport.result ?? []) as LinkRow[]) : null}
+      sources={{
+        keywords: keywordPeriod ? `Search Console · ${keywordPeriod}` : "Search Console",
+        breakdowns: range ? `Search Console · ${period(range.startDate, range.endDate)}` : "Search Console",
+        ai: aiRun?.createdAt ? `Your AI check on ${day(aiRun.createdAt)} · ${n(answered)} answer${answered === 1 ? "" : "s"}${answered < 5 ? " (too few to judge)" : ""}` : "AI answer check",
+        competitors: discovery?.fetchedAt ? `Google results searched on ${day(discovery.fetchedAt)}` : "Google results for your topics",
+        links: linkNote,
+      }}
       hrefs={{ search: searchHref, history: `/dashboard/google/history?site=${encoded}`, ai: aiHref, competitors: `/dashboard/search-insights?site=${encoded}&tab=competitors`, imports: importHref }} />
     <h3>Competitive positioning map</h3>
     {points.length ? <><PositioningMap points={points} own={site.domain} /><p className="gin-empty">{points.map((p) => `${p.domain}: ${p.provider}, ${p.date}`).join(" · ")}{points.length < 2 ? ". Import a competitor's domain history to compare." : ""}</p></> : <p className="gin-empty">Competitor traffic is not available from Google. <Link href={importHref}>Import domain trend history</Link> for your site and each competitor to draw this map.</p>}

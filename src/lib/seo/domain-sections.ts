@@ -1,16 +1,36 @@
 /** Domain overview sections built from the website's own search data and imported backlink files. */
-import { classifyIntent } from "./keyword-strategy.ts";
+import { asksForInformation, classifyIntent } from "./keyword-strategy.ts";
 
 type Query = { query: string; clicks: number; impressions: number };
 export type LinkRow = { sourceUrl?: unknown; targetUrl?: unknown; anchor?: unknown; nofollow?: unknown; status?: unknown };
 
-const INTENTS = ["informational", "commercial", "transactional", "navigational"] as const;
+const INTENTS = ["navigational", "transactional", "commercial", "informational", "general"] as const;
+
+/** One typing slip: a letter added, dropped, changed or swapped with its neighbour. */
+function nearly(word: string, brand: string) {
+  if (Math.abs(word.length - brand.length) > 1) return false;
+  let i = 0;
+  while (i < word.length && word[i] === brand[i]) i += 1;
+  const rest = (a: number, b: number) => word.slice(i + a) === brand.slice(i + b);
+  return rest(1, 1) || rest(1, 0) || rest(0, 1) || (word[i] === brand[i + 1] && word[i + 1] === brand[i] && rest(2, 2));
+}
+
+/**
+ * Intent as shown on the domain overview. A search with no telling word is "general" rather than guessed,
+ * and a misspelt brand name still counts as a search for the brand.
+ */
+export function queryIntent(query: string, brandTerms: string[]) {
+  const words = query.toLowerCase().split(/\s+/);
+  if (brandTerms.some((brand) => brand.length >= 5 && words.some((word) => nearly(word, brand)))) return "navigational";
+  const intent = classifyIntent(query, brandTerms);
+  return intent === "informational" && !asksForInformation(query) ? "general" : intent;
+}
 
 /** Keywords and clicks per search intent. Intent is judged from the words, so it is a guide only. */
 export function intentSummary(queries: Query[], brandTerms: string[]) {
   const rows = INTENTS.map((intent) => ({ intent, keywords: 0, clicks: 0, share: 0 }));
   for (const query of queries) {
-    const row = rows.find((item) => item.intent === classifyIntent(query.query, brandTerms))!;
+    const row = rows.find((item) => item.intent === queryIntent(query.query, brandTerms))!;
     row.keywords += 1;
     row.clicks += query.clicks;
   }

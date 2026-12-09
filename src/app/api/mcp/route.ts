@@ -10,9 +10,10 @@ import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { readJsonLimited } from "@/lib/security/request";
 import type { Db } from "mongodb";
 import { hashOAuthValue, mcpOrigin, mcpResourceUrl } from "@/lib/mcp/oauth";
-import { AREA_IDS, REVIEW_PROMPT, areaPage, fullReview } from "@/lib/mcp/review";
+import { AREA_IDS, areaPage, fullReview } from "@/lib/mcp/review";
 import { gradeSite } from "@/lib/seo/grade-server";
 import { liveData } from "@/lib/mcp/live";
+import { MCP_PROMPTS } from "@/lib/mcp/setup";
 
 export const maxDuration = 60;
 const PROTOCOL_VERSION = "2026-07-28";
@@ -21,7 +22,7 @@ const LEGACY_VERSIONS = [LEGACY_VERSION, "2025-06-18", "2025-03-26", "2024-11-05
 const SERVER_INFO = { name: "SEO Studio", version: "1.1.0" };
 const READ_FIRST = "Before giving any advice about a website, call get_live_seo_data (live Search Console, Analytics and Bing) and get_full_seo_review (everything saved), then read every area marked more=true with get_site_data. Say which sources are not connected, failed or missing, and never invent figures or promise a ranking.";
 const RESEARCH_TOOLS = ["suggest_keyword_ideas", "discover_competitors", "run_graded_report"];
-const PROMPTS = [{ name: "full_seo_review", title: "Full SEO review", description: "Read all saved SEO data for a website first, then advise.", arguments: [{ name: "domain", description: "The website to review.", required: false }] }];
+const PROMPTS = MCP_PROMPTS.map(({ name, title, description }) => ({ name, title, description, arguments: [{ name: "domain", description: "The website to use.", required: false }] }));
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -311,8 +312,9 @@ export async function POST(request: Request) {
   }
   if (method === "prompts/list") return rpcResult(rpc.id, { prompts: PROMPTS }, modern);
   if (method === "prompts/get") {
-    if (params.name !== "full_seo_review") return rpcError(rpc.id, -32602, "Unknown prompt.");
-    return rpcResult(rpc.id, { description: PROMPTS[0].description, messages: [{ role: "user", content: { type: "text", text: REVIEW_PROMPT(cleanDomain(argsOf(params).domain)) } }] }, modern);
+    const prompt = MCP_PROMPTS.find((item) => item.name === params.name);
+    if (!prompt) return rpcError(rpc.id, -32602, "Unknown prompt.");
+    return rpcResult(rpc.id, { description: prompt.description, messages: [{ role: "user", content: { type: "text", text: prompt.text(cleanDomain(argsOf(params).domain)) } }] }, modern);
   }
   if (method !== "tools/call") return rpcError(rpc.id, -32601, "Method not found.", modern ? 404 : 200);
   if (typeof params.name !== "string" || !TOOLS.some((tool) => tool.name === params.name)) return rpcResult(rpc.id, toolError("Unknown tool. Use tools/list to see available read-only tools.", modern), modern);

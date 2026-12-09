@@ -1973,3 +1973,47 @@ select:disabled { cursor: default; }
 .landing-hero-copy h1.landing-hero-oneline { max-width:none; font-size:clamp(34px,4.2vw,58px); line-height:1.05; text-wrap:balance; }
 .landing-hero-copy h1.landing-hero-oneline em { color:var(--brand-coral); }
 @media (max-width:700px) { .landing-hero-copy h1.landing-hero-oneline { font-size:clamp(30px,8.5vw,40px); } }
+
+/* ── /mcp page ── */
+.mcp-wrap { max-width: 80rem; margin: 0 auto; padding: 0 clamp(20px, 4vw, 32px); }
+.mcp-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: clamp(28px, 5vw, 64px); align-items: center; }
+.mcp-page .marketing-guide-hero h1 { font-size: clamp(38px, 5.6vw, 72px); }
+.mcp-page .home-mcp-clients { margin: 26px 0 22px; }
+.mcp-page .home-mcp-clients li { border-color: rgba(243, 239, 234, .2); background: rgba(243, 239, 234, .06); color: var(--brand-cream); }
+.mcp-page .mcp-quick button, .mcp-page .mcp-quick a { border-color: rgba(243, 239, 234, .22); background: rgba(243, 239, 234, .06); color: var(--brand-cream); }
+.mcp-page .mcp-quick .mcp-quick-main { border-color: #ff6a00; background: #ff6a00; color: #fff; }
+.mcp-page .mcp-quick { max-width: 560px; }
+.mcp-page .home-mcp-terminal { border: 1px solid rgba(243, 239, 234, .14); background: #121110; }
+.mcp-block { padding: clamp(48px, 7vw, 88px) 0; border-bottom: 1px solid rgba(243, 239, 234, .12); }
+.mcp-block h2 { margin: 12px 0 10px; color: var(--brand-cream); font-size: clamp(28px, 4vw, 44px); font-weight: 450; letter-spacing: -.04em; line-height: 1.1; }
+.mcp-lead { max-width: 640px; margin: 0 0 30px; color: rgba(243, 239, 234, .68); font-size: 16px; line-height: 1.7; }
+.mcp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.mcp-cards.is-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.mcp-card { min-width: 0; border: 1px solid rgba(243, 239, 234, .14); border-radius: 16px; background: rgba(243, 239, 234, .04); padding: 20px; }
+.mcp-card code { color: #ff9a55; font-size: 14px; overflow-wrap: anywhere; }
+.mcp-card p { margin: 8px 0 0; color: rgba(243, 239, 234, .68); font-size: 14px; line-height: 1.6; }
+.mcp-card header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.mcp-card header img { width: 28px; height: 28px; object-fit: contain; }
+.mcp-card h3 { margin: 0; color: var(--brand-cream); font-size: 17px; font-weight: 600; }
+.mcp-card ol { display: grid; gap: 10px; margin: 0; padding-left: 20px; color: rgba(243, 239, 234, .78); font-size: 14px; line-height: 1.6; }
+.mcp-address { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mcp-page .mcp-inline-copy { border-color: rgba(243, 239, 234, .22); background: rgba(243, 239, 234, .06); color: var(--brand-cream); }
+.mcp-cta { margin-top: 30px; }
+
+/* ── Quick add to Claude / ChatGPT ── */
+.mcp-quick { display: grid; gap: 10px; margin: 14px 0; max-width: 520px; }
+.mcp-quick > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.mcp-quick button, .mcp-quick a { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 1px solid #d9d0c7; border-radius: 10px; background: #fff; padding: 0 14px; color: #1d1a17; font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.mcp-quick .mcp-quick-main { border-color: #ff6a00; background: #ff6a00; color: #fff; }
+.mcp-quick button:focus-visible, .mcp-quick a:focus-visible { outline: 2px solid #ff6a00; outline-offset: 2px; }
+.mcp-quick.is-compact { margin: 0; max-width: none; }
+.mcp-quick small, .mcp-quick-note { color: #6f665e; font-size: 12px; }
+.mcp-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 14px; border: 1px solid #efe5db; border-radius: 14px; background: #fff; padding: 14px 16px; }
+.mcp-banner > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #fff1e6; color: #c2410c; }
+.mcp-banner > div { flex: 1 1 260px; }
+.mcp-banner p { margin: 2px 0 0; color: #6f665e; font-size: 13px; }
+.mcp-banner a { color: #c2410c; }
+.mcp-banner-close { border: 0; background: transparent; color: #6f665e; cursor: pointer; padding: 6px; }
+.mcp-quick a.mcp-quick-guide { justify-content: flex-start; min-height: 0; border: 0; background: transparent; padding: 0; }
+.mcp-page .mcp-quick a.mcp-quick-guide { background: transparent; border: 0; }
+.mcp-quick img { width: 18px; height: 18px; object-fit: contain; }

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { SiteFooter } from "@/components/marketing/homepage-sections";
 import { BlogHeader } from "@/components/blog/blog-chrome";
+import { ClientChips, McpTerminal } from "@/components/marketing/mcp-parts";
 import { CopyButton, McpQuickAdd } from "@/components/workspace/mcp-quick-add";
 import { MCP_PROMPTS, MCP_TOOL_SUMMARY } from "@/lib/mcp/setup";
+import "../home-motion.css";
 
 export const metadata: Metadata = {
   title: "SEO Studio for Claude and ChatGPT | SEO STUDIO",
@@ -17,39 +20,57 @@ export default function McpPage() {
   const url = base ? `${base}/api/mcp` : "";
   return <>
     <BlogHeader />
-    <main id="mcp-main" className="marketing-guide">
+    <main id="mcp-main" className="marketing-guide mcp-page">
       <section className="marketing-guide-hero">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <p className="marketing-guide-eyebrow"><span aria-hidden="true" /> MCP FOR AI APPS</p>
-          <h1>Get superpowers in the AI app you already use.</h1>
-          <p className="marketing-guide-lede">Connect SEO Studio to Claude, ChatGPT, Claude Code, Cursor or any app that supports MCP. Then ask in plain words about your own search data.</p>
-          <McpQuickAdd url={url} guide={false} />
-          <div className="marketing-guide-hero-actions">
-            <Link href="/dashboard/integrations" className="button-primary">Open connection settings <ArrowRight size={15} aria-hidden="true" /></Link>
+        <div className="mcp-wrap mcp-hero">
+          <div>
+            <p className="marketing-guide-eyebrow"><span aria-hidden="true" /> MCP FOR AI APPS</p>
+            <h1>Get superpowers in the AI app you already use.</h1>
+            <p className="marketing-guide-lede">Connect SEO Studio to Claude, ChatGPT, Claude Code, Codex, Gemini CLI or any app that supports MCP. Then ask in plain words about your own search data.</p>
+            <ClientChips />
+            <McpQuickAdd url={url} guide={false} />
+            <p className="marketing-guide-public-note"><ShieldCheck size={15} aria-hidden="true" /> The AI can read your reports. It cannot change your site, and you approve access on a screen first.</p>
           </div>
-          <p className="marketing-guide-public-note"><ShieldCheck size={15} aria-hidden="true" /> The AI can read your reports. It cannot change your site, and you approve access on a screen first.</p>
+          <McpTerminal />
         </div>
       </section>
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="marketing-guide-content">
-          <section className="marketing-guide-chapter">
-            <div className="marketing-guide-chapter-heading"><div><p className="marketing-guide-kicker">Ready-made prompts</p><h2>Ask for these by name</h2><p className="marketing-guide-chapter-intro">In apps that show MCP prompts, choose one. Otherwise type the same request in your own words.</p></div></div>
-            <div className="marketing-guide-offering-grid">{MCP_PROMPTS.map((prompt) => <article key={prompt.name}><div><h3><code>/{prompt.name.replaceAll("_", "-")}</code></h3><p>{prompt.description}</p></div></article>)}</div>
-          </section>
-          <section className="marketing-guide-chapter">
-            <div className="marketing-guide-chapter-heading"><div><p className="marketing-guide-kicker">What it can read</p><h2>{MCP_TOOL_SUMMARY.length} tools, all read-only</h2><p className="marketing-guide-chapter-intro">Only your own connected data and saved reports. Search volume, competitor traffic and backlink indexes are not included unless you upload them.</p></div></div>
-            <div className="marketing-guide-offering-grid">{MCP_TOOL_SUMMARY.map(([name, text]) => <article key={name}><div><h3><code>{name}</code></h3><p>{text}</p></div></article>)}</div>
-          </section>
-          <section className="marketing-guide-chapter">
-            <div className="marketing-guide-chapter-heading"><div><p className="marketing-guide-kicker">Setup</p><h2>Connect in a minute</h2></div></div>
-            <ol className="marketing-guide-step-list">
-              <li id="claude"><span>01</span><div><h3>Claude</h3><p>Press <b>Add to Claude</b>, check the name and address in the dialog, confirm, then press <b>Allow</b> on the SEO Studio screen.</p></div></li>
-              <li id="chatgpt"><span>02</span><div><h3>ChatGPT</h3><p>Copy the address, add it as a custom app or connector (Developer mode may be needed on your plan), name it SEO Studio, choose OAuth and press <b>Allow</b>.</p>{url && <p><code>{url}</code> <CopyButton className="mcp-inline-copy" text={url} label="Copy address" done="Copied" /></p>}</div></li>
-              <li><span>03</span><div><h3>Claude Code, Cursor and others</h3><p>Press <b>Copy setup prompt</b> and paste it into the app. It sets itself up and tells you what to approve.</p></div></li>
-            </ol>
-            <p className="marketing-guide-callout"><span><ShieldCheck size={15} aria-hidden="true" /></span> You need an SEO Studio account with a verified website. Disconnect any app later from Integrations.</p>
-          </section>
-        </div>
+
+      <div className="mcp-wrap">
+        <section className="mcp-block">
+          <p className="marketing-guide-kicker">Ready-made prompts</p>
+          <h2>Ask for these by name</h2>
+          <p className="mcp-lead">In apps that show MCP prompts, choose one. Otherwise type the same request in your own words.</p>
+          <div className="mcp-cards">{MCP_PROMPTS.map((prompt) => <article className="mcp-card" key={prompt.name}><code>/{prompt.name.replaceAll("_", "-")}</code><p>{prompt.description}</p></article>)}</div>
+        </section>
+
+        <section className="mcp-block">
+          <p className="marketing-guide-kicker">What it can read</p>
+          <h2>{MCP_TOOL_SUMMARY.length} tools, all read-only</h2>
+          <p className="mcp-lead">Only your own connected data and saved reports. Search volume, competitor traffic and backlink indexes are not included unless you upload them.</p>
+          <div className="mcp-cards">{MCP_TOOL_SUMMARY.map(([name, text]) => <article className="mcp-card" key={name}><code>{name}</code><p>{text}</p></article>)}</div>
+        </section>
+
+        <section className="mcp-block" id="setup">
+          <p className="marketing-guide-kicker">Setup</p>
+          <h2>Connect in a minute</h2>
+          <p className="mcp-lead">You need an SEO Studio account with a verified website. You can disconnect any app later from Integrations.</p>
+          <div className="mcp-cards is-steps">
+            <article className="mcp-card" id="claude">
+              <header><Image src="/claude.png" alt="" width={28} height={28} /><h3>Claude</h3></header>
+              <ol><li>Press <b>Add to Claude</b> above. Claude opens its add-connector window with the name and address filled in.</li><li>Check them and confirm.</li><li>Press <b>Allow</b> on the SEO Studio screen.</li></ol>
+            </article>
+            <article className="mcp-card" id="chatgpt">
+              <header><Image src="/codex.png" alt="" width={28} height={28} /><h3>ChatGPT</h3></header>
+              <ol><li>Copy the address below.</li><li>In ChatGPT, add a custom app or connector (Developer mode may be needed on your plan). Name it SEO Studio and choose OAuth.</li><li>Press <b>Allow</b> on the SEO Studio screen.</li></ol>
+              {url && <p className="mcp-address"><code>{url}</code><CopyButton className="mcp-inline-copy" text={url} label="Copy address" done="Copied" /></p>}
+            </article>
+            <article className="mcp-card" id="agents">
+              <header><Image src="/gemini.png" alt="" width={28} height={28} /><h3>Claude Code, Gemini CLI and others</h3></header>
+              <ol><li>Press <b>Copy setup prompt</b> above.</li><li>Paste it into the app. It sets itself up and tells you what to approve.</li><li>Check that <code>list_websites</code> works.</li></ol>
+            </article>
+          </div>
+          <div className="mcp-cta"><Link href="/dashboard/integrations" className="button-primary">Open connection settings <ArrowRight size={15} aria-hidden="true" /></Link></div>
+        </section>
       </div>
     </main>
     <SiteFooter />

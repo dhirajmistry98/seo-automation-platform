@@ -70,6 +70,5 @@
 .home-mcp-terminal small { display: block; padding: 0 20px 16px; color: #8a8178; }
 .mcp-quick-guide { display: inline-flex; align-items: center; gap: 6px; color: #1d1a17; font-weight: 600; text-decoration: none; }
 .mcp-inline-copy { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d9d0c7; border-radius: 8px; background: #fff; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
-.mcp-quick a.mcp-quick-guide { justify-content: flex-start; min-height: 0; border: 0; background: transparent; padding: 0; }
 .home-mcp-clients li { display: inline-flex; align-items: center; gap: 7px; }
 .home-mcp-clients img { width: 16px; height: 16px; object-fit: contain; }

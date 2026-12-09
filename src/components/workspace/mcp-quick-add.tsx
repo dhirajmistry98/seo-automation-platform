@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Copy, Sparkles, MessageSquare } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, Check, Copy } from "lucide-react";
 import { claudeAddLink, listings, setupPrompt } from "@/lib/mcp/setup";
 
 /** Copies text and shows a short confirmation. */
@@ -24,8 +25,8 @@ export function McpQuickAdd({ url, compact = false, guide = true }: { url: strin
   return <div className={`mcp-quick${compact ? " is-compact" : ""}`}>
     {!compact && <CopyButton className="mcp-quick-main" text={setupPrompt(url, links)} label="Copy setup prompt" done="Copied. Paste it into your AI agent" />}
     <div>
-      {links.chatgpt ? <a href={chatgptHref} target="_blank" rel="noopener noreferrer"><MessageSquare size={15} aria-hidden="true" /> Add to ChatGPT</a> : <Link href={chatgptHref}><MessageSquare size={15} aria-hidden="true" /> Add to ChatGPT</Link>}
-      <a href={claudeHref} target="_blank" rel="noopener noreferrer"><Sparkles size={15} aria-hidden="true" /> Add to Claude</a>
+      {links.chatgpt ? <a href={chatgptHref} target="_blank" rel="noopener noreferrer"><Image src="/codex.png" alt="" width={18} height={18} /> Add to ChatGPT</a> : <Link href={chatgptHref}><Image src="/codex.png" alt="" width={18} height={18} /> Add to ChatGPT</Link>}
+      <a href={claudeHref} target="_blank" rel="noopener noreferrer"><Image src="/claude.png" alt="" width={18} height={18} /> Add to Claude</a>
     </div>
     {!compact && guide && <Link className="mcp-quick-guide" href="/mcp">Setup guide <ArrowRight size={15} aria-hidden="true" /></Link>}
   </div>;

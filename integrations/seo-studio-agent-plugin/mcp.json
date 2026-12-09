@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "seo-studio": {
+      "type": "streamable-http",
+      "url": "https://seostudio.vercel.app/api/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://seostudio.vercel.app/api/mcp/oauth/authorize",
+            "tokenUrl": "https://seostudio.vercel.app/api/mcp/oauth/token",
+            "registrationUrl": "https://seostudio.vercel.app/api/mcp/oauth/register",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["seo:read", "seo:research", "offline_access"]
+          }
+        }
+      }
+    }
+  }
+}

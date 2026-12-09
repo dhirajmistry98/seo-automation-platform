@@ -1,6 +1,7 @@
 import { REVIEW_PROMPT } from "./review";
 
 export const MCP_NAME = "SEO Studio";
+export const CHATGPT_PLUGINS_URL = "https://chatgpt.com/plugins";
 
 /** Opens claude.ai's "Add custom connector" dialog with the name and address filled in. The user still confirms. */
 export function claudeAddLink(mcpUrl: string) {
@@ -9,7 +10,7 @@ export function claudeAddLink(mcpUrl: string) {
 }
 
 export type Listings = { chatgpt?: string; claude?: string };
-/** Optional published listings, set once OpenAI or Anthropic approve them. Until then the buttons use our own pages. */
+/** Optional published listings, set once OpenAI or Anthropic approve them. */
 export const listings = (): Listings => ({ chatgpt: process.env.NEXT_PUBLIC_CHATGPT_PLUGIN_URL || undefined, claude: process.env.NEXT_PUBLIC_CLAUDE_DIRECTORY_URL || undefined });
 
 const siteOf = (mcpUrl: string) => mcpUrl.replace(/\/api\/mcp$/, "");
@@ -19,10 +20,10 @@ export function setupPrompt(mcpUrl: string, links: Listings = {}) {
   const site = siteOf(mcpUrl);
   const chatgpt = links.chatgpt
     ? `1. Open the [SEO Studio plugin for ChatGPT](${links.chatgpt}) and select **Install plugin**.\n2. Sign in to SEO Studio and approve the connection.`
-    : `1. Open ${site}/mcp#chatgpt and follow the ChatGPT steps. In short: turn on Developer mode if my plan needs it, add a custom app named SEO Studio with the address ${mcpUrl}, and choose OAuth.\n2. Sign in to SEO Studio and approve the connection.`;
+    : `1. Open [ChatGPT Plugins](${CHATGPT_PLUGINS_URL}), select **+**, then **Add custom MCP server**. Name it SEO Studio, paste ${mcpUrl} as the public HTTPS endpoint, and choose OAuth. This option depends on your ChatGPT plan and workspace permissions.\n2. Sign in to SEO Studio and approve the connection.`;
   const claude = links.claude
     ? `open the [SEO Studio connector](${links.claude}) in Claude's directory and select **Connect**`
-    : `open [this link](${claudeAddLink(mcpUrl)}), check the name and address in the dialog, and confirm`;
+    : `open [Claude Connectors](${claudeAddLink(mcpUrl)}), choose **+ Add → Add custom connector** if the form is not already open, paste ${mcpUrl} if needed, select OAuth, and confirm`;
   return `Set up SEO Studio in this agent. Do what you can; guide me through anything that needs my input.
 
 ## 1. Check this agent

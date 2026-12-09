@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import Image from "next/image";
 import { ArrowRight, Check, Copy } from "lucide-react";
-import { claudeAddLink, listings, setupPrompt } from "@/lib/mcp/setup";
+import { CHATGPT_PLUGINS_URL, claudeAddLink, listings, setupPrompt } from "@/lib/mcp/setup";
 
 /** Copies text and shows a short confirmation. */
 export function CopyButton({ text, label, done, className }: { text: string; label: string; done: string; className?: string }) {
@@ -18,16 +18,23 @@ export function CopyButton({ text, label, done, className }: { text: string; lab
 
 /** Connect buttons: copy the setup prompt, add to ChatGPT, add to Claude. Listing links are used once they exist. */
 export function McpQuickAdd({ url, compact = false, guide = true }: { url: string; compact?: boolean; guide?: boolean }) {
+  const [addressCopy, setAddressCopy] = useState<"idle" | "copied" | "blocked">("idle");
   if (!url) return <p className="mcp-quick-note">Set NEXT_PUBLIC_APP_URL to show the connection buttons.</p>;
   const links = listings();
-  const chatgptHref = links.chatgpt ?? "/mcp#chatgpt";
+  const chatgptHref = links.chatgpt ?? CHATGPT_PLUGINS_URL;
   const claudeHref = links.claude ?? claudeAddLink(url);
+  const copyAddress = () => {
+    if (!navigator.clipboard) { setAddressCopy("blocked"); return; }
+    void navigator.clipboard.writeText(url).then(() => setAddressCopy("copied"), () => setAddressCopy("blocked"));
+  };
   return <div className={`mcp-quick${compact ? " is-compact" : ""}`}>
     {!compact && <CopyButton className="mcp-quick-main" text={setupPrompt(url, links)} label="Copy setup prompt" done="Copied. Paste it into your AI agent" />}
     <div>
-      {links.chatgpt ? <a href={chatgptHref} target="_blank" rel="noopener noreferrer"><Image src="/codex.png" alt="" width={18} height={18} /> Add to ChatGPT</a> : <Link href={chatgptHref}><Image src="/codex.png" alt="" width={18} height={18} /> Add to ChatGPT</Link>}
-      <a href={claudeHref} target="_blank" rel="noopener noreferrer"><Image src="/claude.png" alt="" width={18} height={18} /> Add to Claude</a>
+      <a href={chatgptHref} target="_blank" rel="noopener noreferrer" onClick={copyAddress}><Image src="/codex.png" alt="" width={18} height={18} /> Add to ChatGPT</a>
+      <a href={claudeHref} target="_blank" rel="noopener noreferrer" onClick={copyAddress}><Image src="/claude.png" alt="" width={18} height={18} /> Add to Claude</a>
     </div>
+    {addressCopy !== "idle" && <p className="mcp-quick-note" role="status">{addressCopy === "copied" ? "Server address copied. Paste it into the connection form if needed." : <>Copy this server address into the connection form: <code>{url}</code></>}</p>}
+    {!compact && <p className="mcp-quick-note">Clicking copies the server address. In ChatGPT, choose + → Add custom MCP server; in Claude, choose + Add → Add custom connector. Paste the address if the form is empty.</p>}
     {!compact && guide && <Link className="mcp-quick-guide" href="/mcp">Setup guide <ArrowRight size={15} aria-hidden="true" /></Link>}
   </div>;
 }

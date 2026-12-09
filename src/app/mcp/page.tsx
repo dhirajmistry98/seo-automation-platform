@@ -61,11 +61,11 @@ export default async function McpPage() {
           <div className="mcp-cards is-steps">
             <article className="mcp-card" id="claude">
               <header><Image src="/claude.png" alt="" width={28} height={28} /><h3>Claude</h3></header>
-              <ol><li>Press <b>Add to Claude</b> above. Claude opens its add-connector window with the name and address filled in.</li><li>Check them and confirm.</li><li>Press <b>Allow</b> on the SEO Studio screen.</li></ol>
+              <ol><li>Press <b>Add to Claude</b> above. In Connectors, choose <b>+ Add</b>, then <b>Add custom connector</b> if the form is not already open.</li><li>Paste the copied server address if needed, select OAuth, and continue.</li><li>Sign in and press <b>Allow</b> on the SEO Studio screen.</li></ol>
             </article>
             <article className="mcp-card" id="chatgpt">
               <header><Image src="/codex.png" alt="" width={28} height={28} /><h3>ChatGPT</h3></header>
-              <ol><li>Copy the address below.</li><li>In ChatGPT, add a custom app or connector (Developer mode may be needed on your plan). Name it SEO Studio and choose OAuth.</li><li>Press <b>Allow</b> on the SEO Studio screen.</li></ol>
+              <ol><li>Press <b>Add to ChatGPT</b> above to open ChatGPT Plugins and copy the server address.</li><li>Choose <b>+</b>, then <b>Add custom MCP server</b>. Name it SEO Studio, paste the address, and select OAuth. This option depends on your plan and workspace permissions.</li><li>Create and install the plugin, then sign in and press <b>Allow</b> on the SEO Studio screen.</li></ol>
               {url && <p className="mcp-address"><code>{url}</code><CopyButton className="mcp-inline-copy" text={url} label="Copy address" done="Copied" /></p>}
             </article>
             <article className="mcp-card" id="agents">

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MCP_PROMPTS, MCP_TOOL_SUMMARY, claudeAddLink, setupPrompt } from "../../src/lib/mcp/setup.ts";
+import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, claudeAddLink, setupPrompt } from "../../src/lib/mcp/setup.ts";
 
 const route = readFileSync(new URL("../../src/app/api/mcp/route.ts", import.meta.url), "utf8");
 
@@ -26,6 +26,8 @@ test("mcp page: the Claude link carries the name and the encoded address", () =>
   const prompt = setupPrompt("https://example.com/api/mcp");
   assert.match(prompt, /never in chat/);
   assert.match(prompt, /claude mcp add --transport http --scope user seo-studio https:\/\/example\.com\/api\/mcp/);
-  assert.match(prompt, /https:\/\/example\.com\/mcp#chatgpt/);
+  assert.equal(CHATGPT_PLUGINS_URL, "https://chatgpt.com/plugins");
+  assert.match(prompt, /https:\/\/chatgpt\.com\/plugins/);
+  assert.match(prompt, /Add custom MCP server/);
   assert.match(setupPrompt("https://example.com/api/mcp", { chatgpt: "https://chatgpt.com/plugins/x" }), /plugins\/x/);
 });

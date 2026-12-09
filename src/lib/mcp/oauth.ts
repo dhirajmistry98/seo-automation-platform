@@ -3,7 +3,7 @@ import type { Db } from "mongodb";
 
 const globalForMcpOAuth = globalThis as typeof globalThis & { mcpOAuthIndexesPromise?: Promise<void> };
 
-export const MCP_SCOPES = ["seo:read", "seo:research"] as const;
+export const MCP_SCOPES = ["seo:read", "seo:research", "offline_access"] as const;
 export type McpScope = typeof MCP_SCOPES[number];
 
 export function hashOAuthValue(value: string) { return createHash("sha256").update(value).digest("hex"); }

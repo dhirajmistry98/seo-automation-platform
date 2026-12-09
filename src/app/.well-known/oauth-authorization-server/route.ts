@@ -15,6 +15,6 @@ export async function GET(request: Request) {
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     authorization_response_iss_parameter_supported: true,
-    scopes_supported: ["seo:read", "seo:research"],
+    scopes_supported: ["seo:read", "seo:research", "offline_access"],
   }, { headers: noStore });
 }

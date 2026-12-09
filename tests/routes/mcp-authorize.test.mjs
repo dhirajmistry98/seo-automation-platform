@@ -16,6 +16,12 @@ test("approval page: the browser may send its origin, and may return to the AI c
   assert.equal(response.headers.get("referrer-policy"), "same-origin");
   assert.match(response.headers.get("content-security-policy"), /form-action 'self' https:\/\/claude\.example;/);
 });
+test("approval page: ChatGPT can request persistent access", async () => {
+  world();
+  const response = await GET(new Request(`${ORIGIN}/api/mcp/oauth/authorize?${new URLSearchParams({ ...params, scope: "seo:read offline_access" })}`));
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /longer-lived connection when this client supports refresh tokens/);
+});
 test("approval: Allow returns a code to the registered address", async () => {
   const t = world();
   const response = await submit(ORIGIN);

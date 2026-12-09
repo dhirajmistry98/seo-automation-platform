@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "seo-studio",
+  "version": "1.0.0",
+  "description": "Read your SEO Studio audits, search data, keywords, backlinks, and competitor research from an AI assistant.",
+  "author": {
+    "name": "SEO Studio",
+    "url": "https://seostudio.vercel.app"
+  },
+  "homepage": "https://seostudio.vercel.app/mcp",
+  "keywords": ["seo", "search-console", "analytics", "keyword-research", "competitors"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "SEO Studio",
+        "shortDescription": "Explore your SEO data",
+        "longDescription": "Connect your SEO Studio account to review saved site audits, Search Console and Analytics data, keyword opportunities, backlinks, and competitor research. Results reflect the sources connected to your account and may be incomplete or dated. SEO Studio does not change your website through this plugin.",
+        "developerName": "SEO Studio",
+        "category": "Productivity",
+        "capabilities": ["Read SEO reports", "Research keywords", "Find competitors"],
+        "websiteURL": "https://seostudio.vercel.app",
+        "supportURL": "https://seostudio.vercel.app/mcp",
+        "privacyPolicyURL": "https://seostudio.vercel.app/privacy",
+        "termsOfServiceURL": "https://seostudio.vercel.app/terms",
+        "defaultPrompt": [
+          "Review my website's latest SEO report.",
+          "Find keyword opportunities for my website.",
+          "Who competes with my website in search?"
+        ],
+        "brandColor": "#C95400",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

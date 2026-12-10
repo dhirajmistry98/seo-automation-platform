@@ -19,3 +19,7 @@ Explain both how prepared the site is for AI discovery and what saved AI answer 
 ## Deliver
 
 Start with a verdict that names the most important supported action. Show two small sections: technical readiness and observed AI answers. For each recommendation, include its exact source finding and affected page. Suggest content clarity, schema, or crawl fixes only when the saved audit supports them. Do not turn a readiness grade into a claimed citation, market share, or promise of future inclusion.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

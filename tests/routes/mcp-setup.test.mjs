@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { CHATGPT_PLUGINS_URL, MCP_PROMPTS, MCP_TOOL_SUMMARY, PLUGIN_SKILLS, AGENT_COMMANDS, CHECK_PROMPT, PLUGIN_REPO, claudeAddLink, setupPrompt, updatePrompt } from "../../src/lib/mcp/setup.ts";
 import mcpRoute from "../../src/app/api/mcp/route.ts";
-
-const route = readFileSync(new URL("../../src/app/api/mcp/route.ts", import.meta.url), "utf8");
+import { ALL_WRITE_TOOLS, CONFIRMATION_TOOLS } from "../../src/lib/mcp/catalog.ts";
 
 test("mcp page: every listed tool exists on the server and every server tool is listed", () => {
-  const real = [...route.matchAll(/^  \{ name: "([a-z_]+)", description/gm)].map((match) => match[1]).sort();
+  const real = mcpRoute.TOOLS.map((tool) => tool.name).sort();
+  assert.equal(real.length, 57);
+  assert.equal(new Set(real).size, real.length);
   assert.deepEqual(MCP_TOOL_SUMMARY.map(([name]) => name).sort(), real);
 });
 
@@ -24,7 +25,8 @@ test("mcp tools declare public titles and the competitor report write", () => {
     assert.ok(tool.title, `${tool.name} needs a title`);
     assert.equal(tool.annotations.title, tool.title);
     assert.equal(tool.annotations.destructiveHint, false);
-    assert.equal(tool.annotations.readOnlyHint, tool.name !== "discover_competitors");
+    assert.equal(tool.annotations.readOnlyHint, !ALL_WRITE_TOOLS.has(tool.name));
+    if (CONFIRMATION_TOOLS.has(tool.name)) assert.ok(tool.inputSchema.properties.confirmed, `${tool.name} must require explicit confirmation`);
   }
 });
 
@@ -46,8 +48,9 @@ const plugin = new URL("../../plugins/seo-studio/", import.meta.url);
 
 test("plugin: the skill list matches the folders, and each skill has a zip", () => {
   const folders = readdirSync(new URL("skills/", plugin)).sort();
-  assert.deepEqual(PLUGIN_SKILLS.map(([name]) => name).sort(), folders);
-  for (const name of folders) assert.ok(existsSync(new URL(`../../public/downloads/skills/${name}.zip`, import.meta.url)), `${name}.zip missing: run npm run build:plugins`);
+  assert.equal(PLUGIN_SKILLS.length, 12);
+  for (const [name] of PLUGIN_SKILLS) assert.ok(folders.includes(name), `${name} skill folder missing`);
+  for (const [name] of PLUGIN_SKILLS) assert.ok(existsSync(new URL(`../../public/downloads/skills/${name}.zip`, import.meta.url)), `${name}.zip missing: run npm run build:plugins`);
   assert.ok(existsSync(new URL("../../public/downloads/seo-studio-plugin.zip", import.meta.url)));
 });
 

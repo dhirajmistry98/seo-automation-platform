@@ -29,3 +29,7 @@ SEO Studio's MCP server currently has no tool to save generated HTML. Do not cla
 ## Deliver
 
 In chat, give the verdict, leading recommendation, and the actual file or app link available. Keep the full report out of the chat message.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

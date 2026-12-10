@@ -1,4 +1,5 @@
 import { REVIEW_PROMPT } from "./review";
+import { CATALOG_TOOLS, WRITE_TOOLS as CATALOG_WRITE_TOOLS } from "./catalog-definitions";
 
 export const MCP_NAME = "SEO Studio";
 export const CHATGPT_PLUGINS_URL = "https://chatgpt.com/plugins";
@@ -122,6 +123,7 @@ export const MCP_TOOL_SUMMARY: Array<[string, string, "read" | "write"]> = [
   ["search_site_knowledge", "Search your saved site knowledge", "read"],
   ["get_backlink_report", "Saved backlink checks and uploaded exports", "read"],
   ["discover_competitors", "Find competitors in live Google results and save a dated report", "write"],
+  ...CATALOG_TOOLS.map((tool) => [tool.name, tool.description, CATALOG_WRITE_TOOLS.has(tool.name) ? "write" : "read"] as [string, string, "read" | "write"]),
 ];
 
 /** The skills in the downloadable plugin (plugins/seo-studio/skills). A test keeps this in step with the folders. */
@@ -138,8 +140,6 @@ export const PLUGIN_SKILLS: Array<[string, string]> = [
   ["seo-coach", "A friendly coach that explains workflows and recommends next steps."],
   ["seo-project-setup", "Interview you about the website and save its goals and context."],
   ["seo-report", "Create a branded, standalone SEO report."],
-  ["setup-seo-studio", "Connect SEO Studio to the agent you use and check that it works."],
-  ["deslop", "Rewrite AI-sounding text so it reads like a person wrote it."],
 ];
 
 export const PLUGIN_DOWNLOAD = "/downloads/seo-studio-plugin.zip";

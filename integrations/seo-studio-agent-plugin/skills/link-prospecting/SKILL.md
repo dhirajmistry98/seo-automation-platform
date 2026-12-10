@@ -19,3 +19,7 @@ Find and qualify possible link prospects from the site's saved backlink and sear
 ## Deliver
 
 Return a short table with prospect, evidence, relevance, contact path (if known), and suggested next step. Draft outreach only when asked, base it on a specific page or evidence item, and do not send it. If the connector has no suitable backlink rows or contact data, state that and point the user to the relevant SEO Studio backlink or research area. Do not claim a complete live backlink index, authority score, or guaranteed placement.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

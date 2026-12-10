@@ -18,4 +18,8 @@ Organize actual search phrases into page topics, so each page has a clear purpos
 
 ## Deliver
 
-Use a table with cluster, phrases, evidence and date, target page, and next action. Order clusters by the site's real impressions, positions, and business relevance when available. Do not invent search volume or difficulty. This connector cannot save tags or edit pages; direct the user to SEO Studio Keyword Lists if they want to persist the plan.
+Use a table with cluster, phrases, evidence and date, target page, and next action. Order clusters by the site's real impressions, positions, and business relevance when available. Do not invent search volume or difficulty. If the user wants to save terms, ask permission and use `save_keywords` with `confirmed: true`. This connector cannot edit website pages.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

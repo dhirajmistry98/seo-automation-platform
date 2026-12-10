@@ -1,23 +1,42 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seo-studio",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Use your SEO Studio data, MCP app, and twelve guided workflows in ChatGPT.",
   "author": {
     "name": "SEO Studio",
     "url": "https://seostudio.vercel.app"
   },
   "homepage": "https://seostudio.vercel.app/doc",
-  "keywords": ["seo", "search-console", "analytics", "keyword-research", "competitors", "backlinks", "rank-tracking", "local-seo", "ai-visibility"],
+  "keywords": [
+    "seo",
+    "search-console",
+    "analytics",
+    "keyword-research",
+    "competitors",
+    "backlinks",
+    "rank-tracking",
+    "local-seo",
+    "ai-visibility"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "SEO Studio",
         "shortDescription": "Search visibility for Google and AI",
-        "longDescription": "Get clearer SEO actions from the data in your SEO Studio account. Connect one SEO Studio MCP app to ChatGPT and use twelve guided skills for AI prompt research, AI visibility, competitor analysis, keyword clustering, keyword research, link prospecting, local SEO, technical audits, SEO coaching, project setup, and reports. Review saved Search Console, Analytics, ranking, backlink, local SEO, and AI visibility evidence when those sources are connected. Fresh competitor discovery searches public Google results and saves a dated report. Missing or stale data is called out; the plugin does not invent rankings, traffic, backlinks, or AI citations. The MCP app cannot edit your website or perform setup changes such as adding scheduled rank checks.",
+        "longDescription": "Use SEO Studio project data and twelve guided skills for audits, Search Console and Analytics, keyword and competitor research, backlinks, local SEO, rank tracking, and AI visibility. Approved project updates, keyword saves, audits, and rank checks require explicit confirmation. Paid provider lookups show an estimate and require confirmation. Results identify missing sources and dates.",
         "developerName": "SEO Studio",
         "category": "Data & Analytics",
-        "capabilities": ["Audit SEO", "Research keywords", "Compare competitors", "Review backlinks", "Track rankings", "Analyze AI visibility", "Local SEO", "Create SEO reports"],
+        "capabilities": [
+          "Audit SEO",
+          "Research keywords",
+          "Compare competitors",
+          "Review backlinks",
+          "Track rankings",
+          "Analyze AI visibility",
+          "Local SEO",
+          "Create SEO reports"
+        ],
         "websiteURL": "https://seostudio.vercel.app",
         "supportURL": "https://seostudio.vercel.app/doc#support",
         "privacyPolicyURL": "https://seostudio.vercel.app/privacy",
@@ -91,7 +110,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "SEO Studio package 1.2.0 includes twelve guided skills and one OAuth connection to the hosted MCP app. Custom MCP connections provide tools and prompts; public listing review is required to distribute the skill package through the directory."
+        "release_notes": "SEO Studio 1.3.0 provides one OAuth MCP app and twelve guided workflows. Project writes and paid research require explicit confirmation."
       }
     }
   }

@@ -10,146 +10,743 @@
   "tools": {
     "get_live_seo_data": {
       "annotations": {
+        "title": "Get live search and analytics data",
         "readOnlyHint": true,
-        "openWorldHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": true
       },
       "justifications": {
-        "read_only_justification": "Only fetches current figures from the user's own connected Search Console, Analytics and Bing accounts. Nothing is written.",
-        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "get_full_seo_review": {
       "annotations": {
+        "title": "Review a website's saved SEO data",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only lists what SEO Studio has saved for one of the user's websites, what is missing and how old it is.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "get_site_data": {
       "annotations": {
+        "title": "Read a page of saved site data",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only reads saved rows of one data area for one of the user's websites, one page at a time.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "run_graded_report": {
       "annotations": {
+        "title": "Run a live graded SEO report",
         "readOnlyHint": true,
-        "openWorldHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": true
       },
       "justifications": {
-        "read_only_justification": "Only fetches up to 10 public pages of the user's website to grade them. Nothing is saved.",
-        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "list_websites": {
       "annotations": {
+        "title": "List accessible websites",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only lists the websites the signed-in account can access.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "get_site_snapshot": {
       "annotations": {
+        "title": "Get a website snapshot",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only reads the latest saved audit summary, Search Console data and crawled pages of one website.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "get_keyword_opportunities": {
       "annotations": {
+        "title": "Find keyword opportunities",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only reads keyword opportunities worked out from the website's saved Search Console and crawl data.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "get_saved_research_imports": {
       "annotations": {
+        "title": "Read uploaded research reports",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only reads research reports the user uploaded for this website.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "suggest_keyword_ideas": {
       "annotations": {
+        "title": "Suggest keyword ideas",
         "readOnlyHint": true,
-        "openWorldHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": true
       },
       "justifications": {
-        "read_only_justification": "Only reads public Google Autocomplete suggestions and the user's own Search Console metrics. Nothing is written.",
-        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "search_site_knowledge": {
       "annotations": {
+        "title": "Search saved site knowledge",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only searches the website's saved knowledge base for relevant content.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "get_backlink_report": {
       "annotations": {
+        "title": "Read a backlink report",
         "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false
       },
       "justifications": {
-        "read_only_justification": "Only reads saved backlink checks and uploaded backlink exports for one website.",
-        "open_world_justification": "Reads only the signed-in user's own SEO Studio data and cannot change publicly visible internet state.",
-        "destructive_justification": "Does not delete, overwrite, revoke access, send messages, or perform irreversible actions."
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     },
     "discover_competitors": {
       "annotations": {
+        "title": "Discover and save search competitors",
         "readOnlyHint": false,
-        "openWorldHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": true
       },
       "justifications": {
-        "read_only_justification": "Saves a dated competitor report in the user's own SEO Studio workspace; changes nothing on their website.",
-        "open_world_justification": "Reads from the user's connected Google, Bing or public search results and cannot change them or any publicly visible state.",
-        "destructive_justification": "Adds a new dated report without deleting or overwriting existing data."
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "whoami": {
+      "annotations": {
+        "title": "Get connected account",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "list_projects": {
+      "annotations": {
+        "title": "List accessible SEO projects",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_project_context": {
+      "annotations": {
+        "title": "Read SEO project context",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "update_project_context": {
+      "annotations": {
+        "title": "Update SEO project context",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_search_console_performance": {
+      "annotations": {
+        "title": "Get Search Console performance",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_search_opportunities": {
+      "annotations": {
+        "title": "Get Search Console opportunities",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "inspect_urls": {
+      "annotations": {
+        "title": "Inspect indexed URLs",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_overview": {
+      "annotations": {
+        "title": "Get Google Analytics overview",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_traffic": {
+      "annotations": {
+        "title": "Get Google Analytics traffic",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_pages": {
+      "annotations": {
+        "title": "Get Google Analytics pages",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_sources": {
+      "annotations": {
+        "title": "Get Google Analytics sources",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_events": {
+      "annotations": {
+        "title": "Get Google Analytics events",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_conversions": {
+      "annotations": {
+        "title": "Get Google Analytics conversions",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_demographics": {
+      "annotations": {
+        "title": "Get Google Analytics demographics",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_devices": {
+      "annotations": {
+        "title": "Get Google Analytics devices",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_landing_pages": {
+      "annotations": {
+        "title": "Get Google Analytics landing pages",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_analytics_realtime": {
+      "annotations": {
+        "title": "Get Google Analytics realtime",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_audit_issues": {
+      "annotations": {
+        "title": "List site audit issues",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_audit_pages": {
+      "annotations": {
+        "title": "List crawled audit pages",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_audit_status": {
+      "annotations": {
+        "title": "Get site audit status",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "run_site_audit": {
+      "annotations": {
+        "title": "Run a site audit",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "list_saved_keywords": {
+      "annotations": {
+        "title": "List saved keywords",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "save_keywords": {
+      "annotations": {
+        "title": "Save keywords",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_business_profile": {
+      "annotations": {
+        "title": "Get Business Profile report",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_business_reviews": {
+      "annotations": {
+        "title": "Get Business Profile reviews",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_business_updates": {
+      "annotations": {
+        "title": "Get Business Profile updates",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_google_business_questions": {
+      "annotations": {
+        "title": "Get Business Profile questions",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_local_rank_grid": {
+      "annotations": {
+        "title": "Get local rank grid",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "search_local_businesses": {
+      "annotations": {
+        "title": "Search local businesses",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_backlinks_overview": {
+      "annotations": {
+        "title": "Get backlinks overview",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_backlinks_profile": {
+      "annotations": {
+        "title": "Get backlinks profile",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_rank_tracker": {
+      "annotations": {
+        "title": "Get rank tracker",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "create_rank_tracker": {
+      "annotations": {
+        "title": "Create rank tracker",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "add_rank_tracking_keywords": {
+      "annotations": {
+        "title": "Add rank tracking keywords",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "remove_rank_tracking_keywords": {
+      "annotations": {
+        "title": "Remove rank tracking keywords",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "run_rank_tracker": {
+      "annotations": {
+        "title": "Run rank tracker",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "May save a project change or start an audit only after the user explicitly confirms it.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "estimate_rank_tracker_cost": {
+      "annotations": {
+        "title": "Estimate rank tracker cost",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "research_keywords": {
+      "annotations": {
+        "title": "Research keywords",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_keyword_metrics": {
+      "annotations": {
+        "title": "Get keyword metrics",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_domain_overview": {
+      "annotations": {
+        "title": "Get domain overview",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_domain_keyword_suggestions": {
+      "annotations": {
+        "title": "Get domain keyword suggestions",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_ranked_keywords": {
+      "annotations": {
+        "title": "Get ranked keywords",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_serp_results": {
+      "annotations": {
+        "title": "Get Google organic results",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "get_local_serp_results": {
+      "annotations": {
+        "title": "Get local Google Maps results",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
+      }
+    },
+    "find_serp_competitors": {
+      "annotations": {
+        "title": "Find SERP competitors",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
+        "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
     }
   },

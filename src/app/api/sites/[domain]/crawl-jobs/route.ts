@@ -44,8 +44,10 @@ export async function POST(request: Request, context: Context) {
   const result = await getContext(request, context);
   if (result.response) return result.response;
   const { session, db, domain, site } = result;
+  const userId = session.user.id;
+  if (!userId) return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: noStore });
   if (!site.verifiedAt) return NextResponse.json({ error: "Verify domain ownership before crawling." }, { status: 403, headers: noStore });
-  const queued = await queueCrawl(db, site, session.user.id, domain);
+  const queued = await queueCrawl(db, site, userId, domain);
   if (!queued.ok) return NextResponse.json({ error: queued.error }, { status: queued.status, headers: { ...noStore, ...(queued.retryAfterSeconds ? { "Retry-After": String(queued.retryAfterSeconds) } : {}) } });
   if (queued.needsWorker) startCrawlWorker(db, queued.jobId);
   return NextResponse.json({ jobId: queued.jobId, auditId: queued.auditId, status: queued.status, progress: queued.progress }, { status: 202, headers: noStore });

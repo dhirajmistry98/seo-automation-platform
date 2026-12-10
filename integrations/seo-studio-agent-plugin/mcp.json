@@ -12,7 +12,7 @@
             "tokenUrl": "https://seostudio.vercel.app/api/mcp/oauth/token",
             "registrationUrl": "https://seostudio.vercel.app/api/mcp/oauth/register",
             "client": { "mode": "dcr" },
-            "baseScopes": ["seo:read", "seo:research", "offline_access"]
+            "baseScopes": ["seo:read", "seo:research", "seo:write", "offline_access"]
           }
         }
       }

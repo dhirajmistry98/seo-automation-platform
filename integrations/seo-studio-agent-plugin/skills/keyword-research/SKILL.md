@@ -20,3 +20,7 @@ Find keyword opportunities grounded in the site's own search performance and cle
 ## Deliver
 
 Return a small table of phrase, measured evidence or idea source, suitable page, and next action. Add the report period and the most important missing data. Never turn Autocomplete suggestions into measured demand or imply that one average position is a fixed daily rank.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

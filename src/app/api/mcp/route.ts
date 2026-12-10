@@ -14,14 +14,15 @@ import { AREA_IDS, areaPage, fullReview } from "@/lib/mcp/review";
 import { gradeSite } from "@/lib/seo/grade-server";
 import { liveData } from "@/lib/mcp/live";
 import { MCP_PROMPTS } from "@/lib/mcp/setup";
+import { ALL_WRITE_TOOLS, BILLABLE_TOOLS, CATALOG_TOOLS, CATALOG_TOOL_NAMES, confirmationResult, RESEARCH_TOOLS as CATALOG_RESEARCH_TOOLS, runCatalogTool, WRITE_TOOLS } from "@/lib/mcp/catalog";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 const PROTOCOL_VERSION = "2026-07-28";
 const LEGACY_VERSION = "2025-11-25";
 const LEGACY_VERSIONS = [LEGACY_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"];
-const SERVER_INFO = { name: "SEO Studio", version: "1.1.0" };
+const SERVER_INFO = { name: "SEO Studio", version: "1.3.0" };
 const READ_FIRST = "For a site-wide review, call get_full_seo_review and get_live_seo_data, then page through relevant areas marked more=true with get_site_data. For a focused question, read the relevant saved area and fetch live Search Console, Analytics or Bing data when current performance matters. Say which sources are not connected, failed or missing, and never invent figures or promise a ranking.";
-const RESEARCH_TOOLS = ["suggest_keyword_ideas", "discover_competitors", "run_graded_report"];
+const RESEARCH_TOOLS = new Set(["suggest_keyword_ideas", "discover_competitors", "run_graded_report", ...CATALOG_RESEARCH_TOOLS]);
 const TOOL_TITLES: Record<string, string> = {
   get_live_seo_data: "Get live search and analytics data",
   get_full_seo_review: "Review a website's saved SEO data",
@@ -36,8 +37,8 @@ const TOOL_TITLES: Record<string, string> = {
   get_backlink_report: "Read a backlink report",
   discover_competitors: "Discover and save search competitors",
 };
-const OPEN_WORLD_TOOLS = new Set(["get_live_seo_data", "run_graded_report", "suggest_keyword_ideas", "discover_competitors"]);
-const WRITING_TOOLS = new Set(["discover_competitors"]);
+const OPEN_WORLD_TOOLS = new Set(["get_live_seo_data", "run_graded_report", "suggest_keyword_ideas", "discover_competitors", ...BILLABLE_TOOLS]);
+const WRITING_TOOLS = ALL_WRITE_TOOLS;
 const PROMPTS = MCP_PROMPTS.map(({ name, title, description }) => ({ name, title, description, arguments: [{ name: "domain", description: "The website to use.", required: false }] }));
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -51,7 +52,7 @@ const CORS_HEADERS = {
 type RpcRequest = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
 type SiteDoc = { domain: string; name?: string; organizationId?: unknown; ownerId?: string; lastAudit?: Record<string, unknown>; primaryKeywords?: unknown; [key: string]: unknown };
 
-export const TOOLS = [
+const CORE_TOOLS = [
   { name: "get_live_seo_data", description: "Fetch LIVE figures now from the website's connected Google Search Console (top searches, pages, countries, devices, daily trend, ranking opportunities), Google Analytics (channels, landing pages, sources, countries) and Bing Webmaster Tools. Each source reports ok, not_connected or failed.", inputSchema: { type: "object", properties: { domain: { type: "string" }, days: { type: "integer", enum: [7, 28, 90, 365] }, analyticsPropertyId: { type: "string", description: "Only when a previous answer asked you to choose." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_full_seo_review", description: "START HERE. Lists everything saved for a website: what is available, what is missing, how old it is, and the first rows of each area (audits, issues, tasks, pages, Search Console, Analytics, PageSpeed, health history, GEO readiness, AI answers, backlinks, uploaded research, competitors).", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." } }, required: ["domain"], additionalProperties: false } },
   { name: "get_site_data", description: "Read all rows of one data area, one page at a time. Keep requesting the next page while hasMore is true.", inputSchema: { type: "object", properties: { domain: { type: "string" }, area: { type: "string", enum: AREA_IDS }, page: { type: "integer", minimum: 1 } }, required: ["domain", "area"], additionalProperties: false } },
@@ -63,12 +64,14 @@ export const TOOLS = [
   { name: "suggest_keyword_ideas", description: "Get Google Autocomplete keyword suggestions for saved or supplied seed keywords, with Search Console metrics when connected. Autocomplete does not provide search volume.", inputSchema: { type: "object", properties: { domain: { type: "string" }, keywords: { type: "array", items: { type: "string", maxLength: 120 }, maxItems: 10 } }, required: ["domain"], additionalProperties: false } },
   { name: "search_site_knowledge", description: "Search the website's saved AI knowledge base for a question or topic. Returns only relevant saved content for the requested website.", inputSchema: { type: "object", properties: { domain: { type: "string" }, query: { type: "string", minLength: 3, maxLength: 500 } }, required: ["domain", "query"], additionalProperties: false } },
   { name: "get_backlink_report", description: "Read saved backlink checks and uploaded backlink exports for one website. This reports stored data only; it does not claim a complete live backlink index.", inputSchema: { type: "object", properties: { domain: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 } }, required: ["domain"], additionalProperties: false } },
-  { name: "discover_competitors", description: "Search live Google results for topics saved on the website and return competing domains with evidence links. Saves a dated report. Search evidence is a snapshot, not a complete market index.", inputSchema: { type: "object", properties: { domain: { type: "string" }, countryCode: { type: "string", description: "Two-letter market code; defaults to the website's saved market." }, languageCode: { type: "string", description: "Language code; defaults to the website's saved language." } }, required: ["domain"], additionalProperties: false } },
-].map((tool) => ({
+  { name: "discover_competitors", description: "Search live Google results for topics saved on the website and return competing domains with evidence links. Saves a dated report. Requires confirmed=true before searching or saving. Search evidence is a snapshot, not a complete market index.", inputSchema: { type: "object", properties: { domain: { type: "string", description: "A domain returned by list_websites." }, countryCode: { type: "string", description: "Two-letter market code; defaults to the website's saved market." }, languageCode: { type: "string", description: "Language code; defaults to the website's saved language." }, confirmed: { type: "boolean", description: "Set true only after the user explicitly approves this search and report save." } }, required: ["domain"], additionalProperties: false } },
+];
+
+export const TOOLS = [...CORE_TOOLS, ...CATALOG_TOOLS].map((tool) => ({
   ...tool,
-  title: TOOL_TITLES[tool.name],
+  title: (tool as { title?: string }).title || TOOL_TITLES[tool.name],
   annotations: {
-    title: TOOL_TITLES[tool.name],
+    title: (tool as { title?: string }).title || TOOL_TITLES[tool.name],
     readOnlyHint: !WRITING_TOOLS.has(tool.name),
     destructiveHint: false,
     openWorldHint: OPEN_WORLD_TOOLS.has(tool.name),
@@ -93,7 +96,8 @@ function cleanDomain(value: unknown) {
 }
 function toolResult(data: unknown, modern: boolean) {
   const serialized = JSON.stringify(data);
-  return { ...(modern ? { resultType: "complete" } : {}), content: [{ type: "text", text: serialized }] };
+  const structured = JSON.parse(serialized) as Record<string, unknown>;
+  return { ...(modern ? { resultType: "complete" } : {}), structuredContent: structured, content: [{ type: "text", text: serialized }] };
 }
 function toolError(message: string, modern: boolean) {
   return { ...(modern ? { resultType: "complete" } : {}), isError: true, content: [{ type: "text", text: message }] };
@@ -117,7 +121,10 @@ async function listWebsites(db: Db, userId: string) {
 }
 
 async function runTool(db: Db, userId: string, scopes: string[], name: string, args: Record<string, unknown>) {
-  if (RESEARCH_TOOLS.includes(name) && !scopes.includes("seo:research")) throw new Error("This AI client was not approved for SEO research. Reconnect and grant the research scope.");
+  if (RESEARCH_TOOLS.has(name) && !scopes.includes("seo:research")) throw new Error("This AI client was not approved for SEO research. Reconnect and grant the research scope.");
+  if (WRITE_TOOLS.has(name) && !scopes.includes("seo:write")) throw new Error("This AI client does not have the SEO write scope. Reconnect and approve SEO Studio write access.");
+  if (CATALOG_TOOL_NAMES.has(name)) return runCatalogTool(db, userId, scopes, name, args);
+  if (name === "discover_competitors" && args.confirmed !== true) return confirmationResult(name, args);
   if (name === "list_websites") return { websites: await listWebsites(db, userId) };
   const domain = cleanDomain(args.domain);
   if (!domain) throw new Error("Pass a valid domain returned by list_websites.");
@@ -332,7 +339,7 @@ export async function POST(request: Request) {
   }
   if (method === "ping") return rpcResult(rpc.id, {}, modern);
   if (method === "tools/list") {
-    const tools = TOOLS.filter((tool) => !RESEARCH_TOOLS.includes(tool.name) || scopes.includes("seo:research"));
+    const tools = TOOLS.filter((tool) => (!RESEARCH_TOOLS.has(tool.name) || scopes.includes("seo:research")) && (!WRITE_TOOLS.has(tool.name) || scopes.includes("seo:write")));
     return rpcResult(rpc.id, { tools, ...(modern ? { ttlMs: 300_000, cacheScope: "user" } : {}) }, modern);
   }
   if (method === "prompts/list") return rpcResult(rpc.id, { prompts: PROMPTS }, modern);

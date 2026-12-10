@@ -11,17 +11,6 @@ Brand: SEO Studio — https://seostudio.vercel.app/. Use the current client doma
 ## Workflow
 Build 5–10 mixed-intent queries. Inspect search results and recurring domains; distinguish direct rivals, publishers, marketplaces and communities. Compare top 3–5 domains using available keyword, traffic and backlink data. Separate local pack from organic. Deliver verdict, three moves, leader table and gap table; label small samples directional.
 
-## SEO Studio tools
-Use only tools the connected SEO Studio app actually exposes. Do not claim saving, live rank tracking, search volume or backlink counts unless a tool or an uploaded file provides them.
-- list_websites: websites the account can read
-- get_full_seo_review: everything saved for a website, what is missing and how old it is (start here)
-- get_live_seo_data: live Search Console, Analytics and Bing figures
-- get_site_snapshot: latest audit summary, search data and crawled pages
-- get_site_data: every row of one saved data area, page by page
-- get_keyword_opportunities: quick wins and content gaps from the site's own search data
-- suggest_keyword_ideas: Google Autocomplete ideas with Search Console numbers
-- get_saved_research_imports: uploaded keyword, ranking, backlink and trend files
-- get_backlink_report: saved backlink checks and uploaded exports
-- search_site_knowledge: search the site's saved knowledge
-- run_graded_report: check up to 10 live pages and grade them (nothing saved)
-- discover_competitors: find competitors in live Google results and save a dated report (the only tool that saves anything)
+## SEO Studio app
+
+Read `seo-studio-tools.md` from the installed SEO Studio package for the live MCP tool catalog and approval rules. Discover tool schemas from the connected server; tool availability can vary by granted OAuth scopes.

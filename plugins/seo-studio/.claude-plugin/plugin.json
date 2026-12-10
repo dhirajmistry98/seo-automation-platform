@@ -1,8 +1,8 @@
 {
   "name": "seo-studio",
   "displayName": "SEO Studio",
-  "version": "1.2.0",
-  "description": "Research keywords and competitors, audit sites, check AI visibility, and use your connected Search Console and Analytics data from your AI assistant.",
+  "version": "1.3.0",
+  "description": "SEO Studio MCP connector and twelve guided SEO workflows for Claude: audits, search and Analytics data, keyword and competitor research, backlinks, local SEO, rank tracking, and reports.",
   "author": {
     "name": "SEO Studio",
     "url": "https://seostudio.vercel.app"

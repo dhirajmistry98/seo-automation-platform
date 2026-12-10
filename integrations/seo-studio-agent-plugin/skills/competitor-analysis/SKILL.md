@@ -19,3 +19,7 @@ Compare one named competitor with the user's own site and turn the evidence into
 ## Deliver
 
 Explain why the competitor was selected, where it appears in the evidence, and one or two content or page opportunities. Cite the returned URLs and dates. State when the data cannot establish its complete keyword set, exact traffic, backlink profile, or sales performance.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

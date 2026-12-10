@@ -19,3 +19,7 @@ Find useful customer questions to test in AI search and explain what the saved A
 ## Deliver
 
 Give a short table with question, source topic, test status, and reason to prioritize it. Follow with observed findings and the next three prompts to run. Label untested ideas clearly. The connector cannot start or schedule a new AI answer check; direct the user to SEO Studio's AI Visibility area for that action. Never claim an untested prompt has a mention or citation.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

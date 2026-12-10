@@ -19,3 +19,7 @@ Map the domains that compete for the user's search topics and identify the clear
 ## Deliver
 
 Show a short competitor table with domain, type, evidence, shared topic, and recommended response. Identify one or two gaps that the user's site can address. Do not invent organic traffic, total ranking keywords, backlink totals, or market share; the connector does not have a complete competitor index.
+
+## Connected SEO Studio app
+
+Use the live MCP tool catalog and schemas. Read calls are limited to websites the account can access. Before project writes, audit/rank actions, or paid provider calls, explain the action and any displayed estimate and get the user's explicit approval; only then set `confirmed: true`. Never claim a write or paid lookup happened before the confirmed call succeeds. Use returned dates and sources, and label missing data rather than filling gaps.

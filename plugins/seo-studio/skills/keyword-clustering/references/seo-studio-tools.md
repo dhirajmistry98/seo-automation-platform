@@ -1,21 +1,47 @@
-# SEO Studio MCP tools
+# SEO Studio MCP app tools
 
-These are the tools the SEO Studio MCP server (`seo-studio`) exposes. Discover the connected schemas before calling; never assume arguments.
+Connect the SEO Studio app and discover schemas before calling tools. Start with `list_websites` (or `list_projects`), then use tools only for a site the signed-in account can access. The server checks workspace membership and site ownership on every project call.
 
-- `get_live_seo_data`: Live Google Search Console, Analytics and Bing figures
-- `get_full_seo_review`: Everything saved for a website, what is missing and how old it is
-- `get_site_data`: Every row of one saved data area, page by page
-- `run_graded_report`: Check up to 10 live pages and grade them
-- `list_websites`: The websites your account can read
-- `get_site_snapshot`: Latest audit summary, search data and crawled pages
-- `get_keyword_opportunities`: Quick wins and content gaps from your own search data
-- `get_saved_research_imports`: Uploaded keyword, ranking, backlink and trend files
-- `suggest_keyword_ideas`: Google Autocomplete ideas with your Search Console numbers
-- `search_site_knowledge`: Search your saved site knowledge
-- `get_backlink_report`: Saved backlink checks and uploaded exports
-- `discover_competitors`: Find competitors in live Google results and save a dated report
+## Account and project context
 
-## Limits
-- Read-only for the user's website data. Only `discover_competitors` writes: it saves a dated report.
-- Not provided: search volume, keyword difficulty, a backlink index, competitor traffic, live rank tracking, or any change to the user's site.
-- For those, use the user's uploaded exports (the backlink and keyword import tools in SEO Studio) and label the source and date. Never invent figures.
+- `whoami`, `list_projects`, `list_websites`, `get_project_context`, `update_project_context`
+
+## Google Search Console
+
+- `get_search_console_performance`, `get_search_opportunities`, `inspect_urls`
+
+## Google Analytics
+
+- `get_google_analytics_overview`, `get_google_analytics_traffic`, `get_google_analytics_pages`, `get_google_analytics_sources`, `get_google_analytics_events`, `get_google_analytics_conversions`, `get_google_analytics_realtime`, `get_google_analytics_demographics`, `get_google_analytics_devices`, `get_google_analytics_landing_pages`
+
+## Site audits
+
+- `get_audit_issues`, `get_audit_pages`, `get_audit_status`, `run_site_audit`, `run_graded_report`
+
+## Keywords
+
+- `list_saved_keywords`, `save_keywords`, `get_keyword_opportunities`, `suggest_keyword_ideas`, `research_keywords`, `get_keyword_metrics`
+
+## Business Profile and local SEO
+
+- `get_business_profile`, `get_business_reviews`, `get_business_updates`, `get_google_business_questions`, `get_local_rank_grid`, `search_local_businesses`
+
+## Backlinks
+
+- `get_backlinks_overview`, `get_backlinks_profile`, `get_backlink_report`
+
+## Rank tracking
+
+- `get_rank_tracker`, `create_rank_tracker`, `add_rank_tracking_keywords`, `remove_rank_tracking_keywords`, `run_rank_tracker`, `estimate_rank_tracker_cost`
+
+## Competitor and domain research
+
+- `discover_competitors`, `find_serp_competitors`, `get_domain_overview`, `get_domain_keyword_suggestions`, `get_ranked_keywords`, `get_serp_results`, `get_local_serp_results`
+
+## Existing SEO Studio app tools
+
+- `get_full_seo_review`, `get_live_seo_data`, `get_saved_research_imports`, `get_site_data`, `get_site_snapshot`, `search_site_knowledge`
+
+## Approval and evidence
+
+Before any project write or paid provider call, explain the action and any estimate to the user and get their approval. Only then call the tool again with `confirmed: true`. A confirmation response means no write or provider request happened yet. Never set `confirmed: true` on the user's behalf. Read tools report only saved or connected sources and may return `available: false`; do not invent missing data. DataForSEO sandbox responses are sample data, not real market metrics. Search Console positions are averages, not location-specific live rankings. Distinguish saved/uploaded evidence from live provider results and include observation dates.

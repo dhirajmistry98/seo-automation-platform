@@ -62,6 +62,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/dashboard/tools", label: "All SEO tools", icon: "tools" },
   ] },
   { key: "integrations", label: "INTEGRATIONS", entries: [
+    { href: "/dashboard/ai-agents", label: "AI agents", icon: "ai" },
     { href: "/dashboard/wordpress", label: "WordPress", icon: "wordpress" },
     { href: "/dashboard/integrations", label: "Integrations", icon: "integrations" },
   ] },

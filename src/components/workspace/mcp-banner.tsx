@@ -14,7 +14,7 @@ export function McpBanner({ url }: { url: string }) {
   if (!shown || !url) return null;
   return <section className="mcp-banner" aria-label="Use SEO Studio in ChatGPT or Claude">
     <span className="mcp-banner-logos" aria-hidden="true"><i><Image src="/codex.png" alt="" width={22} height={22} /></i><i><Image src="/claude.png" alt="" width={22} height={22} /></i></span>
-    <div><strong>Use SEO Studio in ChatGPT or Claude</strong><p>Research keywords and audit your site from the chatbot you already use. <Link href="/mcp">How it works</Link></p></div>
+    <div><strong>Use SEO Studio in ChatGPT or Claude</strong><p>Research keywords and audit your site from the chatbot you already use. <Link href="/dashboard/ai-agents">Agent setup</Link></p></div>
     <McpQuickAdd url={url} compact />
     <button type="button" className="mcp-banner-close" aria-label="Hide this" onClick={() => { try { localStorage.setItem(KEY, "1"); } catch {} setShown(false); }}><X size={16} /></button>
   </section>;

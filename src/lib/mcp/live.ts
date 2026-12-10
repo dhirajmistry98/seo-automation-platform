@@ -17,7 +17,7 @@ type SearchRow = { keys?: string[]; clicks?: number; impressions?: number; ctr?:
 const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 const round = (value: number, places = 1) => Math.round(value * 10 ** places) / 10 ** places;
 
-async function google<T>(url: string, token: string, body?: unknown): Promise<T> {
+export async function google<T>(url: string, token: string, body?: unknown): Promise<T> {
   const response = await fetch(url, { method: body ? "POST" : "GET", redirect: "manual", headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: "no-store", signal: AbortSignal.timeout(20_000) });
   const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) throw new Error(googlePayloadError(payload, "Google could not return this report."));
@@ -37,16 +37,21 @@ export function opportunities(queries: SearchRow[]) {
   };
 }
 
-async function searchConsole(db: Db, site: LiveSite, days: number, deps: LiveDeps) {
-  const token = await deps.token(db, site.organizationId, site.domain, "search_console");
+/** The Search Console property for a website. A domain property covers every address, so it is preferred. */
+export async function searchConsoleProperty(token: string, domain: string) {
   const listed = await google<{ siteEntry?: Array<{ siteUrl: string; permissionLevel?: string }> }>("https://searchconsole.googleapis.com/webmasters/v3/sites", token);
   const matches = (listed.siteEntry ?? []).filter((entry) => {
     if (entry.permissionLevel === "siteUnverifiedUser") return false;
-    try { return bare(entry.siteUrl.startsWith("sc-domain:") ? entry.siteUrl.slice(10) : new URL(entry.siteUrl).hostname) === bare(site.domain); } catch { return false; }
+    try { return bare(entry.siteUrl.startsWith("sc-domain:") ? entry.siteUrl.slice(10) : new URL(entry.siteUrl).hostname) === bare(domain); } catch { return false; }
   });
-  // A domain property covers every address of the website, so it is preferred.
   const property = (matches.find((entry) => entry.siteUrl.startsWith("sc-domain:")) ?? matches[0])?.siteUrl;
-  if (!property) throw new Error(`The connected Google account has no Search Console property for ${site.domain}.`);
+  if (!property) throw new Error(`The connected Google account has no Search Console property for ${domain}.`);
+  return property;
+}
+
+async function searchConsole(db: Db, site: LiveSite, days: number, deps: LiveDeps) {
+  const token = await deps.token(db, site.organizationId, site.domain, "search_console");
+  const property = await searchConsoleProperty(token, site.domain);
   const range = defaultReportRange(days, 3), previous = previousReportRange(range.startDate, range.endDate);
   const query = (period: { startDate: string; endDate: string }, dimension: string | null, rowLimit: number) =>
     google<{ rows?: SearchRow[] }>(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`, token, { ...period, dataState: "final", rowLimit, ...(dimension ? { dimensions: [dimension] } : {}) }).then((data) => data.rows ?? []);
@@ -62,20 +67,28 @@ async function searchConsole(db: Db, site: LiveSite, days: number, deps: LiveDep
 }
 
 type GaRow = { dimensionValues?: Array<{ value?: string }>; metricValues?: Array<{ value?: string }> };
-class NeedsChoice extends Error { choices: Array<{ propertyId: string; name: string }>; constructor(message: string, choices: Array<{ propertyId: string; name: string }>) { super(message); this.choices = choices; } }
+export class NeedsChoice extends Error { choices: Array<{ propertyId: string; name: string }>; constructor(message: string, choices: Array<{ propertyId: string; name: string }>) { super(message); this.choices = choices; } }
 
-async function analytics(db: Db, site: LiveSite, days: number, requested: string, deps: LiveDeps) {
-  const token = await deps.token(db, site.organizationId, site.domain, "analytics");
+/**
+ * The Analytics property for a website: the one asked for, else the one used last, else the only one.
+ * Only a property the account really has; with several and no earlier choice, guessing could show another website.
+ */
+export async function analyticsProperty(db: Db, site: LiveSite, token: string, requested: string) {
   const accounts = await google<{ accountSummaries?: Array<{ propertySummaries?: Array<{ property?: string; displayName?: string }> }> }>("https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200", token);
   const properties = (accounts.accountSummaries ?? []).flatMap((account) => account.propertySummaries ?? []).flatMap((item) => { const id = /^properties\/(\d+)$/.exec(item.property ?? "")?.[1]; return id ? [{ propertyId: id, name: item.displayName || id }] : []; });
   const saved = await db.collection("google_analytics_reports").findOne({ organizationId: site.organizationId, websiteDomain: site.domain }, { sort: { generatedAt: -1 }, projection: { propertyId: 1 } });
-  // Only a property the account really has; with several and no earlier choice, guessing could show another website.
   const wanted = requested || String(saved?.propertyId ?? "");
   const property = properties.find((item) => item.propertyId === wanted) ?? (!requested && properties.length === 1 ? properties[0] : null);
   if (!property) {
     if (!properties.length) throw new Error("The connected Google account has no Analytics property.");
     throw new NeedsChoice("Choose the Analytics property for this website and call again with analyticsPropertyId.", properties.slice(0, 50));
   }
+  return property;
+}
+
+async function analytics(db: Db, site: LiveSite, days: number, requested: string, deps: LiveDeps) {
+  const token = await deps.token(db, site.organizationId, site.domain, "analytics");
+  const property = await analyticsProperty(db, site, token, requested);
   const endDate = addReportDays(new Date().toISOString().slice(0, 10), -1), range = { startDate: addReportDays(endDate, -(days - 1)), endDate }, previous = previousReportRange(range.startDate, range.endDate);
   const METRICS = ["activeUsers", "sessions", "engagedSessions", "engagementRate", "screenPageViews", "conversions"];
   const report = (period: { startDate: string; endDate: string }, dimension: string | null, limit: number) =>

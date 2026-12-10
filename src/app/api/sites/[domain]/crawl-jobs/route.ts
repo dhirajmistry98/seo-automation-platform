@@ -1,14 +1,12 @@
-import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import type { Db } from "mongodb";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
-import { seoCrawlPageLimit } from "@/lib/seo/crawler";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { isSameOriginRequest, sameOriginError } from "@/lib/security/request";
-import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { processNextCrawlJob } from "@/lib/seo/crawl-worker";
+import { needsWorker, queueCrawl } from "@/lib/seo/crawl-queue";
 
 // The crawl runs in this function after the response is sent (see startCrawlWorker), so allow the full limit.
 export const maxDuration = 300;
@@ -30,14 +28,6 @@ function startCrawlWorker(db: Db, jobId: string) {
   });
 }
 
-/** A job nobody is working on: queued/retrying and due, or running/saving with an expired lease (its worker was stopped). */
-function needsWorker(job: Record<string, unknown>, now = Date.now()) {
-  const due = (value: unknown) => !(value instanceof Date) || value.getTime() <= now;
-  if (job.status === "queued" || job.status === "retrying") return due(job.nextAttemptAt) && due(job.leaseUntil);
-  if (job.status === "running" || job.status === "saving") return job.leaseUntil instanceof Date && job.leaseUntil.getTime() <= now;
-  return false;
-}
-
 async function getContext(request: Request, context: Context) {
   const session = await auth();
   if (!session?.user?.id) return { response: NextResponse.json({ error: "Authentication required." }, { status: 401, headers: noStore }) };
@@ -55,33 +45,10 @@ export async function POST(request: Request, context: Context) {
   if (result.response) return result.response;
   const { session, db, domain, site } = result;
   if (!site.verifiedAt) return NextResponse.json({ error: "Verify domain ownership before crawling." }, { status: 403, headers: noStore });
-  const jobs = db.collection("seo_crawl_jobs");
-  const active = await jobs.findOne({ websiteDomain: domain, organizationId: site.organizationId, status: { $in: ["queued", "running", "saving", "retrying", "cancel_requested"] } }, { sort: { createdAt: -1 } });
-  if (active) {
-    if (needsWorker(active)) startCrawlWorker(db, String(active.jobId));
-    return NextResponse.json({ jobId: active.jobId, auditId: active.auditId, status: active.status, progress: active.progress }, { status: 202, headers: noStore });
-  }
-
-  const accountLimit = await consumeRateLimit(db, "seo-crawl", String(site.organizationId || site.ownerId), 5, 60 * 60_000);
-  if (!accountLimit.allowed) return NextResponse.json({ error: "This workspace has reached its crawl limit. Try again later." }, { status: 429, headers: { ...noStore, "Retry-After": String(accountLimit.retryAfterSeconds) } });
-
-  const startedAt = new Date();
-  const throttle = await db.collection("websites").updateOne(
-    { _id: site._id, $or: [{ lastAuditAttemptAt: { $lt: new Date(Date.now() - 60_000) } }, { lastAuditAttemptAt: { $exists: false } }] },
-    { $set: { lastAuditAttemptAt: startedAt } },
-  );
-  if (!throttle.matchedCount) return NextResponse.json({ error: "Please wait one minute between site crawls." }, { status: 429, headers: noStore });
-  const jobId = randomUUID();
-  const auditId = randomUUID();
-  const maxPages = Math.max(1, Math.min(seoCrawlPageLimit(), Number(site.maxPages) || 25));
-  const progress = { pagesScanned: 0, pagesAttempted: 0, pagesQueued: 1, failedPages: 0, skippedByRobots: 0, maxPages };
-  const job = { jobId, auditId, ownerId: session.user.id, organizationId: site.organizationId, websiteDomain: domain, websiteId: site._id, url: site.url, maxPages, status: "queued", progress, attemptCount: 0, createdAt: startedAt, updatedAt: startedAt };
-  await jobs.insertOne(job);
-  await db.collection("seo_audits").insertOne({ auditId, ownerId: session.user.id, organizationId: site.organizationId, websiteDomain: domain, status: "queued", pageCount: 0, startedAt, source: "first_party_crawler" });
-  await db.collection("seo_crawl_job_events").insertOne({ jobId, auditId, action: "queued", actorId: session.user.id, createdAt: startedAt });
-  await db.collection("audit_logs").insertOne({ ownerId: session.user.id, organizationId: site.organizationId, websiteDomain: domain, action: "seo.audit.queued", auditId, jobId, createdAt: startedAt });
-  startCrawlWorker(db, jobId);
-  return NextResponse.json({ jobId, auditId, status: "queued", progress }, { status: 202, headers: noStore });
+  const queued = await queueCrawl(db, site, session.user.id, domain);
+  if (!queued.ok) return NextResponse.json({ error: queued.error }, { status: queued.status, headers: { ...noStore, ...(queued.retryAfterSeconds ? { "Retry-After": String(queued.retryAfterSeconds) } : {}) } });
+  if (queued.needsWorker) startCrawlWorker(db, queued.jobId);
+  return NextResponse.json({ jobId: queued.jobId, auditId: queued.auditId, status: queued.status, progress: queued.progress }, { status: 202, headers: noStore });
 }
 
 export async function GET(request: Request, context: Context) {

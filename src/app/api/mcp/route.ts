@@ -336,6 +336,10 @@ export async function POST(request: Request) {
     return rpcResult(rpc.id, { tools, ...(modern ? { ttlMs: 300_000, cacheScope: "user" } : {}) }, modern);
   }
   if (method === "prompts/list") return rpcResult(rpc.id, { prompts: PROMPTS }, modern);
+  // No resources yet. ChatGPT's app platform asks anyway, so answer with empty lists instead of an error.
+  if (method === "resources/list") return rpcResult(rpc.id, { resources: [] }, modern);
+  if (method === "resources/templates/list") return rpcResult(rpc.id, { resourceTemplates: [] }, modern);
+  if (method === "resources/read") return rpcError(rpc.id, -32002, "Resource not found.", 200);
   if (method === "prompts/get") {
     const prompt = MCP_PROMPTS.find((item) => item.name === params.name);
     if (!prompt) return rpcError(rpc.id, -32602, "Unknown prompt.");

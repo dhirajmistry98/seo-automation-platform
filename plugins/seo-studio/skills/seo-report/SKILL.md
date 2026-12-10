@@ -1,6 +1,6 @@
 ---
 name: seo-report
-description: "Create branded standalone SEO reports. Use for requests matching this SEO workflow."
+description: "Create a clear, standalone SEO report with a verdict and a short action plan. Use when asked for a report, summary or update for a client or manager."
 ---
 # SEO Studio: Seo Report
 

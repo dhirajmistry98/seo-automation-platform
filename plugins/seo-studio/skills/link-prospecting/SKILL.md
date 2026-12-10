@@ -1,6 +1,6 @@
 ---
 name: link-prospecting
-description: "Find relevant backlink prospects and draft outreach. Use for requests matching this SEO workflow."
+description: "Find relevant websites to ask for links and draft outreach. Use when asked for backlink ideas, link building or outreach emails."
 ---
 # SEO Studio: Link Prospecting
 

@@ -1,6 +1,6 @@
 ---
 name: competitor-analysis
-description: "Analyse one competitor and its organic footprint. Use for requests matching this SEO workflow."
+description: "Analyse one competitor's search footprint, content and gaps. Use when someone names a competitor or asks how to beat one."
 ---
 # SEO Studio: Competitor Analysis
 

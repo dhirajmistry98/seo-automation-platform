@@ -1,6 +1,6 @@
 ---
 name: seo-project-setup
-description: "Set up client project context and goals. Use for requests matching this SEO workflow."
+description: "Set up a website's SEO context: goals, market, audience and competitors. Use at the start, or when someone says the advice does not fit their business."
 ---
 # SEO Studio: Seo Project Setup
 

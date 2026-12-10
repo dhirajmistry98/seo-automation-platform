@@ -1,6 +1,6 @@
 ---
 name: ai-visibility-audit
-description: "Audit brand visibility in AI answers and GEO/AEO. Use for requests matching this SEO workflow."
+description: "Audit how a brand shows up in AI answers and whether the site is ready for AI search (GEO/AEO). Use when asked about ChatGPT, AI Overviews or AI visibility."
 ---
 # SEO Studio: Ai Visibility Audit
 

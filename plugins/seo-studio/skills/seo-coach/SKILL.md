@@ -1,6 +1,6 @@
 ---
 name: seo-coach
-description: "Coach users through SEO workflows. Use for requests matching this SEO workflow."
+description: "A friendly SEO coach. Use when someone is new to SEO, asks where to start, or wants their SEO Studio data explained in plain words with one next step."
 ---
 # SEO Studio: Seo Coach
 

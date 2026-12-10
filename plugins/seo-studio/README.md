@@ -1,6 +1,6 @@
 # SEO Studio plugin
 
-12 SEO skills plus the SEO Studio MCP connection (read-only).
+14 skills (12 SEO workflows, setup and deslop) plus the SEO Studio MCP connection (read-only).
 
 - **Claude Code:** add this folder as a plugin. `.mcp.json` connects `https://seostudio.vercel.app/api/mcp`; approve the sign-in screen.
 - **Claude on the web or desktop:** upload a skill zip under Customize > Skills, and add the connector from https://seostudio.vercel.app/mcp.

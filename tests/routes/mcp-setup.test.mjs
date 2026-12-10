@@ -100,3 +100,16 @@ test("docs: every dashboard page in the sidebar has a description on /doc", asyn
   assert.ok(items.length >= 30);
   for (const item of items) assert.ok(item.text.length > 15, `${item.href} has no description`);
 });
+
+test("plugin: the setup skill is the current setup prompt, so the two never drift", () => {
+  const skill = readFileSync(new URL("../../plugins/seo-studio/skills/setup-seo-studio/SKILL.md", import.meta.url), "utf8");
+  assert.ok(skill.includes(setupPrompt("https://seostudio.vercel.app/api/mcp")), "regenerate setup-seo-studio/SKILL.md from setupPrompt");
+  assert.ok(existsSync(new URL("../../plugins/seo-studio/skills/deslop/LICENSE", import.meta.url)), "deslop is MIT and must keep its licence");
+});
+
+test("chatgpt: Add to ChatGPT opens the SEO Studio plugin page", async () => {
+  const { CHATGPT_PLUGIN_URL, listings } = await import("../../src/lib/mcp/setup.ts");
+  assert.match(CHATGPT_PLUGIN_URL, /^https:\/\/chatgpt\.com\/plugins\/plugin_asdk_app_[a-f0-9]+$/);
+  if (!process.env.NEXT_PUBLIC_CHATGPT_PLUGIN_URL) assert.equal(listings().chatgpt, CHATGPT_PLUGIN_URL);
+  assert.ok(setupPrompt("https://seostudio.vercel.app/api/mcp", listings()).includes(CHATGPT_PLUGIN_URL));
+});

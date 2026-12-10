@@ -1,6 +1,6 @@
 ---
 name: competitive-landscape
-description: "Map SEO market leaders and strategic gaps. Use for requests matching this SEO workflow."
+description: "Map who competes in search for a website's topics, which content themes win and where the gaps are. Use when asked who the competitors are or for a market overview."
 ---
 # SEO Studio: Competitive Landscape
 

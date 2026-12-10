@@ -1,6 +1,6 @@
 ---
 name: seo-audit
-description: "Audit technical and on-page SEO. Use for requests matching this SEO workflow."
+description: "Audit a website's technical and on-page SEO from SEO Studio data. Use when asked to audit a site, find what to fix first, or explain why traffic dropped."
 ---
 # SEO Studio: Seo Audit
 

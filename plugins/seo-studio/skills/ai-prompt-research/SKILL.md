@@ -1,6 +1,6 @@
 ---
 name: ai-prompt-research
-description: "Discover AI search questions and citation opportunities. Use for requests matching this SEO workflow."
+description: "Find the questions people ask AI about a market and which sites AI answers cite. Use when planning content for AI search or choosing prompts to track."
 ---
 # SEO Studio: Ai Prompt Research
 

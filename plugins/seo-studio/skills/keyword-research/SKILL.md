@@ -1,6 +1,6 @@
 ---
 name: keyword-research
-description: "Discover and prioritise keyword opportunities. Use for requests matching this SEO workflow."
+description: "Find and prioritise keyword opportunities from the site's own Search Console and saved research. Use when asked what to write about or which keywords to target."
 ---
 # SEO Studio: Keyword Research
 

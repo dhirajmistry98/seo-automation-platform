@@ -10,8 +10,11 @@ export function claudeAddLink(mcpUrl: string) {
 }
 
 export type Listings = { chatgpt?: string; claude?: string };
-/** Optional published listings, set once OpenAI or Anthropic approve them. */
-export const listings = (): Listings => ({ chatgpt: process.env.NEXT_PUBLIC_CHATGPT_PLUGIN_URL || undefined, claude: process.env.NEXT_PUBLIC_CLAUDE_DIRECTORY_URL || undefined });
+/** The SEO Studio plugin page in ChatGPT. An env value overrides it, for example after a new listing. */
+export const CHATGPT_PLUGIN_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6b199e71854c8191b2ceba8f60901596";
+
+/** Published listings. ChatGPT has a plugin page; Claude stays on the custom connector until Anthropic lists it. */
+export const listings = (): Listings => ({ chatgpt: process.env.NEXT_PUBLIC_CHATGPT_PLUGIN_URL || CHATGPT_PLUGIN_URL, claude: process.env.NEXT_PUBLIC_CLAUDE_DIRECTORY_URL || undefined });
 
 const siteOf = (mcpUrl: string) => mcpUrl.replace(/\/api\/mcp$/, "");
 
@@ -135,6 +138,8 @@ export const PLUGIN_SKILLS: Array<[string, string]> = [
   ["seo-coach", "A friendly coach that explains workflows and recommends next steps."],
   ["seo-project-setup", "Interview you about the website and save its goals and context."],
   ["seo-report", "Create a branded, standalone SEO report."],
+  ["setup-seo-studio", "Connect SEO Studio to the agent you use and check that it works."],
+  ["deslop", "Rewrite AI-sounding text so it reads like a person wrote it."],
 ];
 
 export const PLUGIN_DOWNLOAD = "/downloads/seo-studio-plugin.zip";

@@ -1,6 +1,6 @@
 ---
 name: local-seo
-description: "Audit local search and Google Business Profile visibility. Use for requests matching this SEO workflow."
+description: "Audit local search: business details, Google Business Profile, reviews and Maps visibility. Use for local businesses or 'near me' searches."
 ---
 # SEO Studio: Local Seo
 

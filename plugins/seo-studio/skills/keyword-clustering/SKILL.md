@@ -1,6 +1,6 @@
 ---
 name: keyword-clustering
-description: "Cluster keywords by intent and map them to pages. Use for requests matching this SEO workflow."
+description: "Group keywords by topic and search intent and map them to existing or new pages. Use when asked to organise a keyword list or plan site structure."
 ---
 # SEO Studio: Keyword Clustering
 

@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { aiProvider, aiText } from "@/lib/ai/provider";
 import { faqs } from "@/lib/marketing-faqs";
 
 /** Curated public product knowledge. Keep this in sync with the public guide and actual feature status. */
@@ -71,18 +71,12 @@ export function cleanHistory(value: unknown): ChatTurn[] {
   return turns.filter((t, i) => t.content && (i === 0 || t.role !== turns[i - 1].role));
 }
 
-async function askGemini(question: string, history: ChatTurn[]): Promise<string> {
-  const model = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!).getGenerativeModel({
-    model: process.env.GEMINI_ASSISTANT_MODEL || "gemini-2.5-flash",
-    systemInstruction: ASSISTANT_SYSTEM,
-    generationConfig: { maxOutputTokens: 400, temperature: 0.2 },
-  });
-  const chat = model.startChat({ history: history.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })) });
-  const result = await chat.sendMessage(question);
-  return result.response.text().trim();
+async function askModel(question: string, history: ChatTurn[]): Promise<string> {
+  const { text } = await aiText({ model: process.env.GEMINI_ASSISTANT_MODEL || "gemini-2.5-flash", instructions: ASSISTANT_SYSTEM, messages: history, prompt: question, maxOutputTokens: 400, temperature: 0.2 });
+  return text.trim();
 }
 
 export async function askAssistant(question: string, history: ChatTurn[]) {
-  if (!process.env.GEMINI_API_KEY) throw new Error("not-configured");
-  return { answer: await askGemini(question, history), provider: "gemini" as const };
+  if (!aiProvider()) throw new Error("not-configured");
+  return { answer: await askModel(question, history), provider: "gemini" as const };
 }

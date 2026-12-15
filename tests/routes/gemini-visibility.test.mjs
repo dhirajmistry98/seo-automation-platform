@@ -76,7 +76,7 @@ test("gemini visibility: sends Google Search grounding and the key in a header, 
     await post({ questions: ["What is the best SEO audit tool?"] });
     assert.ok(!seen.u.includes("test-key-not-real"), "key must not be in the URL");
     assert.equal(seen.init.headers["x-goog-api-key"], "test-key-not-real");
-    assert.ok(JSON.parse(seen.init.body).tools.some((t) => "google_search" in t));
+    assert.ok(JSON.parse(seen.init.body).tools.some((t) => "googleSearch" in t));
   } finally { globalThis.fetch = original; }
 });
 test("gemini visibility: reports mentioned and cited correctly from grounding sources", async () => {

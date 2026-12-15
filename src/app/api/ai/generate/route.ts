@@ -4,7 +4,7 @@ import clientPromise from "@/lib/mongodb";
 import { getAiConfig, recordUsage, ensureAiIndexes, safeTask, safeMode, zeroUsage } from "@/lib/ai/config";
 import { isValidModel } from "@/lib/ai/models";
 import { geminiGenerate } from "@/lib/ai/gemini";
-import { langchainGenerate } from "@/lib/ai/langchain";
+import { siteDataGenerate } from "@/lib/ai/site-data-generate";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { retrieveWorkspaceContext } from "@/lib/ai/workspace-context";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   let response;
   try {
     response = mode === "langchain"
-      ? await langchainGenerate(req)
+      ? await siteDataGenerate(req)
       : await geminiGenerate(req);
   } catch (err) {
     const error = err instanceof Error ? err.message : "AI generation failed.";

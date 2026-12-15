@@ -123,7 +123,7 @@ test("ai visibility: Gemini sends Search grounding with the key in a header, nev
     const r = (await json(await post({ questions: Q }))).results[0];
     assert.ok(!calls[0].url.includes("gem-test"));
     assert.equal(calls[0].init.headers["x-goog-api-key"], "gem-test");
-    assert.ok(calls[0].body.tools.some((t) => "google_search" in t));
+    assert.ok(calls[0].body.tools.some((t) => "googleSearch" in t));
     assert.deepEqual([r.mentioned, r.cited], [true, true]);
   } finally { calls.restore(); }
 }));

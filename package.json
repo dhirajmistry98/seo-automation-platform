@@ -12,25 +12,27 @@
     "build:plugins": "node scripts/build-plugins.mjs"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.139",
     "@auth/mongodb-adapter": "^3.11.3",
     "@base-ui/react": "^1.9.0",
-    "@google/generative-ai": "^0.24.1",
-    "@langchain/core": "^1.4.2",
-    "@langchain/google-genai": "^2.3.6",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
     "@sentry/nextjs": "^11.15.0",
     "ably": "^2.30.0",
+    "ai": "^7.1.5",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "langchain": "^1.6.7",
     "lucide-react": "^1.66.0",
-    "mongodb": "^7.8.0",
+    "mongodb": "^7.10.0",
     "next": "^16.4.5",
     "next-auth": "^5.0.0-beta.32",
     "nodemailer": "^10.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tw-animate-css": "^1.4.0",
-    "undici": "^7.30.1"
+    "undici": "^7.30.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

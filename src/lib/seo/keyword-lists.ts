@@ -21,6 +21,6 @@ export const parseNote = (value: unknown) => clean(value, 300);
 
 /** Cells that a spreadsheet would run as a formula are prefixed so they stay text. */
 export function keywordsCsv(rows: SavedKeyword[]) {
-  const cell = (value: string) => `"${(/^[=+\-@]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+  const cell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
   return [["Keyword", "Tags", "Note"], ...rows.map((row) => [row.keyword, row.tags.join(", "), row.note])].map((row) => row.map(cell).join(",")).join("\n");
 }

@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { auth } from "@/auth";
 import { SiteHeader } from "@/components/marketing/site-header";
 
 async function SessionHeader() {
+  // The session belongs to one visitor, so it is read when the page is requested, never while pre-building.
+  await connection();
   const session = await auth();
   return <SiteHeader currentUser={session?.user ? { name: session.user.name, email: session.user.email } : null} />;
 }

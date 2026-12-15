@@ -3,6 +3,8 @@
  * then records whether the brand is mentioned in the answer and whether the website is cited as a source.
  * It is a point-in-time observation, not a ranking guarantee.
  */
+import { aiErrorStatus, aiJson, aiProvider, groundedAnswer, type GroundingChunk } from "./provider.ts";
+
 export type VisibilityResult = {
   question: string;
   mentioned: boolean;
@@ -16,12 +18,6 @@ export type VisibilityResult = {
 };
 export const SENTIMENTS = ["positive", "neutral", "negative"] as const;
 export type Sentiment = (typeof SENTIMENTS)[number];
-
-type GroundingChunk = { web?: { uri?: string; title?: string } };
-type GeminiResponse = {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; groundingMetadata?: { groundingChunks?: GroundingChunk[] } }>;
-  error?: { message?: string };
-};
 
 export function normalizeDomain(value: string) {
   return value.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
@@ -42,25 +38,13 @@ export function evaluateAnswer(text: string, chunks: GroundingChunk[], brand: st
   return { mentioned, cited, sources: [...new Set(sources)].slice(0, 6) };
 }
 
-/** One plain Gemini request that must answer in JSON. Returns null when it cannot be used. */
+/** One plain request that must answer in JSON. Returns null when it cannot be used. */
 export async function askJson(prompt: string): Promise<unknown> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("not-configured");
+  if (!aiProvider()) throw new Error("not-configured");
   const model = process.env.GEMINI_VISIBILITY_MODEL || "gemini-2.5-flash";
-  try {
-    const send = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, temperature: 0.2, responseMimeType: "application/json" } }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    let response = await send();
-    // Google answers 503 during short demand spikes; one retry usually gets through.
-    if (response.status === 503) { await new Promise((done) => setTimeout(done, 2_000)); response = await send(); }
-    if (!response.ok) return null;
-    const data = (await response.json()) as GeminiResponse;
-    return JSON.parse(data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "null");
-  } catch { return null; }
+  // One retry: providers answer 503 during short demand spikes.
+  try { return await aiJson({ model, prompt, maxOutputTokens: 2000, temperature: 0.2, timeoutMs: 20_000, maxRetries: 1 }); }
+  catch { return null; }
 }
 
 export function parseSentiments(value: unknown, count: number) {
@@ -81,28 +65,14 @@ export async function suggestQuestions(brand: string, category: string, keywords
 }
 
 async function askOne(question: string, brand: string, domain: string): Promise<VisibilityResult & { answer?: string }> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("not-configured");
+  if (!process.env.GEMINI_API_KEY) throw new Error("not-configured");
   const model = process.env.GEMINI_VISIBILITY_MODEL || "gemini-2.5-flash";
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: question }] }],
-        tools: [{ google_search: {} }],
-        generationConfig: { maxOutputTokens: 1500, temperature: 0.2 },
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const data = (await response.json().catch(() => ({}))) as GeminiResponse;
-    if (!response.ok) return { question, mentioned: false, cited: false, sources: [], snippet: "", error: `Gemini returned ${response.status}.` };
-    const candidate = data.candidates?.[0];
-    const text = candidate?.content?.parts?.map((part) => part.text || "").join("").trim() || "";
-    const verdict = evaluateAnswer(text, candidate?.groundingMetadata?.groundingChunks || [], brand, domain);
-    return { question, ...verdict, snippet: text.slice(0, 320), answer: text };
-  } catch {
-    return { question, mentioned: false, cited: false, sources: [], snippet: "", error: "Gemini did not respond in time." };
+    const { text, chunks } = await groundedAnswer(question, { model, maxOutputTokens: 1500, temperature: 0.2, timeoutMs: 30_000 });
+    return { question, ...evaluateAnswer(text, chunks, brand, domain), snippet: text.slice(0, 320), answer: text };
+  } catch (error) {
+    const status = aiErrorStatus(error);
+    return { question, mentioned: false, cited: false, sources: [], snippet: "", error: status ? `Gemini returned ${status}.` : "Gemini did not respond in time." };
   }
 }
 

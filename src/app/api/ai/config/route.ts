@@ -4,7 +4,6 @@ import clientPromise from "@/lib/mongodb";
 import { getAiConfig, saveAiConfig } from "@/lib/ai/config";
 import { isValidModel } from "@/lib/ai/models";
 import { geminiTestConnection } from "@/lib/ai/gemini";
-import { langchainTestConnection } from "@/lib/ai/langchain";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -35,9 +34,7 @@ export async function PUT(request: Request) {
 
   let status: { ok: boolean; error?: string } | undefined;
   if (testConnection) {
-    status = config.mode === "langchain"
-      ? await langchainTestConnection(config.model)
-      : await geminiTestConnection(config.model);
+    status = await geminiTestConnection(config.model);
   }
 
   return NextResponse.json({ config, ...(status ? { connectionStatus: status } : {}) }, { headers: noStore });

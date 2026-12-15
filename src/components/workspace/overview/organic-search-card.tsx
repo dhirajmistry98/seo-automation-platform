@@ -6,7 +6,7 @@ import type { OverviewData } from "@/lib/dashboard/overview";
 import { metric, reportTime, reportDateTime } from "@/lib/dashboard/overview";
 
 export function OrganicSearchCard({ data }: { data: OverviewData }) {
-  const { latestSearchReport, dateReport, organicClicks, organicImpressions, organicPositionWeight, organicPositionImpressions, organicCtr, clicksChange, trendRows } = data;
+  const { latestSearchReport, organicClicks, organicImpressions, organicPositionWeight, organicPositionImpressions, organicCtr, clicksChange, trendRows } = data;
   return (<article className="workspace-insight-card workspace-organic-card">
         <header><div><p className="workspace-eyebrow"><BarChart3 size={13} /> ORGANIC SEARCH</p><h2>Organic Search Performance</h2><p>{latestSearchReport?.dimension === "date" ? "Latest saved worldwide Search Console date report" : "Saved Search Console rows"}</p></div><Link href="/dashboard/integrations" aria-label="Open Search Console reports">Open</Link></header>
         {latestSearchReport ? <>

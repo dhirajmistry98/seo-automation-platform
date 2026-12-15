@@ -14,12 +14,10 @@ import { AREA_IDS, areaPage, fullReview } from "@/lib/mcp/review";
 import { gradeSite } from "@/lib/seo/grade-server";
 import { liveData } from "@/lib/mcp/live";
 import { MCP_PROMPTS } from "@/lib/mcp/setup";
+import { serveMcp } from "@/lib/mcp/server";
 import { ALL_WRITE_TOOLS, BILLABLE_TOOLS, CATALOG_TOOLS, CATALOG_TOOL_NAMES, confirmationResult, RESEARCH_TOOLS as CATALOG_RESEARCH_TOOLS, runCatalogTool, WRITE_TOOLS } from "@/lib/mcp/catalog";
 
 export const maxDuration = 300;
-const PROTOCOL_VERSION = "2026-07-28";
-const LEGACY_VERSION = "2025-11-25";
-const LEGACY_VERSIONS = [LEGACY_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"];
 const SERVER_INFO = { name: "SEO Studio", version: "1.3.0" };
 const READ_FIRST = "For a site-wide review, call get_full_seo_review and get_live_seo_data, then page through relevant areas marked more=true with get_site_data. For a focused question, read the relevant saved area and fetch live Search Console, Analytics or Bing data when current performance matters. Say which sources are not connected, failed or missing, and never invent figures or promise a ranking.";
 const RESEARCH_TOOLS = new Set(["suggest_keyword_ideas", "discover_competitors", "run_graded_report", ...CATALOG_RESEARCH_TOOLS]);
@@ -39,7 +37,6 @@ const TOOL_TITLES: Record<string, string> = {
 };
 const OPEN_WORLD_TOOLS = new Set(["get_live_seo_data", "run_graded_report", "suggest_keyword_ideas", "discover_competitors", ...BILLABLE_TOOLS]);
 const WRITING_TOOLS = ALL_WRITE_TOOLS;
-const PROMPTS = MCP_PROMPTS.map(({ name, title, description }) => ({ name, title, description, arguments: [{ name: "domain", description: "The website to use.", required: false }] }));
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -86,27 +83,11 @@ function unauthorized(request: Request, message: string) {
 function rpcError(id: unknown, code: number, message: string, status = 200) {
   return response({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }, status);
 }
-function rpcResult(id: unknown, result: Record<string, unknown>, modern: boolean) {
-  return response({ jsonrpc: "2.0", id, result: modern ? { resultType: "complete", ...result, _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO } } : result });
-}
 function cleanDomain(value: unknown) {
   if (typeof value !== "string" || value.length > 253) return "";
   const domain = value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/, 1)[0].replace(/\.$/, "");
   return /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(domain) && domain.includes(".") && !domain.includes("..") ? domain : "";
 }
-function toolResult(data: unknown, modern: boolean) {
-  const serialized = JSON.stringify(data);
-  const structured = JSON.parse(serialized) as Record<string, unknown>;
-  return { ...(modern ? { resultType: "complete" } : {}), structuredContent: structured, content: [{ type: "text", text: serialized }] };
-}
-function toolError(message: string, modern: boolean) {
-  return { ...(modern ? { resultType: "complete" } : {}), isError: true, content: [{ type: "text", text: message }] };
-}
-function argsOf(params: unknown) {
-  return params && typeof params === "object" && "arguments" in params && (params as { arguments?: unknown }).arguments && typeof (params as { arguments?: unknown }).arguments === "object"
-    ? (params as { arguments: Record<string, unknown> }).arguments : {};
-}
-
 async function listWebsites(db: Db, userId: string) {
   await ensurePersonalOrganization(db, userId);
   const memberships = await getOrganizationMemberships(db, userId);
@@ -289,25 +270,6 @@ export async function POST(request: Request) {
     return rpcError(null, -32700, "Invalid JSON-RPC request.", parsed.ok ? 400 : parsed.status);
   }
   const rpc = parsed.value;
-  const params = rpc.params && typeof rpc.params === "object" ? rpc.params as Record<string, unknown> : {};
-  const protocolHeader = request.headers.get("mcp-protocol-version");
-  const requestedVersion = protocolHeader || LEGACY_VERSION;
-  const meta = params._meta && typeof params._meta === "object" ? params._meta as Record<string, unknown> : {};
-  const metaVersion = typeof meta["io.modelcontextprotocol/protocolVersion"] === "string" ? meta["io.modelcontextprotocol/protocolVersion"] : "";
-  if (protocolHeader && ![PROTOCOL_VERSION, ...LEGACY_VERSIONS].includes(protocolHeader)) {
-    return response({ jsonrpc: "2.0", id: rpc.id ?? null, error: { code: -32022, message: "Unsupported protocol version.", data: { supported: [PROTOCOL_VERSION, ...LEGACY_VERSIONS] } } }, 400);
-  }
-  const modern = requestedVersion === PROTOCOL_VERSION;
-  if (metaVersion === PROTOCOL_VERSION && !modern) return rpcError(rpc.id, -32020, "Protocol version header does not match the request.", 400);
-  if (modern) {
-    const clientCapabilities = meta["io.modelcontextprotocol/clientCapabilities"];
-    if (metaVersion !== PROTOCOL_VERSION || !clientCapabilities || typeof clientCapabilities !== "object" || request.headers.get("mcp-method") !== rpc.method) return rpcError(rpc.id, -32020, "Protocol version or method header does not match the request.", 400);
-    if (rpc.method === "tools/call") {
-      const expectedName = typeof params.name === "string" ? params.name : "";
-      if (!expectedName || request.headers.get("mcp-name") !== expectedName) return rpcError(rpc.id, -32020, "Tool name header does not match the request.", 400);
-    }
-  }
-
   const db = (await clientPromise).db();
   const personalToken = token.startsWith("seo_mcp_") ? await db.collection("mcp_access_tokens").findOne({ tokenHash: hashMcpToken(token) }) : null;
   const oauthToken = personalToken ? null : await db.collection("mcp_oauth_tokens").findOne({ tokenHash: hashOAuthValue(token), resource: mcpResourceUrl(mcpOrigin(request.url)), expiresAt: { $gt: new Date() } });
@@ -324,41 +286,17 @@ export async function POST(request: Request) {
     await Promise.all([db.collection("mcp_oauth_tokens").updateOne({ _id: oauthToken._id }, used), db.collection("mcp_oauth_consents").updateMany({ userId, clientId: oauthToken.clientId }, used)]);
   }
 
-  const method = rpc.method;
-  if (method === "notifications/initialized") return new Response(null, { status: 202, headers: CORS_HEADERS });
-  if (method === "server/discover") return rpcResult(rpc.id, {
-    protocolVersions: [PROTOCOL_VERSION, ...LEGACY_VERSIONS],
-    capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
-    instructions: READ_FIRST + " SEO Studio lets this account read saved websites and reports. Use list_websites, then request only the website data needed. Competitor discovery searches live public Google results and saves a dated report. Data access follows current workspace permissions and the scopes approved by the user.",
-  }, modern);
-  if (method === "initialize") {
-    const version = typeof params.protocolVersion === "string" ? params.protocolVersion : LEGACY_VERSION;
-    const supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-    const negotiated = supported.includes(version) ? version : LEGACY_VERSION;
-    return rpcResult(rpc.id, { protocolVersion: negotiated, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: READ_FIRST + " Read SEO data for websites this account can view. Competitor discovery saves a dated report. Use list_websites to discover the available domains." }, false);
-  }
-  if (method === "ping") return rpcResult(rpc.id, {}, modern);
-  if (method === "tools/list") {
-    const tools = TOOLS.filter((tool) => (!RESEARCH_TOOLS.has(tool.name) || scopes.includes("seo:research")) && (!WRITE_TOOLS.has(tool.name) || scopes.includes("seo:write")));
-    return rpcResult(rpc.id, { tools, ...(modern ? { ttlMs: 300_000, cacheScope: "user" } : {}) }, modern);
-  }
-  if (method === "prompts/list") return rpcResult(rpc.id, { prompts: PROMPTS }, modern);
-  // No resources yet. ChatGPT's app platform asks anyway, so answer with empty lists instead of an error.
-  if (method === "resources/list") return rpcResult(rpc.id, { resources: [] }, modern);
-  if (method === "resources/templates/list") return rpcResult(rpc.id, { resourceTemplates: [] }, modern);
-  if (method === "resources/read") return rpcError(rpc.id, -32002, "Resource not found.", 200);
-  if (method === "prompts/get") {
-    const prompt = MCP_PROMPTS.find((item) => item.name === params.name);
-    if (!prompt) return rpcError(rpc.id, -32602, "Unknown prompt.");
-    return rpcResult(rpc.id, { description: prompt.description, messages: [{ role: "user", content: { type: "text", text: prompt.text(cleanDomain(argsOf(params).domain)) } }] }, modern);
-  }
-  if (method !== "tools/call") return rpcError(rpc.id, -32601, "Method not found.", modern ? 404 : 200);
-  if (typeof params.name !== "string" || !TOOLS.some((tool) => tool.name === params.name)) return rpcResult(rpc.id, toolError("Unknown tool. Use tools/list to see available tools.", modern), modern);
-  try {
-    const result = await runTool(db, userId, scopes, params.name, argsOf(params));
-    return rpcResult(rpc.id, toolResult(result, modern), modern);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "The tool could not complete this request.";
-    return rpcResult(rpc.id, toolError(message, modern), modern);
-  }
+  // Only the tools this connection was granted are offered.
+  const tools = TOOLS.filter((tool) => (!RESEARCH_TOOLS.has(tool.name) || scopes.includes("seo:research")) && (!WRITE_TOOLS.has(tool.name) || scopes.includes("seo:write")));
+  const reply = await serveMcp(request, rpc, {
+    info: SERVER_INFO,
+    instructions: READ_FIRST + " SEO Studio lets this account read saved websites and reports. Use list_websites, then request only the website data needed. Writes and paid lookups need the user's approval: show what will happen or what it costs, then call again with confirmed=true. Data access follows current workspace permissions and the granted scopes.",
+    tools,
+    prompts: MCP_PROMPTS,
+    runTool: (name, args) => runTool(db, userId, scopes, name, args),
+    cleanDomain,
+  });
+  const headers = new Headers(reply.headers);
+  for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value);
+  return new Response(reply.body, { status: reply.status, headers });
 }

@@ -2,6 +2,8 @@
  * AI answer engines SEO Studio can ask. Each engine is a real provider API with web search enabled and is
  * only "connected" when its own server-side key is set. Nothing here is simulated.
  */
+import { aiErrorStatus, groundedAnswer } from "../provider.ts";
+
 export type EngineId = "chatgpt" | "claude" | "perplexity" | "gemini" | "google_ai_overviews";
 export type Source = { title: string; url: string };
 export type EngineAnswer = { text: string; sources: Source[] };
@@ -90,15 +92,15 @@ async function askPerplexity(question: string): Promise<EngineAnswer> {
 
 async function askGemini(question: string): Promise<EngineAnswer> {
   const model = process.env.GEMINI_VISIBILITY_MODEL || "gemini-2.5-flash";
-  const data = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { "x-goog-api-key": String(process.env.GEMINI_API_KEY) }, {
-    contents: [{ role: "user", parts: [{ text: question }] }],
-    tools: [{ google_search: {} }],
-    generationConfig: { maxOutputTokens: 1500, temperature: 0.2 },
-  }, "Gemini");
-  const candidate = asArray(data.candidates)[0] as { content?: { parts?: Array<{ text?: string }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> } } | undefined;
-  const text = (candidate?.content?.parts || []).map((part) => part.text || "").join("").trim();
-  const sources = uniqueSources((candidate?.groundingMetadata?.groundingChunks || []).map((chunk) => cleanSource(chunk.web?.title, chunk.web?.uri)));
-  return { text, sources };
+  try {
+    const { text, chunks } = await groundedAnswer(question, { model, maxOutputTokens: 1500, temperature: 0.2, timeoutMs: TIMEOUT_MS });
+    return { text, sources: uniqueSources(chunks.map((chunk) => cleanSource(chunk.web?.title, chunk.web?.uri))) };
+  } catch (error) {
+    const status = aiErrorStatus(error);
+    if (status === 401 || status === 403) throw new EngineError("Gemini rejected the API key. Check the key and its permissions.");
+    if (status === 429) throw new EngineError("Gemini rate limit or quota reached. Try again later.");
+    throw new EngineError(status ? `Gemini returned an error (${status}).` : "Gemini did not respond in time.");
+  }
 }
 
 async function serpApi(params: Record<string, string>) {

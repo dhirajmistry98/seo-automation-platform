@@ -1,10 +1,10 @@
 import clientPromise from "@/lib/mongodb";
 import { ensureMarketplaceIndexes } from "@/lib/marketplace/core";
 import { publishQueuedMarketplaceEvent, realtimeAvailable } from "@/lib/marketplace/realtime";
+import { cronAuthorized } from "@/lib/security/cron";
 
 export async function POST(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 32 || request.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "Unauthorized." }, { status: 401 });
+  if (!cronAuthorized(request)) return Response.json({ error: "Unauthorized." }, { status: 401 });
   if (!realtimeAvailable()) return Response.json({ error: "ABLY_API_KEY is not configured." }, { status: 503 });
   const db = (await clientPromise).db(); await ensureMarketplaceIndexes(db);
   const now = new Date();

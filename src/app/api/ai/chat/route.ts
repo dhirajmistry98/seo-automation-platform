@@ -4,7 +4,7 @@ import clientPromise from "@/lib/mongodb";
 import { getAiConfig, recordUsage, ensureAiIndexes, safeMode, zeroUsage } from "@/lib/ai/config";
 import { isValidModel } from "@/lib/ai/models";
 import { geminiGenerate } from "@/lib/ai/gemini";
-import { langchainChat } from "@/lib/ai/langchain";
+import { siteDataChat } from "@/lib/ai/site-data-generate";
 import { withRagContext } from "@/lib/ai/rag";
 import { findAccessibleWebsite } from "@/lib/organizations";
 import { retrieveWorkspaceContext } from "@/lib/ai/workspace-context";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   // For raw mode, inject the RAG context into the question so geminiGenerate receives it.
-  // For LangChain mode, ragContext is passed as a separate argument and injected by the chain.
+  // For site-data mode, ragContext is passed as a separate argument and added there.
   const contextQuestion = ragContext && mode === "raw" ? withRagContext(question, ragContext) : question;
   const context: AiGenRequest["context"] = { question: contextQuestion, history, domain };
   const req: AiGenRequest = { task: "chat", mode, model, context };
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   let response;
   try {
     response = mode === "langchain"
-      ? await langchainChat(req, ragContext)
+      ? await siteDataChat(req, ragContext)
       : await geminiGenerate(req);
   } catch (err) {
     const error = err instanceof Error ? err.message : "AI request failed.";

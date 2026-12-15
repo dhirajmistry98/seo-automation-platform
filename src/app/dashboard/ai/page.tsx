@@ -24,7 +24,7 @@ export default async function AiStudioPage({ searchParams }: { searchParams: Pro
     getWorkspaceData(session.user.id),
   ]);
 
-  const hasApiKey = Boolean(process.env.GEMINI_API_KEY);
+  const hasApiKey = Boolean(process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY);
 
   return <>
     <header className="workspace-page-heading">

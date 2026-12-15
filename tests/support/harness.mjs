@@ -31,7 +31,7 @@ export function fakeGemini({ text = "Answer text.", status = 200, grounding = []
     calls.push({ url: String(url), body });
     if (handler) return handler(String(url), body);
     if (status !== 200) return new Response(JSON.stringify({ error: { message: "boom secret-detail" } }), { status });
-    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, groundingMetadata: { groundingChunks: grounding } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, groundingMetadata: { groundingChunks: grounding.map((chunk) => ({ web: { uri: "https://example.test/source", ...chunk.web } })) } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { status: 200, headers: { "content-type": "application/json" } });
   };
   calls.restore = () => { globalThis.fetch = original; };
   return calls;

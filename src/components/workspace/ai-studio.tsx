@@ -207,7 +207,7 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
     <div className="workspace-section">
       {!hasApiKey && (
         <div className="workspace-alert" role="alert">
-          <strong>GEMINI_API_KEY is not set.</strong> Add it to your <code>.env</code> file, then restart the server.
+          <strong>No AI key is set.</strong> Add OPENROUTER_API_KEY or GEMINI_API_KEY to your <code>.env</code> file, then restart the server.
         </div>
       )}
 
@@ -305,7 +305,7 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
 
             <div className="ai-form-actions">
               <span className="ai-mode-badge">
-                {config.mode === "langchain" ? <><Layers size={12} /> LangChain</> : <><Cpu size={12} /> Raw LLM</>}
+                {config.mode === "langchain" ? <><Layers size={12} /> With site data</> : <><Cpu size={12} /> Direct</>}
                 <span>{models.find((m) => m.id === config.model)?.label ?? config.model}</span>
               </span>
               <button className="workspace-primary-link ai-run-btn" onClick={runTask} disabled={generating || !hasApiKey}>
@@ -336,7 +336,7 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
             <Bot size={16} />
             <strong>AI SEO Assistant</strong>
             <span className="ai-mode-badge">
-              {config.mode === "langchain" ? <><Layers size={12} /> LangChain + RAG</> : <><Cpu size={12} /> Raw LLM</>}
+              {config.mode === "langchain" ? <><Layers size={12} /> With site data</> : <><Cpu size={12} /> Direct</>}
             </span>
             <div className="ai-select-wrap ai-chat-domain">
               <select value={chatDomain} onChange={(e) => setChatDomain(e.target.value)}>
@@ -393,20 +393,20 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
         <div className="ai-panel ai-config-panel">
           <div className="ai-config-section">
             <h3>AI provider</h3>
-            <p>Google Gemini is the model provider for all generation in SEO Studio.</p>
+            <p>AI calls go through the Vercel AI SDK: OpenRouter when its key is set, otherwise Google Gemini.</p>
             <div className="ai-status-row">
               <span className={`ai-status-dot ${hasApiKey ? "is-green" : "is-red"}`} />
-              <span>{hasApiKey ? "GEMINI_API_KEY configured" : "GEMINI_API_KEY missing — add it to .env"}</span>
+              <span>{hasApiKey ? "AI provider key configured" : "Add OPENROUTER_API_KEY or GEMINI_API_KEY to .env"}</span>
             </div>
           </div>
 
           <div className="ai-config-section">
             <h3>Execution mode</h3>
-            <p>Raw LLM calls Gemini directly — faster and simpler. LangChain adds prompt chains, tools, and RAG context from your website data.</p>
+            <p>Direct sends only your request. With site data also adds the content saved from your website.</p>
             <div className="ai-mode-toggle">
               {(["raw", "langchain"] as AiMode[]).map((m) => (
                 <button key={m} className={config.mode === m ? "is-active" : ""} onClick={() => { setConfig((c) => ({ ...c, mode: m })); void saveConfig({ mode: m }); }} disabled={saving}>
-                  {m === "raw" ? <><Cpu size={14} /> Raw LLM</> : <><Layers size={14} /> LangChain</>}
+                  {m === "raw" ? <><Cpu size={14} /> Direct</> : <><Layers size={14} /> With site data</>}
                 </button>
               ))}
             </div>
@@ -445,7 +445,7 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
 
           <div className="ai-config-section">
             <h3><Database size={14} style={{ display: "inline", marginRight: 6 }} />Knowledge Base</h3>
-            <p>Ingest website content so the AI can answer grounded questions about your sites. Used by LangChain RAG mode.</p>
+            <p>Ingest website content so the AI can answer grounded questions about your sites. Used by the With site data mode.</p>
 
             {kbLoading ? (
               <p className="ai-saving"><Loader2 size={13} className="ai-spin" /> Loading…</p>

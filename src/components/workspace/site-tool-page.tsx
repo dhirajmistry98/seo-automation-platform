@@ -31,8 +31,8 @@ export async function SiteToolPage({ section, path, eyebrow, title, description,
     {!workspace.available && <div className="workspace-alert" role="status">We can’t reach your saved data right now. Please refresh in a minute — if this keeps happening, contact support.</div>}
     {site ? <section className="workspace-section workspace-tool-section">
       <SiteSwitcher sites={websites} current={site.domain} path={path} />
-      {auditOverview && view !== "graded" && <AuditOverviewCard domain={site.domain} data={auditOverview} severity={severity} />}
       {section === "audit" && site && <nav className="audit-views" aria-label="Audit type"><Link href={`${path}?site=${encodeURIComponent(site.domain)}`} aria-current={view !== "graded" ? "page" : undefined}>Technical audit</Link><Link href={`${path}?site=${encodeURIComponent(site.domain)}&view=graded`} aria-current={view === "graded" ? "page" : undefined}>Graded report</Link></nav>}
+      {auditOverview && view !== "graded" && <AuditOverviewCard domain={site.domain} data={auditOverview} severity={severity} />}
       {section === "audit" && view === "graded" && <section id="graded-report" className="workspace-graded-report" aria-label="Graded report"><div className="workspace-section-heading"><div><p className="workspace-eyebrow">QUICK GRADED REPORT</p><h2>Grade {site.name || site.domain}</h2><p>See a grade for each area, with up to 100 pages checked and a fix for every problem. No sign-off needed, so you can also try any other website address.</p></div></div><WebsiteGrade key={site.domain} initialUrl={site.url || `https://${site.domain}`} /></section>}
       {!(section === "audit" && view === "graded") && <article className="workspace-site-card workspace-tool-site" key={site.domain}>
         <div className="workspace-site-identity"><strong>{site.name || site.domain}</strong><small>{site.domain} · {site.verifiedAt ? "Verified" : "Verify ownership to use this tool"}</small></div>

@@ -963,10 +963,10 @@ a.workspace-tool-card.is-planned:hover > small { background:#805c16; border-colo
 .site-report-brand { color: #d85800; font-size: 13px; letter-spacing: .12em; }
 .site-report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .site-report-kpis > div { display: grid; align-content: start; gap: 3px; border: 1px solid #ded8d1; background: #faf8f5; padding: 12px 14px; }
-.site-report-kpis small { color: #70675e; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+.site-report-kpis small { color: #70675e; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .site-report-kpis strong { font-size: 28px; line-height: 1.1; }
 .site-report-kpis strong span { color: #70675e; font-size: 13px; font-weight: 500; }
-.site-report-kpis em { color: #70675e; font-size: 10px; font-style: normal; }
+.site-report-kpis em { color: #70675e; font-size: 12px; font-style: normal; }
 .report-spark { width: 100%; max-width: 220px; height: 40px; color: #d85800; }
 .site-report-section { border: 1px solid #ded8d1; background: #faf8f5; padding: 14px 16px; break-inside: avoid; }
 .site-report-section h2 { margin-bottom: 8px; font-size: 13px; font-weight: 650; }
@@ -1143,3 +1143,5 @@ a.workspace-tool-card.is-planned:hover > small { background:#805c16; border-colo
 .workspace-shell .site-pagespeed-pair .site-pagespeed-result p { margin: 0; font-size: 11px; line-height: 1.5; font-weight: 500; }
 .site-pagespeed-note { display: flex; align-items: center; gap: 6px; opacity: .75; }
 .site-pagespeed-error { color: #b91c1c; }
+
+.site-report-kpis .report-spark-flat { color: #70675e; font-size: 12px; letter-spacing: 0; text-transform: none; }

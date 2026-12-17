@@ -1065,7 +1065,9 @@
 .sx { display: grid; gap: 18px; color: #2b2620; }
 .sx-h { margin: 10px 0 -4px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: #2b2620; }
 .sx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); border: 1px solid #e4ded6; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(8,7,6,.04); }
-.sx-kpi { display: grid; align-content: start; gap: 8px; padding: 18px 20px; min-width: 0; border-left: 1px solid #efeae3; }
+.sx-kpi { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; min-width: 0; border-left: 1px solid #efeae3; }
+.sx-kpi > .sx-big, .sx-kpi > .sx-ring-row { min-height: 60px; align-items: center; }
+.sx-kpi > .sx-hint { margin-top: auto; padding-top: 4px; }
 .sx-kpi:first-child { border-left: 0; }
 .sx-kpi > span { color: #70675e; font-size: 13px; font-weight: 500; }
 .sx-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }

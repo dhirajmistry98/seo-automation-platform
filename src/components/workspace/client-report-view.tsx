@@ -7,6 +7,7 @@ const date = (value: unknown) => (typeof value === "string" && Number.isFinite(D
 /** Small inline SVG trend line for score history (oldest → newest). */
 function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) return null;
+  if (values.every((value) => value === values[0])) return <small className="report-spark-flat">Steady at {values[0]} across {values.length} audits</small>;
   const width = 220; const height = 48; const max = 100; const step = width / (values.length - 1);
   const points = values.map((value, index) => `${(index * step).toFixed(1)},${(height - (value / max) * (height - 6) - 3).toFixed(1)}`).join(" ");
   return <svg className="report-spark" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Score trend from ${values[0]} to ${values.at(-1)}`}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;

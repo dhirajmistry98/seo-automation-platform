@@ -1,5 +1,6 @@
 import { getWorkspaceData } from "@/lib/workspace-data";
 import { comparableMentionChange, observedMentions, type MentionRun } from "@/lib/ai/visibility/metrics";
+import { compareText } from "../compare.ts";
 
 export type SearchMetricRow = { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number };
 export type SearchComparisonRow = { clicks?: { current?: number; previous?: number }; impressions?: { current?: number; previous?: number } };
@@ -78,7 +79,7 @@ export async function loadOverview(userId: string) {
   const priorClicks = (latestSearchReport?.comparisonRows || []).reduce((sum, row) => sum + (Number.isFinite(row.clicks?.previous) ? Number(row.clicks?.previous) : 0), 0);
   const clicksChange = priorClicks > 0 ? ((organicClicks - priorClicks) / priorClicks) * 100 : null;
   const aiResultCount = latestAiReport?.result?.length ?? 0;
-  const trendRows = dateReport ? (dateReport.rows || []).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.keys?.[0] || "")).sort((a, b) => (a.keys?.[0] || "").localeCompare(b.keys?.[0] || "")).slice(-21) : [];
+  const trendRows = dateReport ? (dateReport.rows || []).filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.keys?.[0] || "")).sort((a, b) => compareText((a.keys?.[0] || ""), b.keys?.[0] || "")).slice(-21) : [];
   const observed = latestAiRun ? observedMentions(latestAiRun.summary) : latestAnswers?.summary ?? null;
   const aiPercent = observed?.answered ? Math.round((observed.mentioned / observed.answered) * 100) : null;
   return { websites, ready, openTaskCount, connectedCount, latestSearchReport, dateReport, queryReport, latestAiReport, latestAnswers, latestAiRun, aiMentionChange, latestReadinessReport, latestAudit, organicClicks, organicImpressions, organicPositionWeight, organicPositionImpressions, organicCtr, clicksChange, aiResultCount, trendRows, aiPercent };

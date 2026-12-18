@@ -1,3 +1,4 @@
+import { compareText } from "../compare.ts";
 /** Domain figures from data the workspace has saved. Nothing is estimated: a missing source stays null. */
 export type BacklinkRow = { sourceUrl?: unknown; status?: unknown };
 
@@ -22,7 +23,7 @@ export function positioning(reports: Array<{ targetDomain?: unknown; provider?: 
     if (!domain || points.has(domain)) continue;
     const latest = (report.result ?? [])
       .filter((row) => typeof row.organicTraffic === "number" && typeof row.organicKeywords === "number")
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+      .sort((a, b) => compareText(String(b.date), String(a.date)))[0];
     if (latest) points.set(domain, { domain, provider: String(report.provider ?? "import"), date: String(latest.date), traffic: latest.organicTraffic as number, keywords: latest.organicKeywords as number });
   }
   return [...points.values()];
@@ -65,6 +66,6 @@ export function anchorSummary(rows: AnchorRow[], domain: string, top = 30) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const anchors = [...counts].map(([text, links]) => ({ text, links, share: live.length ? Math.round(links / live.length * 1000) / 10 : 0 }))
-    .sort((a, b) => b.links - a.links || a.text.localeCompare(b.text)).slice(0, top);
+    .sort((a, b) => b.links - a.links || compareText(a.text, b.text)).slice(0, top);
   return { total: live.length, distinct: counts.size, anchors, kinds };
 }

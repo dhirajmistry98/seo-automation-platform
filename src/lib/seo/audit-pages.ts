@@ -1,5 +1,6 @@
 /** Page-by-page views of crawl findings. Pure functions over stored pages and issues. */
 import { normalizeInternalUrl } from "./audit.ts";
+import { compareText } from "../compare.ts";
 
 const SEVERITY: Record<string, number> = { critical: 0, warning: 1, notice: 2 };
 
@@ -12,7 +13,7 @@ export function rankPages(issues: Array<{ title: string; severity: string; pageU
     if (!row.titles.includes(issue.title)) row.titles.push(issue.title);
     pages.set(issue.pageUrl, row);
   }
-  return [...pages.values()].sort((a, b) => b.critical - a.critical || b.warning - a.warning || b.notice - a.notice || a.url.localeCompare(b.url));
+  return [...pages.values()].sort((a, b) => b.critical - a.critical || b.warning - a.warning || b.notice - a.notice || compareText(a.url, b.url));
 }
 
 export type StoredIssue = { ruleId: string; title: string; severity: string; description?: string; recommendation?: string; evidence?: string };

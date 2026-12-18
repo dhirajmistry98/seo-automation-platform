@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
@@ -14,6 +16,7 @@ concurrency:
 
 jobs:
   validate:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -35,7 +38,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install locked dependencies
@@ -56,9 +59,27 @@ jobs:
       - name: Check lint
         run: npm run lint
 
+      - name: Build production app
+        run: npm run build
+
+  # Separate from `validate` on purpose: this depends on the live advisory database, so it can change result
+  # without any code change. Keeping it apart leaves build/test/lint results reproducible from the commit alone.
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
       - name: Audit all dependencies
         # Fails on any moderate+ advisory except dated, reviewed exceptions in .github/audit-allowlist.json.
         run: node scripts/audit-gate.mjs
-
-      - name: Build production app
-        run: npm run build

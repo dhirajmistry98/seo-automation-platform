@@ -2,6 +2,7 @@ import type { Db, Document } from "mongodb";
 import { googleApiError } from "@/lib/integrations/google";
 import { searchConsoleLookup } from "@/lib/integrations/free-research";
 import { percentChange, previousReportRange } from "@/lib/integrations/google-reports";
+import { compareText } from "../compare.ts";
 
 /**
  * Search Console history kept by us. Google keeps only 16 months, so every synced day is saved here
@@ -36,7 +37,7 @@ const weekStart = (date: string) => {
 /** Adds days into weeks (Monday start) or months. Position is weighted by impressions, as Google does. */
 export function aggregate(days: Day[], by: Aggregate): Bucket[] {
   const groups = new Map<string, Day[]>();
-  for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+  for (const day of [...days].sort((a, b) => compareText(a.date, b.date))) {
     const key = by === "daily" ? day.date : by === "weekly" ? weekStart(day.date) : `${day.date.slice(0, 7)}-01`;
     groups.set(key, [...(groups.get(key) ?? []), day]);
   }

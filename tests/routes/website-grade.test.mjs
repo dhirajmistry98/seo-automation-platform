@@ -108,3 +108,18 @@ test("grade: footer-style checks count once for the whole website, not once per 
   assert.match(profiles.failures[0].problem, /checked 3 pages/);
   assert.ok(none.pages.every((item) => !item.issues.some((issue) => issue.id === "profiles")));
 });
+test("grade: one passing network or gateway error does not change which pages are graded", async () => {
+  const calls = {};
+  const get = async (url) => {
+    const { pathname } = new URL(url); calls[pathname] = (calls[pathname] ?? 0) + 1;
+    if (pathname === "/a" && calls[pathname] === 1) throw new Error("socket hang up");
+    if (pathname === "/b" && calls[pathname] === 1) return { response: new Response(null, { status: 503, headers: { "content-type": "text/html" } }), finalUrl: url, body: "" };
+    if (pathname === "/dead") throw new Error("ECONNRESET");
+    const body = pathname === "/" ? '<a href="/a">A</a><a href="/b">B</a><a href="/dead">D</a>' : pathname === "/a" || pathname === "/b" ? "<title>x</title>" : "";
+    return { response: new Response(null, { status: body ? 200 : 404, headers: { "content-type": "text/html" } }), finalUrl: url, body };
+  };
+  const report = await gradeSite("https://example.com/", 10, get);
+  assert.deepEqual(report.pages.map((item) => new URL(item.url).pathname).sort(), ["/", "/a", "/b"]);
+  assert.deepEqual(report.unreachable.map((url) => new URL(url).pathname), ["/dead"]);
+  assert.equal(calls["/dead"], 2, "a failing page is tried exactly twice");
+});

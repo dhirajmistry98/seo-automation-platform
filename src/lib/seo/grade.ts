@@ -3,6 +3,7 @@
  * Every check names what was found and how to fix it. Nothing is estimated.
  */
 import { pageMeta } from "./toolbox.ts";
+import { compareText } from "../compare.ts";
 
 export const CATEGORIES = ["On-page SEO", "GEO", "Links", "Usability", "Performance", "Social"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -137,7 +138,7 @@ function inspectPage(context: PageContext, site: SiteSignals) {
     if (clean.length < 3 || KEYWORD_STOP_WORDS.has(clean) || /^\d+$/.test(clean)) continue;
     counts.set(clean, (counts.get(clean) ?? 0) + 1);
   }
-  const keywords = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([keyword, frequency]) => ({
+  const keywords = [...counts].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0])).slice(0, 10).map(([keyword, frequency]) => ({
     keyword, frequency,
     inTitle: titleWords.has(keyword),
     inDescription: descriptionWords.has(keyword),

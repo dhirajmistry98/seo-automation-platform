@@ -4,6 +4,7 @@
  */
 import { brandTermsFor, expectedCtr, normalizeQuery } from "@/lib/seo/keyword-strategy";
 import { searchVisibilityScore } from "@/lib/seo/site-overview";
+import { compareText } from "../compare.ts";
 
 export type GscRow = { keys?: string[]; clicks?: number; impressions?: number; position?: number };
 export type Metric = { key: string; clicks: number; impressions: number; position: number };
@@ -56,7 +57,7 @@ export function movements(current: Metric[], previous: Metric[], minImpressions 
   const firstSeen = current.filter((row) => !before.has(row.key));
   const lastSeen = previous.filter((row) => !now.has(row.key));
   const topByImpressions = (rows: Metric[]) => rows
-    .sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks || a.key.localeCompare(b.key))
+    .sort((a, b) => b.impressions - a.impressions || b.clicks - a.clicks || compareText(a.key, b.key))
     .slice(0, 20)
     .map((row) => ({ query: row.key, position: round1(row.position), clicks: row.clicks, impressions: row.impressions }));
   return {
@@ -104,7 +105,7 @@ export function dailyTrend(rows: GscRow[]) {
     list.push({ key: query, clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 });
     days.set(date, list);
   }
-  return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => ({ date, ...totals(list) }));
+  return [...days].sort(([a], [b]) => compareText(a, b)).map(([date, list]) => ({ date, ...totals(list) }));
 }
 
 /** Pages that lost a quarter or more of their clicks compared with the previous period. */

@@ -1,4 +1,5 @@
 import type { ImportRow } from "@/lib/seo/research-import";
+import { compareText } from "../compare.ts";
 
 export type CompetitorPositionStatus = "unranked" | "not_in_export" | "competitor_ahead" | "you_ahead" | "tied";
 export type CompetitorPositionRow = {
@@ -13,7 +14,7 @@ export type CompetitorPositionRow = {
   url: string;
 };
 
-const keywordKey = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+const keywordKey = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 const metric = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 
 /** Compare two observations only after the caller has matched source, market, device and date. */
@@ -29,7 +30,7 @@ export function compareCompetitorKeywords(own: ImportRow[], competitor: ImportRo
     return [{ keyword: String(row.keyword), yourPosition, competitorPosition, status,
       volume: metric(row.volume), difficulty: metric(row.difficulty), intent: String(row.intent ?? ""),
       serpFeatures: String(row.serpFeatures ?? ""), url: String(row.url ?? "") }];
-  }).sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1) || a.competitorPosition - b.competitorPosition || a.keyword.localeCompare(b.keyword));
+  }).sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1) || a.competitorPosition - b.competitorPosition || compareText(a.keyword, b.keyword));
 }
 
 export function comparableKeywordSnapshot(a: { kind: string; provider: string; countryCode: string; device: string; observedDate: string }, b: { kind: string; provider: string; countryCode: string; device: string; observedDate: string }) {
@@ -59,5 +60,5 @@ export function compareCompetitorMatrix(own: ImportRow[], competitors: Array<{ d
       : ranked.some((value) => value > yourPosition) ? "strong" : "tied";
     const metrics = entry.rows.find(({ row }) => metric(row.volume) !== null)?.row ?? entry.rows[0].row;
     return { keyword: entry.keyword, yourPosition, positions, volume: metric(metrics.volume), difficulty: metric(metrics.difficulty), intent: String(metrics.intent ?? ""), status };
-  }).sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1) || a.keyword.localeCompare(b.keyword));
+  }).sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1) || compareText(a.keyword, b.keyword));
 }

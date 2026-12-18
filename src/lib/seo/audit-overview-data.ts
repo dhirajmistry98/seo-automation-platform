@@ -2,6 +2,7 @@ import type { Db } from "mongodb";
 import { buildAuditOverview, type Counts, type PageLite } from "@/lib/seo/audit-overview";
 import { completedAudits } from "@/lib/seo/audit-history";
 import { rankPages } from "@/lib/seo/audit-pages";
+import { compareText } from "../compare.ts";
 
 type Site = { organizationId: unknown; domain: string; rankTrackingCountryCode?: string; rankTrackingCountryName?: string };
 type AuditDoc = { auditId: string; score?: number; cleanPages?: number; affectedPages?: number; scoreVersion?: string; issueCounts?: Counts; pageCount?: number; completedAt?: Date; skippedByRobots?: number };
@@ -57,13 +58,13 @@ export async function loadAuditOverview(db: Db, site: Site, auditId?: string) {
     const country = typeof row.sourceCountry === "string" ? row.sourceCountry.trim().slice(0, 80) : "";
     if (!country) continue;
     taggedDomains.add(host);
-    const key = country.toLocaleLowerCase();
+    const key = country.toLowerCase();
     const entry = domainsByCountry.get(key) ?? { country, domains: new Set<string>() };
     entry.domains.add(host);
     domainsByCountry.set(key, entry);
   }
   const geographies = [...domainsByCountry.values()].map(({ country, domains }) => ({ country, referringDomains: domains.size }))
-    .sort((a, b) => b.referringDomains - a.referringDomains || a.country.localeCompare(b.country)).slice(0, 5);
+    .sort((a, b) => b.referringDomains - a.referringDomains || compareText(a.country, b.country)).slice(0, 5);
   return {
     auditId: latest.auditId,
     audits: audits.map((item) => ({ auditId: item.auditId, completedAt: item.completedAt ?? null })),

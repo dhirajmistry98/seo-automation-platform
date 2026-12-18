@@ -1,3 +1,4 @@
+import { compareText } from "../compare.ts";
 /**
  * Bing Webmaster Tools through Microsoft's JSON service, using the owner's own API key.
  * The key travels in the address, so request addresses are never logged or returned.
@@ -61,5 +62,5 @@ export function summarize(value: unknown, limit = 100): BingRow[] {
     .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, limit);
 }
 
-export const traffic = (value: unknown) => rows(value).flatMap((row) => { const date = bingDate(row.Date); return date ? [{ date, clicks: count(row.Clicks), impressions: count(row.Impressions) }] : []; }).sort((a, b) => a.date.localeCompare(b.date));
+export const traffic = (value: unknown) => rows(value).flatMap((row) => { const date = bingDate(row.Date); return date ? [{ date, clicks: count(row.Clicks), impressions: count(row.Impressions) }] : []; }).sort((a, b) => compareText(a.date, b.date));
 export const feeds = (value: unknown) => rows(value).slice(0, 50).map((row) => ({ url: String(row.Url ?? ""), status: String(row.Status ?? "—"), urls: count(row.UrlCount), crawled: bingDate(row.LastCrawled) }));

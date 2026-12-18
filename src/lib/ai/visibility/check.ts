@@ -1,4 +1,5 @@
 import { ENGINES, EngineError, engineById, type EngineId, type Source } from "./engines";
+import { compareText } from "../../compare.ts";
 
 export type CheckResult = {
   engine: EngineId;
@@ -102,5 +103,5 @@ export function topCitedSources(results: CheckResult[], domain: string, limit = 
     for (const host of hosts) counts.set(host, (counts.get(host) ?? 0) + 1);
   }
   return [...counts].map(([host, answers]) => ({ host, answers, percent: answered.length ? Math.round(answers / answered.length * 100) : 0, isYou: host === own }))
-    .sort((a, b) => b.answers - a.answers || a.host.localeCompare(b.host)).slice(0, limit);
+    .sort((a, b) => b.answers - a.answers || compareText(a.host, b.host)).slice(0, limit);
 }

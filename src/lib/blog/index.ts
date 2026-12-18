@@ -11,10 +11,11 @@ import { technicalSeoAudit } from "@/lib/blog/posts/technical-seo-audit";
 import { technicalSeoChecklist } from "@/lib/blog/posts/technical-seo-checklist";
 import { trackKeywordRankings } from "@/lib/blog/posts/track-keyword-rankings";
 import { wordpressPlugin } from "@/lib/blog/posts/wordpress-plugin";
+import { compareText } from "../compare.ts";
 
 /** Pillar first, then newest first. */
 export const BLOG_POSTS: readonly BlogPost[] = [gettingStarted, technicalSeoAudit, pageSpeed, seoActionPlan, keywordResearch, aiSearchReadiness, googleIntegrations, wordpressPlugin, influencerMarketing, technicalSeoChecklist, trackKeywordRankings, geoVsAeoVsLlmo]
-  .sort((a, b) => Number(Boolean(b.pillar)) - Number(Boolean(a.pillar)) || b.publishedAt.localeCompare(a.publishedAt));
+  .sort((a, b) => Number(Boolean(b.pillar)) - Number(Boolean(a.pillar)) || compareText(b.publishedAt, a.publishedAt));
 
 export const BLOG_CATEGORIES: readonly BlogCategory[] = ["Getting started", "Site audits", "Performance", "Research & rankings", "AI search (GEO)", "Integrations", "Team workflow", "Influencer marketing"];
 

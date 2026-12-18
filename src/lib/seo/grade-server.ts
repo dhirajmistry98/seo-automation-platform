@@ -7,6 +7,8 @@ export const MAX_PAGES = 100;
 /** An error whose message is safe to show to the user. */
 export class GradeError extends Error {}
 
+/** Gateway errors that usually clear on their own: one retry stops a passing blip from changing which pages are graded. */
+const TRANSIENT_STATUS = new Set([502, 503, 504]);
 const SKIP = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|mp4|mp3|css|js|json|xml|txt|docx?|xlsx?)$/i;
 
 export async function gradeSite(startUrl: string, requested: number, get: typeof safeGet = safeGet, deadline = Date.now() + 48_000) {
@@ -15,6 +17,18 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
     const started = Date.now();
     const result = await get(url);
     return { ...result, ms: Date.now() - started };
+  }
+  /** Sub-pages get one retry on a network error or gateway error, so the same site grades the same way run after run. */
+  async function fetchWithRetry(url: string) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const result = await fetchPage(url);
+        if (attempt === 0 && TRANSIENT_STATUS.has(result.response.status)) continue;
+        return result;
+      } catch (error) {
+        if (attempt === 1 || (error instanceof Error && /larger than/i.test(error.message))) throw error;
+      }
+    }
   }
   const first = await fetchPage(startUrl).catch((error) => {
     if (error instanceof Error && /larger than/i.test(error.message)) throw new GradeError("That page is too large to check.");
@@ -50,6 +64,8 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
   const found = new Set(seen);
   const queue: string[] = [];
   const broken: Array<{ url: string; status: number }> = [];
+  /** Pages that could not be fetched at all (after a retry), so a missing page is reported instead of silently skipped. */
+  const unreachable: string[] = [];
   let blocked = 0;
   function discover(values: string[], base: string) {
     for (const value of values) {
@@ -69,9 +85,9 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
 
   while (queue.length && pages.length < limit && Date.now() < deadline) {
     const batch = queue.splice(0, Math.min(limit > 25 ? 6 : 4, limit - pages.length));
-    const results = await Promise.all(batch.map((url) => fetchPage(url).then((result) => ({ url, result })).catch(() => ({ url, result: null }))));
+    const results = await Promise.all(batch.map((url) => fetchWithRetry(url).then((result) => ({ url, result })).catch(() => ({ url, result: null }))));
     for (const { url, result } of results) {
-      if (!result) continue;
+      if (!result) { unreachable.push(url); continue; }
       if (result.response.status >= 400) { if (![401, 403, 429].includes(result.response.status)) broken.push({ url, status: result.response.status }); continue; }
       const key = comparableUrl(result.finalUrl);
       if (!result.response.ok || !isHtml(result.response) || !sameSite(result.finalUrl, domain) || (key !== comparableUrl(url) && seen.has(key))) continue;
@@ -83,7 +99,7 @@ export async function gradeSite(startUrl: string, requested: number, get: typeof
 
   return {
     domain, url: first.finalUrl, checkedAt: new Date().toISOString(),
-    requested: limit, discovered: found.size, blockedByRobots: blocked, broken,
+    requested: limit, discovered: found.size, blockedByRobots: blocked, broken, unreachable,
     stoppedEarly: pages.length < limit && queue.length > 0,
     ...gradeWebsite(pages, { robotsTxt, sitemap, llmsTxt, aiBlocked }),
   };

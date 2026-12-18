@@ -1,5 +1,6 @@
 /** Free backlink checking: the user brings the linking pages (Search Console or Bing export), we check each one live. */
 import { sameSite } from "./toolbox.ts";
+import { compareText } from "../compare.ts";
 
 export const MAX_LINKS_PER_RUN = 200;
 export const BATCH_SIZE = 10;
@@ -82,7 +83,7 @@ export async function checkBacklink(sourceUrl: string, domain: string, get: (url
 
 export function summarizeBacklinks(links: Backlink[]) {
   const live = links.filter((link) => link.status === "live");
-  const count = (values: string[]) => [...values.reduce((map, value) => map.set(value, (map.get(value) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const count = (values: string[]) => [...values.reduce((map, value) => map.set(value, (map.get(value) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]));
   return {
     checked: links.length, live: live.length,
     missing: links.filter((link) => link.status === "missing").length,

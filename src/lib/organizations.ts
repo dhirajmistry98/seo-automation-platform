@@ -1,4 +1,5 @@
 import { ObjectId, type Db, type Document } from "mongodb";
+import { compareText } from "./compare.ts";
 
 export const ORGANIZATION_ROLES = ["owner", "administrator", "seo_manager", "seo_specialist", "content_editor", "analyst", "viewer"] as const;
 export type OrganizationRole = typeof ORGANIZATION_ROLES[number];
@@ -73,9 +74,9 @@ export function compareWebsiteSelection(a: WebsiteSelectionCandidate, b: Website
     : Number.MAX_SAFE_INTEGER;
   return Number(b.ownerId === userId) - Number(a.ownerId === userId)
     || roleRank(a) - roleRank(b)
-    || String(a.organizationId ?? "").localeCompare(String(b.organizationId ?? ""))
-    || String(a.ownerId ?? "").localeCompare(String(b.ownerId ?? ""))
-    || String(a._id ?? "").localeCompare(String(b._id ?? ""));
+    || compareText(String(a.organizationId ?? ""), String(b.organizationId ?? ""))
+    || compareText(String(a.ownerId ?? ""), String(b.ownerId ?? ""))
+    || compareText(String(a._id ?? ""), String(b._id ?? ""));
 }
 
 export async function findAccessibleWebsite(db: Db, userId: string, domain: string, permission: OrganizationPermission) {

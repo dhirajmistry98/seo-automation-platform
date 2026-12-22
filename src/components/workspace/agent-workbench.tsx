@@ -3,26 +3,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Search, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench } from "lucide-react";
+import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Search, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench } from "lucide-react";
 
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
 type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean };
 type Skill = { name: string; description: string; origin: "builtin" | "user"; enabled: boolean; license?: string; scripts: string[] };
-type Proposal = { proposalId: string; kind: string; method: string; status: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
+type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
+type RuleRow = { ruleId: string; title: string; severity: string; pages: number };
+type Resolution = {
+  openIssues: number; wordpressConnected: boolean; proposals: Record<string, number>;
+  rules: (RuleRow & { fix: string; automatable: boolean; note?: string })[];
+  lastRun?: { phase: "running" | "completed" | "failed"; startedAt: string; error?: string; result?: { openBefore: number; openAfter: number; resolvedIssues: number; resolved: { ruleId: string; title: string; before: number; after: number }[]; stillOpen: RuleRow[]; newIssues: RuleRow[] } };
+};
 type Config = { available: boolean; provider: string; models: { id: string; label: string }[]; defaultModel: string; worker: boolean; siteTestSuites: string[] };
 
 const post = (url: string, body: unknown, method = "POST") => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const show = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value, null, 1));
 const TABS = [["chat", "Agent", MessageSquare], ["skills", "Skills", Layers], ["changes", "Changes", GitPullRequest], ["tests", "Site tests", FlaskConical]] as const;
 const SUGGESTIONS = [
+  { icon: Wrench, text: "Resolve all my open SEO issues" },
   { icon: ShieldAlert, text: "Review my open SEO issues and propose fixes" },
   { icon: Search, text: "Find quick-win keywords from Search Console" },
   { icon: FileSearch, text: "Check my schema markup" },
   { icon: Wand2, text: "Write a technical SEO plan for this site" },
 ];
 
-export function AgentWorkbench({ websites, initialDomain, initialTab }: { websites: Site[]; initialDomain: string; initialTab: string }) {
+export function AgentWorkbench({ websites, initialDomain, initialTab, scope }: { websites: Site[]; initialDomain: string; initialTab: string; scope: string }) {
   const [tab, setTab] = useState(initialTab);
   const [domain, setDomain] = useState(initialDomain);
   const [config, setConfig] = useState<Config | null>(null);
@@ -35,7 +42,7 @@ export function AgentWorkbench({ websites, initialDomain, initialTab }: { websit
       <label className="ag-site"><Globe size={15} aria-hidden="true" /><select aria-label="Website" value={domain} onChange={(e) => setDomain(e.target.value)}>{websites.length ? websites.map((s) => <option key={s.domain} value={s.domain}>{s.name}</option>) : <option value="">No websites yet</option>}</select></label>
     </div>
     {config && !config.available && <p role="alert" className="ag-alert is-error"><TriangleAlert size={16} aria-hidden="true" />The AI agent is not configured on this deployment (GROQ_API_KEY).</p>}
-    <div hidden={tab !== "chat"}><Chat domain={domain} config={config} openChanges={() => setTab("changes")} /></div>
+    <div hidden={tab !== "chat"}><Chat key={domain} scope={scope} domain={domain} config={config} openChanges={() => setTab("changes")} /></div>
     {tab === "skills" && <Skills />}
     {tab === "changes" && <Changes domain={domain} />}
     {tab === "tests" && <Tests domain={domain} config={config} />}
@@ -53,18 +60,46 @@ function Markdown({ children }: { children: string }) {
   }}>{cleanBreaks(children)}</ReactMarkdown>;
 }
 
+const RULES_SHOWN = 6;
+const FIX_LABEL: Record<string, string> = { none: "No fix yet", proposed: "Awaiting approval", approved: "Approved", pr_open: "Pull request open", applied: "Applied", verified: "Verified", failed: "Failed" };
+const FIX_TONE: Record<string, string> = { verified: "is-ok", applied: "is-ok", failed: "is-bad", none: "", proposed: "is-accent", approved: "is-accent", pr_open: "is-accent" };
+const RESOLVE_ALL = "Resolve all my open SEO issues. Read the recommendations, then create one change proposal for every issue that can be fixed (use the issue rule id). Tell me which ones need a manual fix and why, and what I should approve first.";
 const FOLLOW_UPS = [
+  { icon: Wrench, label: "Resolve all issues", prompt: RESOLVE_ALL },
   { icon: Wrench, label: "Fix these issues", prompt: "Propose fixes for the issues above. Create one change proposal for each fix so I can review the before and after and approve it." },
   { icon: ListChecks, label: "Step-by-step plan", prompt: "Turn the findings above into a prioritised implementation plan: what to do first, the evidence, the expected impact and how to verify each step." },
   { icon: ShieldCheck, label: "Verify results", prompt: "Verify the changes that were applied on the live site and tell me what passed, what failed and what is still open." },
 ];
 
-function Chat({ domain, config, openChanges }: { domain: string; config: Config | null; openChanges: () => void }) {
+const STORE_LIMITS = { messages: 40, chars: 20_000 };
+function loadChat(key: string): Msg[] {
+  try {
+    const raw = JSON.parse(window.sessionStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((m): m is Msg => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string")
+      .map((m) => ({ ...m, approvals: m.approvals?.map((a) => (a.state === "running" ? { ...a, state: "pending" as const } : a)) }));
+  } catch { return []; }
+}
+
+function Chat({ scope, domain, config, openChanges }: { scope: string; domain: string; config: Config | null; openChanges: () => void }) {
+  const storeKey = `seo-agent-chat:${scope}:${domain}`;
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [restored, setRestored] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [model, setModel] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  // sessionStorage does not exist during server rendering, so the saved chat can only be read after mount.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { setMessages(loadChat(storeKey)); setRestored(true); }, [storeKey]);
+  // Saved when a reply is complete (not on every streamed token), so a refresh or a visit to another page keeps the conversation.
+  useEffect(() => {
+    if (!restored || busy) return;
+    try {
+      if (!messages.length) window.sessionStorage.removeItem(storeKey);
+      else window.sessionStorage.setItem(storeKey, JSON.stringify(messages.slice(-STORE_LIMITS.messages).map((m) => ({ ...m, content: m.content.slice(0, STORE_LIMITS.chars) }))));
+    } catch { /* storage full or blocked: the chat still works for this visit */ }
+  }, [messages, busy, restored, storeKey]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages]);
 
   const update = (fn: (last: Msg) => Msg) => setMessages((all) => [...all.slice(0, -1), fn(all[all.length - 1])]);
@@ -108,7 +143,7 @@ function Chat({ domain, config, openChanges }: { domain: string; config: Config 
         <span className="ag-empty-icon"><Sparkles size={22} aria-hidden="true" /></span>
         <h2>Ask your SEO agent</h2>
         <p>It reads your saved SEO data, picks the right skills and proposes changes. Nothing is published until you approve it.</p>
-        <div className="ag-suggest">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={busy || !domain} onClick={() => void send(text)}><Icon size={16} aria-hidden="true" />{text}</button>)}</div>
+        <div className="ag-suggest">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={busy || !domain} onClick={() => void send(text === "Resolve all my open SEO issues" ? RESOLVE_ALL : text)}><Icon size={16} aria-hidden="true" />{text}</button>)}</div>
       </div>}
       {messages.map((m, i) => <div key={i} className={`ag-msg ${m.role === "user" ? "is-user" : "is-assistant"}`}>
         <span className="ag-avatar" aria-hidden="true">{m.role === "user" ? <User size={16} /> : <Bot size={16} />}</span>
@@ -139,7 +174,7 @@ function Chat({ domain, config, openChanges }: { domain: string; config: Config 
       <textarea aria-label="Message" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={2} maxLength={4000} placeholder="Ask about your website…" />
       <div className="ag-composer-row">
         {config ? <label className="ag-model"><Cpu size={14} aria-hidden="true" /><select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}><option value="">Default ({config.defaultModel})</option>{config.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label> : <span />}
-        <div className="ag-row" style={{ alignItems: "center" }}><small>Enter to send · Shift+Enter for a new line</small><button className="ag-btn is-primary" disabled={busy || !input.trim() || !domain}>{busy ? "Working…" : <>Send<ArrowUp size={15} aria-hidden="true" /></>}</button></div>
+        <div className="ag-row" style={{ alignItems: "center" }}>{messages.length > 0 && <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => setMessages([])}>New chat</button>}<small>Enter to send · Shift+Enter for a new line</small><button className="ag-btn is-primary" disabled={busy || !input.trim() || !domain}>{busy ? "Working…" : <>Send<ArrowUp size={15} aria-hidden="true" /></>}</button></div>
       </div>
     </form>
   </div>;
@@ -203,10 +238,66 @@ function Skills() {
   </div>;
 }
 
+function ResolutionPanel({ domain, selected, approvedCount, onChanged }: { domain: string; selected: string[]; approvedCount: number; onChanged: () => void }) {
+  const [data, setData] = useState<Resolution | null>(null);
+  const [working, setWorking] = useState("");
+  const [note, setNote] = useState("");
+  const [allRules, setAllRules] = useState(false);
+  const load = useCallback(() => (domain ? fetch(`/api/agent/resolution?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setData(d); }).catch(() => undefined) : Promise.resolve()), [domain]);
+  useEffect(() => { void load(); }, [load, approvedCount, selected.length]);
+  const running = data?.lastRun?.phase === "running";
+  useEffect(() => { if (!running) return; const timer = setInterval(() => { void load(); onChanged(); }, 5000); return () => clearInterval(timer); }, [running, load, onChanged]);
+
+  async function run(action: "approve" | "apply" | "reaudit", ids?: string[]) {
+    setWorking(action); setNote("");
+    const res = await post("/api/agent/resolution", { domain, action, ids }); const d = await res.json().catch(() => ({}));
+    if (!res.ok) setNote(d.error ?? "The action failed.");
+    else if (action === "approve") { const ok = d.results.filter((r: { ok: boolean }) => r.ok).length; setNote(`Approved ${ok} of ${d.results.length}.${d.results.some((r: { ok: boolean }) => !r.ok) ? ` ${d.results.find((r: { ok: boolean; error?: string }) => !r.ok)?.error ?? ""}` : ""}`); }
+    else if (action === "apply") { const applied = d.results.filter((r: { ok: boolean }) => r.ok); const failed = d.results.filter((r: { ok: boolean }) => !r.ok); setNote(`Applied ${applied.length}, verified on the live page ${applied.filter((r: { verified?: boolean }) => r.verified).length}.${failed.length ? ` ${failed.length} failed: ${failed[0].error}` : ""}${applied.length ? " Run a re-audit to confirm the issues are gone." : ""}`); }
+    else setNote(d.started ? "Re-audit started. Results appear here when it finishes." : "A re-audit is already running.");
+    setWorking(""); await load(); onChanged();
+  }
+  if (!data) return null;
+  const counts = data.proposals;
+  const fixes = (counts.proposed ?? 0) + (counts.approved ?? 0) + (counts.pr_open ?? 0) + (counts.applied ?? 0) + (counts.verified ?? 0) + (counts.failed ?? 0);
+  const done = (counts.applied ?? 0) + (counts.verified ?? 0);
+  const result = data.lastRun?.phase === "completed" ? data.lastRun.result : undefined;
+  return <div className="workspace-card ag-card ag-resolution ag-stack">
+    <header><div><h3>Issue resolution</h3><p className="ag-muted" style={{ margin: "2px 0 0" }}>An issue counts as resolved only when a new audit no longer finds it.</p></div></header>
+    <div className="ag-stats">
+      <div><strong>{data.openIssues}</strong><span>Open issues</span></div>
+      <div><strong>{counts.proposed ?? 0}</strong><span>Awaiting approval</span></div>
+      <div><strong>{counts.approved ?? 0}</strong><span>Ready to apply</span></div>
+      <div><strong>{done}</strong><span>Applied</span></div>
+      <div><strong>{counts.verified ?? 0}</strong><span>Verified</span></div>
+    </div>
+    {fixes > 0 && <div className="ag-progress" role="progressbar" aria-label="Fixes applied" aria-valuemin={0} aria-valuemax={fixes} aria-valuenow={done}><span style={{ width: `${Math.round((done / fixes) * 100)}%` }} /></div>}
+    <div className="ag-actions" style={{ marginTop: 0 }}>
+      <button type="button" className="ag-btn is-primary" disabled={!selected.length || !!working} onClick={() => run("approve", selected)}>Approve selected ({selected.length})</button>
+      <button type="button" className="ag-btn is-primary" disabled={!approvedCount || !!working || !data.wordpressConnected} onClick={() => run("apply")} title={data.wordpressConnected ? undefined : "Connect the WordPress plugin to apply changes from SEO Studio."}>Apply approved ({approvedCount})</button>
+      <button type="button" className="ag-btn" disabled={!!working || running} onClick={() => run("reaudit")}><RefreshCw size={14} aria-hidden="true" />{running ? "Re-audit running…" : "Re-audit now"}</button>
+    </div>
+    {!data.wordpressConnected && <p className="ag-muted" style={{ margin: 0 }}>WordPress is not connected, so fixes are code changes: approve them, then your coding agent implements them. Re-audit after your deploy.</p>}
+    {note && <p role="status" className="ag-note">{note}</p>}
+    {data.lastRun?.phase === "failed" && <p role="alert" className="ag-alert is-error">The last re-audit failed: {data.lastRun.error}</p>}
+    {result && <div className="ag-result" aria-live="polite">
+      <strong>{result.resolvedIssues > 0 ? `Resolved ${result.resolvedIssues} issue${result.resolvedIssues === 1 ? "" : "s"}` : "No issues resolved yet"} · {result.openAfter} still open (was {result.openBefore})</strong>
+      {result.resolved.length > 0 && <ul>{result.resolved.map((r) => <li key={r.ruleId}><span className="ag-chip is-ok">fixed</span> {r.title}: {r.before} → {r.after} page{r.after === 1 ? "" : "s"}</li>)}</ul>}
+      {result.newIssues.length > 0 && <details className="ag-more"><summary>{result.newIssues.length} issue type{result.newIssues.length === 1 ? "" : "s"} found by this audit that were not open before</summary><ul>{result.newIssues.map((r) => <li key={r.ruleId}><span className="ag-chip is-bad">new</span> {r.title} ({r.pages})</li>)}</ul></details>}
+    </div>}
+    {data.rules.length > 0 && <div className="ag-rules">{(allRules ? data.rules : data.rules.slice(0, RULES_SHOWN)).map((r) => <div key={r.ruleId} className="ag-rule">
+      <span className={`ag-chip ${r.severity === "critical" ? "is-bad" : ""}`}>{r.severity}</span>
+      <div><strong>{r.title}</strong><small>{r.pages} page{r.pages === 1 ? "" : "s"}{r.note ? ` · ${r.note}` : ""}</small></div>
+      <span className={`ag-chip ${r.fix === "none" && !r.automatable ? "" : FIX_TONE[r.fix]}`}>{r.fix === "none" && !r.automatable ? "Manual" : FIX_LABEL[r.fix] ?? r.fix}</span>
+    </div>)}{data.rules.length > RULES_SHOWN && <button type="button" className="ag-rules-toggle" onClick={() => setAllRules((value) => !value)}>{allRules ? "Show fewer" : `Show all ${data.rules.length} issue types`}</button>}</div>}
+  </div>;
+}
+
 function Changes({ domain }: { domain: string }) {
   const [items, setItems] = useState<Proposal[]>([]);
   const [open, setOpen] = useState<Proposal | null>(null);
   const [note, setNote] = useState("");
+  const [skipped, setSkipped] = useState<string[]>([]);
   const load = useCallback(() => { if (domain) fetch(`/api/agent/proposals?domain=${encodeURIComponent(domain)}`).then((r) => r.json()).then((d) => setItems(d.proposals ?? [])); }, [domain]);
   useEffect(() => { void load(); }, [load]);
   async function view(id: string) { const d = await fetch(`/api/agent/proposals?domain=${encodeURIComponent(domain)}&id=${id}`).then((r) => r.json()); setOpen(d.proposal ?? null); }
@@ -214,13 +305,17 @@ function Changes({ domain }: { domain: string }) {
     const res = await post(`/api/agent/proposals/${id}`, { domain, action }); const d = await res.json();
     setNote(res.ok ? `Done: ${action}.` : d.error); void load(); if (open?.proposalId === id) void view(id);
   }
+  const selectable = items.filter((p) => p.status === "proposed");
+  const selected = selectable.filter((p) => !skipped.includes(p.proposalId)).map((p) => p.proposalId);
+  const toggleSelected = (id: string) => setSkipped((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]));
   const tone = (status: string) => (["applied", "verified"].includes(status) ? "is-ok" : ["failed", "rejected"].includes(status) ? "is-bad" : "is-accent");
   return <div className="ag-stack" style={{ gap: 14 }}>
     <p className="ag-lead">Every change the agent or an AI app suggests waits here. Review the before and after, then approve. WordPress changes are applied by SEO Studio and can be rolled back; code changes are implemented by your coding agent in a pull request.</p>
+    <ResolutionPanel domain={domain} selected={selected} approvedCount={items.filter((p) => p.status === "approved" && p.method === "wordpress").length} onChanged={() => void load()} />
     {note && <p role="status" className="ag-note">{note}</p>}
     {!items.length && <div className="ag-empty-card"><GitPullRequest size={26} aria-hidden="true" /><strong>No changes yet.</strong><span>Ask the agent to propose a fix and it will appear here for your approval.</span></div>}
     {items.map((p) => <div key={p.proposalId} className="workspace-card ag-card ag-change ag-stack">
-      <header><h3>{p.kind}</h3><span className={`ag-chip ${tone(p.status)}`}>{p.status}</span><span className="ag-chip">{p.method}</span>{p.verification ? <span className={`ag-chip ${p.verification.passed ? "is-ok" : "is-bad"}`}>{p.verification.passed ? "verified" : "check failed"}</span> : null}
+      <header>{p.status === "proposed" && <input type="checkbox" className="ag-check" aria-label={`Select ${p.kind} change`} checked={!skipped.includes(p.proposalId)} onChange={() => toggleSelected(p.proposalId)} />}<h3>{p.kind}</h3><span className={`ag-chip ${tone(p.status)}`}>{p.status}</span><span className="ag-chip">{p.method}</span>{p.verification ? <span className={`ag-chip ${p.verification.passed ? "is-ok" : "is-bad"}`}>{p.verification.passed ? "verified" : "check failed"}</span> : null}
         <button type="button" className="ag-btn is-small" onClick={() => view(p.proposalId)} style={{ marginLeft: "auto" }}>Preview</button></header>
       <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>{p.rationale}</div>{p.failure && <div role="alert" className="ag-alert is-error">{p.failure}</div>}{p.pullRequestUrl && <a href={p.pullRequestUrl} target="_blank" rel="noreferrer" className="ag-chip is-accent" style={{ justifySelf: "start" }}>Pull request</a>}
       <div className="ag-actions">

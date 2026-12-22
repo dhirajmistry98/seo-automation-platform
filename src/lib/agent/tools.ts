@@ -14,6 +14,7 @@ import { enqueueJob, ensureJobIndexes, getJob, siteTestPayload, skillScriptPaylo
 import { createProposal, getProposal, getProposalDoc, listProposals, recordPullRequest, recordVerification, type Site } from "./proposals";
 import { verifyLivePage, hostMatches } from "./verify";
 import { wordpressReady } from "./wordpress";
+import { resolutionStatus } from "./resolution";
 import { normalizeUrl } from "@/lib/seo/page-check";
 
 export type ToolContext = { db: Db; userId: string; scopes: string[]; origin?: string };
@@ -97,6 +98,11 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
     });
     if (!issues.length) return { domain: site.domain, available: false, note: "No open issues are saved. Run an audit (run_site_audit, needs approval) or the site has no open issues.", recommendedMethod: wordpress ? "wordpress" : "code" };
     return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", source: "Latest saved SEO Studio crawl", recommendations: items };
+  }
+
+  if (name === "get_resolution_status") {
+    const site = await siteFor(ctx, args, "reports.read");
+    return await resolutionStatus(db, site);
   }
 
   if (name === "propose_change") {

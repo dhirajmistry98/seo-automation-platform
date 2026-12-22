@@ -7,7 +7,7 @@ import { ALL_WRITE_TOOLS, CONFIRMATION_TOOLS } from "../../src/lib/mcp/catalog.t
 
 test("mcp page: every listed tool exists on the server and every server tool is listed", () => {
   const real = mcpRoute.TOOLS.map((tool) => tool.name).sort();
-  assert.equal(real.length, 69);
+  assert.equal(real.length, 70);
   assert.equal(new Set(real).size, real.length);
   assert.deepEqual(MCP_TOOL_SUMMARY.map(([name]) => name).sort(), real);
 });

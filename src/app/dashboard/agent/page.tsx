@@ -15,7 +15,7 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
   const workspace = await getWorkspaceData(session.user.id);
   const websites = workspace.websites.map((site) => ({ domain: site.domain, name: site.name ?? site.domain }));
   return <>
-    <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> AI AGENT</p><h1>SEO agent</h1><p>An agent that reads your saved SEO data, uses skills, and proposes changes for you to approve. Nothing is published without your approval.</p></div></header>
-    <AgentWorkbench websites={websites} initialDomain={domain && websites.some((site) => site.domain === domain) ? domain : websites[0]?.domain ?? ""} initialTab={["chat", "skills", "changes", "tests"].includes(tab ?? "") ? tab! : "chat"} />
+    <header className="workspace-page-heading"><div><p className="workspace-eyebrow"><span /> AI AGENT</p><h1>AI agent</h1><p>An agent that reads your saved SEO data, uses skills, and proposes changes for you to approve. Nothing is published without your approval.</p></div></header>
+    <AgentWorkbench scope={session.user.id} websites={websites} initialDomain={domain && websites.some((site) => site.domain === domain) ? domain : websites[0]?.domain ?? ""} initialTab={["chat", "skills", "changes", "tests"].includes(tab ?? "") ? tab! : "chat"} />
   </>;
 }

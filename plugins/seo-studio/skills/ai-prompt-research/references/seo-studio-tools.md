@@ -44,7 +44,7 @@ Connect the SEO Studio app and discover schemas before calling tools. Start with
 
 ## AI agent, skills and implementation tools
 
-- `list_seo_skills`, `get_seo_skill`, `run_skill_script`, `get_job_status`, `get_seo_recommendations`, `get_wordpress_status`, `propose_change`, `list_change_proposals`, `get_change_proposal`, `record_pull_request`, `verify_change`, `run_site_tests`
+- `list_seo_skills`, `get_seo_skill`, `run_skill_script`, `get_job_status`, `get_seo_recommendations`, `get_resolution_status`, `get_wordpress_status`, `propose_change`, `list_change_proposals`, `get_change_proposal`, `record_pull_request`, `verify_change`, `run_site_tests`
 
 Recommend with `get_seo_recommendations`, record changes with `propose_change` (the user approves in SEO Studio), then `verify_change`.
 

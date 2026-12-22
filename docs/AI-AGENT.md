@@ -10,10 +10,18 @@
 | Change proposals, approval, WordPress apply/rollback | `src/lib/agent/proposals.ts`, `wordpress.ts`, plugin `wordpress-plugin/seo-studio` v0.6.0 |
 | Live verification | `src/lib/agent/verify.ts` (reuses the page checker) |
 | Worker (sandbox + Playwright) | `worker/` |
-| UI | Dashboard → **SEO agent** (`/dashboard/agent`) |
+| Connect Claude, ChatGPT, Cursor | Dashboard → **Connect AI apps** (`/dashboard/ai-agents`) |
+| UI | Dashboard → **AI agent** (`/dashboard/agent`) |
 
 ## Flow
 AI client or in-app agent → tools → saved project data → `get_seo_recommendations` (evidence, affected URLs, how to fix in WordPress or code) → `propose_change` → **user approves in the dashboard** → WordPress: SEO Studio applies it through the plugin (before/after preview, history, rollback); Code: the coding agent implements it, opens a PR, calls `record_pull_request` → `verify_change` re-checks the live page → `run_site_tests` runs browser tests.
+
+## Resolving all issues, and proving they are fixed
+1. **Plan:** "Resolve all issues" (chat button) makes the agent read `get_seo_recommendations` and call `propose_change` once per fixable issue, tagged with the issue rule. Issues with no automatic fix are reported as **Manual**, never faked.
+2. **Review and approve:** Dashboard → AI agent → Changes → *Issue resolution*: tick the fixes you want, **Approve selected (N)**.
+3. **Apply:** **Apply approved (N)** sends approved WordPress changes to the site one by one (a failure never stops the rest). Each live page is then re-checked automatically; a change is "verified" only if the page shows it. Code changes stay with your coding agent (pull request, then `verify_change`).
+4. **Re-audit:** **Re-audit now** records the open issues, runs a fresh crawl, and compares. An issue is **resolved only when the new audit no longer finds it** (on pages the crawl re-scanned). The panel shows resolved / still open / newly found.
+`get_resolution_status` (agent and MCP) returns the same progress. Approve, apply and re-audit exist only as signed-in, same-origin dashboard routes (`/api/agent/resolution`).
 
 ## Security model
 - Agents and MCP clients can only **propose**. Approve, reject, apply and roll back exist only as signed-in, same-origin dashboard routes (`/api/agent/proposals/[id]`).
@@ -48,7 +56,7 @@ AI client or in-app agent → tools → saved project data → `get_seo_recommen
 4. **GitHub Actions:** the *Scheduler* workflow needs repository secret `CRON_SECRET` and variable `APP_URL`; unset, it fails every 15 minutes and emails you.
 
 ## Importing skills
-Dashboard → SEO agent → Skills → one-click buttons for **All Anthropic skills, PDF, Word (DOCX), Excel (XLSX), PowerPoint (PPTX), Frontend design and Web app testing**, or paste any public GitHub URL. Verified against the upstream repository: 18 of 19 skills import (all Apache-2.0, including docx, pdf, pptx, xlsx, frontend-design, webapp-testing, mcp-builder, canvas-design); `doc-coauthoring` has no licence and is refused. Bundles take `SKILL.md` and the licence first, so large asset folders (for example fonts) can never crowd them out. Scripts in imported skills (for example the PDF and Office tools) run only in the worker sandbox.
+Dashboard → AI agent → Skills → one-click buttons for **All Anthropic skills, PDF, Word (DOCX), Excel (XLSX), PowerPoint (PPTX), Frontend design and Web app testing**, or paste any public GitHub URL. Verified against the upstream repository: 18 of 19 skills import (all Apache-2.0, including docx, pdf, pptx, xlsx, frontend-design, webapp-testing, mcp-builder, canvas-design); `doc-coauthoring` has no licence and is refused. Bundles take `SKILL.md` and the licence first, so large asset folders (for example fonts) can never crowd them out. Scripts in imported skills (for example the PDF and Office tools) run only in the worker sandbox.
 
 ## Tests
 - `npm test`, `npm run test:routes` — existing + updated suites.

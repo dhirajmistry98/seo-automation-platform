@@ -59,6 +59,7 @@ const FIELDS: Record<string, Record<string, Kind>> = {
   run_skill_script: { jobId: "string", status: "string", note: "string" },
   get_job_status: { job: "object" },
   get_seo_recommendations: { totalOpenIssues: "number", groups: "number", recommendedMethod: "string", source: "string", recommendations: "array", available: "boolean", note: "string" },
+  get_resolution_status: { openIssues: "number", wordpressConnected: "boolean", rules: "array", proposals: "object", lastRun: "object", note: "string" },
   get_wordpress_status: { pluginConnected: "boolean", canApplyChanges: "boolean", recommendedMethod: "string", syncedPublishedPosts: "number" },
   propose_change: { proposal: "object", approvalRequired: "boolean", reviewUrl: "string", note: "string" },
   list_change_proposals: { proposals: "array" },

@@ -2,7 +2,7 @@
 type Def = { name: string; description: string; inputSchema: unknown };
 
 /** Always offered: reading saved data, skills, and the change workflow. */
-export const CORE_AGENT_TOOLS = ["list_websites", "get_full_seo_review", "get_site_data", "get_seo_recommendations", "get_audit_issues", "get_seo_skill", "list_seo_skills", "propose_change", "list_change_proposals", "verify_change", "get_wordpress_status"];
+export const CORE_AGENT_TOOLS = ["list_websites", "get_full_seo_review", "get_site_data", "get_seo_recommendations", "get_audit_issues", "get_seo_skill", "list_seo_skills", "propose_change", "list_change_proposals", "verify_change", "get_wordpress_status", "get_resolution_status"];
 
 const TOPICS: [RegExp, string[]][] = [
   [/search console|gsc|impression|click|query|queries|rank|position|keyword|quick win/i, ["get_search_console_performance", "get_search_opportunities", "get_keyword_opportunities", "list_saved_keywords", "get_rank_tracker", "suggest_keyword_ideas", "save_keywords", "research_keywords", "get_keyword_metrics"]],

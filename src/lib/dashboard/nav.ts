@@ -1,5 +1,5 @@
 /** Single source of truth for dashboard navigation. Icons are looked up by name in the navigation component. */
-export type NavIcon = "workspace" | "websites" | "reports" | "seo" | "domain" | "local" | "technical" | "ai" | "google" | "bing" | "plan" | "tools" | "wordpress" | "integrations" | "account";
+export type NavIcon = "workspace" | "websites" | "reports" | "seo" | "domain" | "local" | "technical" | "ai" | "agent" | "connect" | "google" | "bing" | "plan" | "tools" | "wordpress" | "integrations" | "account";
 export type NavItem = { href: string; label: string; icon?: NavIcon; /** Extra path prefixes that keep this item highlighted. */ also?: string[] };
 /** A collapsible heading with its own pages underneath. */
 export type NavSection = { key: string; label: string; icon: NavIcon; children: NavItem[] };
@@ -62,8 +62,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/dashboard/tools", label: "All SEO tools", icon: "tools" },
   ] },
   { key: "integrations", label: "INTEGRATIONS", entries: [
-    { href: "/dashboard/agent", label: "SEO agent", icon: "ai" },
-    { href: "/dashboard/ai-agents", label: "AI agents", icon: "ai" },
+    { href: "/dashboard/agent", label: "AI agent", icon: "agent" },
+    { href: "/dashboard/ai-agents", label: "Connect AI apps", icon: "connect" },
     { href: "/dashboard/wordpress", label: "WordPress", icon: "wordpress" },
     { href: "/dashboard/integrations", label: "Integrations", icon: "integrations" },
   ] },

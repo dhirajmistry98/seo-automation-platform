@@ -814,6 +814,19 @@
         "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
       }
     },
+    "get_resolution_status": {
+      "annotations": {
+        "title": "Get issue resolution progress",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
     "get_wordpress_status": {
       "annotations": {
         "title": "Get WordPress connection status",

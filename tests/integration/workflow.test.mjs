@@ -10,6 +10,7 @@ import { evaluate, verifyLivePage } from "../../src/lib/agent/verify.ts";
 import { agentCall, runApproval } from "../../src/lib/agent/runner.ts";
 import { buildInstructions, siteContext } from "../../src/lib/agent/context.ts";
 import { AGENT_TOOLS } from "../../src/lib/agent/tools.ts";
+import { applyMany, approveMany, compareRuns, resolutionStatus, startRun, MAX_BULK } from "../../src/lib/agent/resolution.ts";
 
 const SCOPES = ["seo:read", "seo:research", "seo:write"];
 process.env.WORKER_SECRET = "w".repeat(40);
@@ -275,4 +276,110 @@ test("site data tools still work through the unified runner (existing MCP tools 
   assert.equal(out.websites[0].domain, "example.com");
   const issues = await call("get_audit_issues", { domain: "example.com", severity: "critical" });
   assert.equal(issues.totalOpen, 2);
+});
+
+
+const schemaJson = JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "Example Co" });
+const propose = (args) => call("propose_change", { domain: "example.com", method: "wordpress", target: { postId: 7, url: "https://example.com/hello/" }, rationale: "Evidence from the latest audit shows this is missing", ...args });
+
+test("resolve all: status tracks each issue's fix, bulk approve and apply continue past failures, and each page is verified", async () => {
+  fakeWordPress();
+  await env.db.collection("seo_issues").insertOne({ organizationId: (await site()).organizationId, websiteDomain: "example.com", ruleId: "custom.unknown_rule", title: "Odd thing", severity: "notice", status: "open", pageUrl: "https://example.com/z", lastSeenAt: new Date() });
+  const s = await site();
+  let status = await call("get_resolution_status", { domain: "example.com" });
+  assert.equal(status.openIssues, 4);
+  assert.equal(status.rules.find((r) => r.ruleId === "metadata.title_missing").pages, 2);
+  assert.ok(status.rules.every((r) => r.fix === "none"));
+  const manual = status.rules.find((r) => r.ruleId === "custom.unknown_rule");
+  assert.equal(manual.automatable, false);
+  assert.match(manual.note, /manual/i);
+  assert.equal(status.rules.find((r) => r.ruleId === "metadata.title_missing").automatable, true);
+
+  const a = (await propose({ kind: "meta_title", after: "A better title", issueRuleId: "metadata.title_missing" })).proposal.proposalId;
+  const b = (await propose({ kind: "schema", after: schemaJson, issueRuleId: "schema.missing" })).proposal.proposalId;
+  const c = (await propose({ kind: "meta_description", after: "A clear description of the page", issueRuleId: "metadata.description_missing" })).proposal.proposalId;
+  status = await resolutionStatus(env.db, s);
+  assert.equal(status.rules.find((r) => r.ruleId === "metadata.title_missing").fix, "proposed");
+  assert.equal(status.proposals.proposed, 3);
+
+  const approved = await approveMany(env.db, s, [a, b, "does-not-exist", a, 42], "user-1");
+  assert.deepEqual(approved.map((r) => [r.id === a ? "a" : r.id === b ? "b" : r.id, r.ok]), [["a", true], ["b", true], ["does-not-exist", false]]);
+
+  const checks = [];
+  const verify = async (_domain, url, expectation) => { checks.push({ url, kind: expectation.kind, ruleId: expectation.ruleId }); return { ok: true, passed: expectation.kind === "meta_title", url, checks: [{ name: "stub", passed: expectation.kind === "meta_title" }] }; };
+  const applied = await applyMany(env.db, s, [c, a, b], "user-1", verify); // c was never approved
+  assert.equal(applied[0].ok, false);
+  assert.match(applied[0].error, /Approve this change/);
+  assert.deepEqual(applied.slice(1).map((r) => [r.ok, r.verified]), [[true, true], [true, false]]);
+  assert.deepEqual(checks.map((x) => x.kind).sort(), ["meta_title", "schema"]);
+  assert.equal(checks.find((x) => x.kind === "meta_title").ruleId, "metadata.title_missing");
+  assert.equal((await getProposalDoc(env.db, s, a)).status, "verified");
+  assert.equal((await getProposalDoc(env.db, s, b)).status, "applied", "a page that does not pass verification stays 'applied'");
+  assert.equal((await getProposalDoc(env.db, s, c)).status, "proposed");
+
+  status = await resolutionStatus(env.db, s);
+  assert.equal(status.rules.find((r) => r.ruleId === "metadata.title_missing").fix, "verified");
+  assert.equal(status.rules.find((r) => r.ruleId === "schema.missing").fix, "applied");
+  assert.equal(status.openIssues, 4, "fixes alone never close issues: only a new audit does");
+});
+
+test("resolve all: with no ids, apply takes every approved WordPress change (capped), and only that", async () => {
+  const wp = fakeWordPress();
+  const s = await site();
+  const a = (await propose({ kind: "meta_title", after: "Title one", issueRuleId: "metadata.title_missing" })).proposal.proposalId;
+  await propose({ kind: "meta_description", after: "Never approved description" });
+  const code = (await call("propose_change", { domain: "example.com", method: "code", kind: "meta_title", target: { url: "https://example.com/" }, after: "Code title", rationale: "Evidence from the audit shows it is missing" })).proposal.proposalId;
+  await approveMany(env.db, s, [a, code], "user-1");
+  const out = await applyMany(env.db, s, undefined, "user-1", async () => ({ ok: false, error: "offline" }));
+  assert.deepEqual(out.map((r) => [r.id, r.ok, r.verified]), [[a, true, false]]);
+  assert.equal(wp.meta.title, "Title one");
+  assert.equal(wp.meta.description, "", "unapproved changes are never sent");
+  assert.equal((await getProposalDoc(env.db, s, code)).status, "approved", "code changes are left for the coding agent");
+  assert.equal(MAX_BULK, 50);
+  const many = await approveMany(env.db, s, Array.from({ length: 80 }, (_, i) => `id-${i}`), "user-1");
+  assert.equal(many.length, 50);
+});
+
+test("re-audit: issues are resolved only when the new audit no longer finds them; before/after comes from the audits", async () => {
+  const s = await site();
+  const scope = { organizationId: s.organizationId, websiteDomain: "example.com" };
+  const auditId = "audit-2", jobId = "job-2";
+  await env.db.collection("seo_audits").insertOne({ ...scope, auditId, status: "queued" });
+  const runId = await startRun(env.db, s, "user-1", { auditId, jobId });
+  assert.equal(await startRun(env.db, s, "user-1", { auditId, jobId }), runId, "the first snapshot is kept");
+  let status = await resolutionStatus(env.db, s);
+  assert.equal(status.lastRun.phase, "running");
+  await env.db.collection("seo_issues").updateMany({ ...scope, ruleId: "metadata.title_missing" }, { $set: { status: "resolved" } });
+  status = await resolutionStatus(env.db, s);
+  assert.equal(status.lastRun.phase, "running", "nothing is reported until the audit has finished");
+  await env.db.collection("seo_audits").updateOne({ auditId }, { $set: { status: "completed" } });
+  await env.db.collection("seo_issues").insertOne({ ...scope, ruleId: "links.new_problem", title: "New", severity: "warning", status: "open", pageUrl: "https://example.com/n", lastSeenAt: new Date() });
+  status = await resolutionStatus(env.db, s);
+  const result = status.lastRun.result;
+  assert.equal(status.lastRun.phase, "completed");
+  assert.deepEqual([result.openBefore, result.openAfter, result.resolvedIssues], [3, 2, 2]);
+  assert.deepEqual(result.resolved.map((r) => [r.ruleId, r.before, r.after]), [["metadata.title_missing", 2, 0]]);
+  assert.deepEqual(result.stillOpen.map((r) => r.ruleId), ["schema.missing"]);
+  assert.deepEqual(result.newIssues.map((r) => r.ruleId), ["links.new_problem"]);
+  await env.db.collection("seo_audits").insertOne({ ...scope, auditId: "audit-3", status: "queued" });
+  await startRun(env.db, s, "user-1", { auditId: "audit-3", jobId: "job-3" });
+  await env.db.collection("seo_audits").updateOne({ auditId: "audit-3" }, { $set: { status: "failed", error: "site unreachable" } });
+  const failed = (await resolutionStatus(env.db, s)).lastRun;
+  assert.equal(failed.phase, "failed");
+  assert.match(failed.error, /unreachable/);
+});
+
+test("re-audit: compareRuns handles partial fixes and an empty site", () => {
+  const row = (ruleId, pages) => ({ ruleId, title: ruleId, severity: "warning", pages });
+  const out = compareRuns([row("a", 5), row("b", 1)], [row("a", 2), row("c", 1)]);
+  assert.deepEqual([out.openBefore, out.openAfter, out.resolvedIssues], [6, 3, 4]);
+  assert.deepEqual(out.resolved.map((r) => [r.ruleId, r.after]), [["a", 2], ["b", 0]]);
+  assert.deepEqual(compareRuns([], []), { openBefore: 0, openAfter: 0, resolvedIssues: 0, resolved: [], stillOpen: [], newIssues: [] });
+});
+
+test("resolve all: status is private to the site's members and available to read-only connections", async () => {
+  await assert.rejects(call("get_resolution_status", { domain: "example.com" }, "intruder"), /not found|permission/i);
+  const out = await call("get_resolution_status", { domain: "example.com" }, "user-1", ["seo:read"]);
+  assert.equal(out.openIssues, 3);
+  assert.ok(!JSON.stringify(out).includes("ownerId"));
 });

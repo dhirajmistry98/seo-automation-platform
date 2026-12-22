@@ -45,10 +45,21 @@ test.before(async () => {
   browser = await chromium.launch();
   context = await browser.newContext();
   await context.addCookies([{ name: "authjs.session-token", value: token, url: ORIGIN, httpOnly: true, sameSite: "Lax" }]);
+  // Next compiles routes on first use in dev mode, and a late compile can reload the page under a running test: compile everything first.
+  const headers = { origin: ORIGIN, "content-type": "application/json" };
+  for (const path of ["/dashboard/agent", "/dashboard/agent?tab=skills", "/dashboard/agent?tab=changes", "/api/agent/config", "/api/agent/skills", "/api/agent/skills/none", "/api/agent/proposals?domain=example.com", "/api/agent/resolution?domain=example.com", "/api/agent/jobs/none"]) await context.request.get(`${ORIGIN}${path}`, { timeout: 180_000 });
+  await context.request.post(`${ORIGIN}/api/agent/skills`, { headers, data: {}, timeout: 180_000 });
+  await context.request.patch(`${ORIGIN}/api/agent/skills/none`, { headers, data: { enabled: true }, timeout: 180_000 });
+  await context.request.delete(`${ORIGIN}/api/agent/skills/none`, { headers, timeout: 180_000 });
+  await context.request.post(`${ORIGIN}/api/agent/resolution`, { headers, data: { domain: "example.com", action: "nothing" }, timeout: 180_000 });
+  await context.request.post(`${ORIGIN}/api/agent/chat`, { headers, data: { message: "hi", domain: "example.com" }, timeout: 180_000 });
   page = await context.newPage();
+  page.on("pageerror", (error) => { logs += `\n[pageerror] ${error.message}`; });
+  page.on("console", (m) => { if (m.type() === "error") logs += `\n[console] ${m.text()}`; });
 });
 
 test.after(async () => {
+  if (process.env.E2E_LOGS) console.log(logs.slice(-4000));
   await browser?.close();
   if (server && server.exitCode === null) { try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } await Promise.race([once(server, "exit"), new Promise((r) => setTimeout(r, 5000))]); }
   await env?.stop();
@@ -63,10 +74,18 @@ test("signed-out visitors are sent to login", async () => {
 
 test("agent page loads for the signed-in user with their site and the four tabs", async () => {
   await page.goto(`${ORIGIN}/dashboard/agent`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: "SEO agent", exact: true }).waitFor({ timeout: 90_000 });
+  await page.getByRole("heading", { name: "AI agent", exact: true }).waitFor({ timeout: 90_000 });
   for (const tab of ["Agent", "Skills", "Changes", "Site tests"]) await page.getByRole("button", { name: tab, exact: true }).waitFor();
   assert.ok(await page.getByText("example.com").first().isVisible());
   await shot("1-agent");
+  // the sidebar has two clearly different entries with their own icons
+  const agent = page.getByRole("link", { name: "AI agent", exact: true }), connect = page.getByRole("link", { name: "Connect AI apps", exact: true });
+  assert.equal(await agent.getAttribute("href"), "/dashboard/agent");
+  assert.equal(await connect.getAttribute("href"), "/dashboard/ai-agents");
+  assert.equal(await agent.getAttribute("aria-current"), "page");
+  assert.notEqual(await agent.locator("svg").first().innerHTML(), await connect.locator("svg").first().innerHTML(), "the two entries must not share an icon");
+  assert.equal(await page.getByRole("link", { name: "SEO agent", exact: true }).count(), 0);
+  if (process.env.E2E_SHOTS) { await agent.scrollIntoViewIfNeeded(); const a = await agent.boundingBox(), c = await connect.boundingBox(); await page.screenshot({ path: `${process.env.E2E_SHOTS}/7-sidebar.png`, clip: { x: 0, y: Math.max(0, a.y - 60), width: 260, height: c.y + c.height - a.y + 120 } }); }
 });
 
 test("chat without a model key shows a clear error instead of failing silently", async () => {
@@ -85,6 +104,7 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
   const events = [{ type: "start", skills: ["competitor-analysis"] }, { type: "tool", name: "propose_change" }, { type: "text", text: markdown }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
   await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: events }));
   await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByText(/not configured/i).first().waitFor({ timeout: 60_000 }); // the previous test's reply is restored, so the page is hydrated
   await page.getByLabel("Message").fill("give me competitor");
   await page.getByRole("button", { name: "Send" }).click();
   const bubble = page.locator(".ag-md").last();
@@ -107,6 +127,10 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
   await page.getByText("No changes yet.").waitFor();
   await page.getByRole("button", { name: "Agent", exact: true }).click();
   await bubble.locator("table").waitFor();
+  // the conversation survives a full page reload (per website, in this browser session) and "New chat" clears it
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator(".ag-md table").first().waitFor({ timeout: 60_000 });
+  assert.equal(await page.getByRole("button", { name: "Fix these issues" }).count(), 1);
   // follow-up actions: a click sends a ready-made prompt to the agent
   const sent = [];
   await page.unroute("**/api/agent/chat");
@@ -118,12 +142,16 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
   await page.getByRole("button", { name: "Verify results" }).click();
   await page.waitForFunction(() => document.querySelectorAll(".ag-bubble").length >= 6);
   assert.match(sent[1], /Verify the changes/);
+  await page.getByRole("button", { name: "New chat" }).click();
+  await page.getByText("Ask your SEO agent").waitFor();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByText("Ask your SEO agent").waitFor();
   await page.unroute("**/api/agent/chat");
 });
 
 test("skills tab lists the 14 built-in SEO skills and manages a custom skill (create, disable, enable, delete)", async () => {
   await page.getByRole("button", { name: "Skills", exact: true }).click();
-  for (const name of ["technical-seo", "schema-markup", "geo-aeo-llmo", "seo-reporting-strategy"]) await page.getByText(name, { exact: true }).first().waitFor({ timeout: 30_000 });
+  for (const name of ["technical-seo", "schema-markup", "geo-aeo-llmo", "seo-reporting-strategy"]) await page.getByText(name, { exact: true }).first().waitFor({ timeout: 90_000 });
   const builtIn = await page.locator(".workspace-card", { hasText: "built-in" }).count();
   assert.ok(builtIn >= 14, `expected at least 14 built-in skill cards, saw ${builtIn}`);
   await page.getByText("Create a custom skill").click();
@@ -131,7 +159,7 @@ test("skills tab lists the 14 built-in SEO skills and manages a custom skill (cr
   await page.getByLabel("Description").fill("Use when the user asks for the e2e checklist.");
   await page.getByLabel("Instructions").fill("# Checklist\n1. Check the title.\n");
   await page.getByRole("button", { name: "Create skill" }).click();
-  await page.getByText("Created e2e-checklist.").waitFor();
+  await page.getByText("Created e2e-checklist.").waitFor({ timeout: 60_000 });
   const card = page.locator(".workspace-card", { hasText: "e2e-checklist" });
   await card.waitFor();
   await card.getByRole("button", { name: "Disable" }).click();
@@ -163,4 +191,46 @@ test("changes and site-tests tabs render for the selected website", async () => 
   await page.getByRole("button", { name: "Site tests", exact: true }).click();
   await page.getByText(/responsive|accessibility|regression/i).first().waitFor({ timeout: 30_000 });
   await shot("4-tests");
+});
+
+test("resolve all: progress panel, selective bulk approve, WordPress-not-connected state and a real re-audit that closes the issues", async () => {
+  const site = await env.db.collection("websites").findOne({ domain: "example.com" });
+  const scope = { organizationId: site.organizationId, websiteDomain: "example.com" };
+  const proposal = (id, kind, ruleId) => ({ ...scope, ownerId: USER, proposalId: id, method: "code", kind, target: { url: "https://example.com/a" }, after: `new ${kind}`, rationale: "Evidence from the audit", issueRuleId: ruleId, status: "proposed", history: [], createdAt: new Date(), updatedAt: new Date() });
+  await env.db.collection("agent_change_proposals").insertMany([proposal("p-title", "meta_title", "metadata.title_missing"), proposal("p-schema", "schema", "schema.missing")]);
+  await page.goto(`${ORIGIN}/dashboard/agent?tab=changes`, { waitUntil: "domcontentloaded" });
+  const panel = page.locator(".ag-resolution");
+  await panel.getByRole("heading", { name: "Issue resolution" }).waitFor({ timeout: 60_000 });
+  assert.equal(await panel.locator(".ag-stats > div").first().locator("strong").innerText(), "3");
+  await panel.getByText("Missing title").waitFor();
+  await panel.getByRole("button", { name: "Approve selected (2)" }).waitFor();
+  assert.ok(await panel.getByRole("button", { name: /Apply approved/ }).isDisabled(), "no WordPress: nothing to apply from SEO Studio");
+  await panel.getByText(/WordPress is not connected/).waitFor();
+  // untick one fix, approve only the other
+  await page.getByLabel("Select schema change").uncheck();
+  await panel.getByRole("button", { name: "Approve selected (1)" }).click();
+  await panel.getByText("Approved 1 of 1.").waitFor();
+  assert.equal((await env.db.collection("agent_change_proposals").findOne({ proposalId: "p-title" })).status, "approved");
+  assert.equal((await env.db.collection("agent_change_proposals").findOne({ proposalId: "p-schema" })).status, "proposed");
+  // the resolution API is a signed-in, same-origin decision route
+  const noOrigin = await page.request.post(`${ORIGIN}/api/agent/resolution`, { data: { domain: "example.com", action: "approve", ids: ["p-schema"] } });
+  assert.equal(noOrigin.status(), 403);
+  const anon = await (await browser.newContext()).request.get(`${ORIGIN}/api/agent/resolution?domain=example.com`);
+  assert.equal(anon.status(), 401);
+  assert.equal((await env.db.collection("agent_change_proposals").findOne({ proposalId: "p-schema" })).status, "proposed");
+  await shot("5-resolution");
+  // re-audit: a real crawl of the site; issues that the new audit does not find are closed and reported before/after
+  // an issue on the real home page that example.com does not have: the new crawl re-scans that page and closes it.
+  // Issues on pages the crawl did not re-scan (/a, /b) are deliberately left open.
+  await env.db.collection("seo_issues").insertOne({ ...scope, ruleId: "metadata.title_missing", title: "Missing title", severity: "critical", status: "open", pageUrl: "https://example.com/", evidence: "No <title> found", lastSeenAt: new Date() });
+  await panel.getByRole("button", { name: "Re-audit now" }).click();
+  await panel.getByText(/Re-audit started|already running/).waitFor();
+  await panel.locator(".ag-result").waitFor({ timeout: 150_000 });
+  const run = await env.db.collection("agent_resolution_runs").findOne({ websiteDomain: "example.com" });
+  assert.equal(run.phase, "completed");
+  assert.equal(run.result.openBefore, 4);
+  assert.ok(run.result.resolvedIssues >= 1, `the new audit should close the home-page issue: ${JSON.stringify(run.result)}`);
+  assert.ok(run.result.stillOpen.some((r) => r.ruleId === "metadata.title_missing"), "issues on pages that were not re-scanned stay open");
+  assert.match(await panel.locator(".ag-result").innerText(), /Resolved \d+ issue/);
+  await shot("6-resolution-done");
 });

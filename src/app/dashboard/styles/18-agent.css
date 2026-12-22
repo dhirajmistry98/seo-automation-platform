@@ -114,6 +114,24 @@ textarea.ag-input { resize:vertical; line-height:1.55; }
 .ag-results summary { cursor:pointer; font-size:13px; }
 .ag-results ul { margin:8px 0 0; padding-left:20px; color:var(--ag-muted); font-size:12.5px; line-height:1.7; }
 
+/* resolution */
+.ag-resolution > header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.ag-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; }
+.ag-stats > div { display:grid; gap:2px; border:1px solid var(--ag-line); border-radius:11px; background:var(--ag-soft); padding:10px 12px; }
+.ag-stats strong { font-size:22px; line-height:1.1; } .ag-stats span { color:var(--ag-muted); font-size:11px; }
+.ag-progress { height:8px; overflow:hidden; border-radius:999px; background:var(--ag-line); }
+.ag-progress span { display:block; height:100%; border-radius:999px; background:var(--ag-accent-strong); transition:width .3s; }
+.ag-result { display:grid; gap:6px; border:1px solid #b8dec7; border-radius:11px; background:var(--ag-ok-bg); padding:12px 14px; color:var(--ag-ok); font-size:13px; }
+.ag-result ul { margin:0; padding:0; list-style:none; display:grid; gap:4px; color:var(--ag-text); font-size:12.5px; }
+.ag-rules { display:grid; border:1px solid var(--ag-line); border-radius:11px; overflow:hidden; }
+.ag-rule { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--ag-line); font-size:13px; }
+.ag-rule:last-child { border-bottom:0; }
+.ag-rule small { display:block; color:var(--ag-muted); font-size:11.5px; }
+.ag-more summary { cursor:pointer; color:var(--ag-muted); font-size:12.5px; }
+.ag-more ul { margin-top:8px; }
+.ag-rules-toggle { border:0; border-top:1px solid var(--ag-line); background:var(--ag-soft); padding:10px; color:var(--ag-accent-strong); font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+.ag-check { width:16px; height:16px; accent-color:var(--ag-accent-strong); cursor:pointer; }
+
 /* dark */
 .workspace-shell[data-ws-theme="dark"] .ag { --ag-line:#3a3631; --ag-surface:#24211e; --ag-soft:#1d1b19; --ag-text:#f1ede8; --ag-muted:#b3aaa0; --ag-ok-bg:#16291f; --ag-ok:#7fd3a3; --ag-warn-bg:#2d2412; --ag-warn:#f0c978; --ag-bad-bg:#2f1d19; --ag-bad:#f2a898; }
 .workspace-shell[data-ws-theme="dark"] .ag-chip.is-accent, .workspace-shell[data-ws-theme="dark"] .ag-suites label:has(input:checked) { border-color:#7a3d0f; background:#33200f; color:#ffab6b; }

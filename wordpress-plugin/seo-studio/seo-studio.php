@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SEO Studio Connector
  * Description: SEO metadata controls and a permission-checked REST interface for SEO Studio.
- * Version: 0.5.1
+ * Version: 0.6.0
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * License: GPL-2.0-or-later
@@ -12,7 +12,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class SEO_Studio_Connector {
-	const VERSION = '0.5.1';
+	const VERSION = '0.6.0';
 	const META_TITLE = '_seo_studio_title';
 	const META_DESCRIPTION = '_seo_studio_description';
 	const META_CANONICAL = '_seo_studio_canonical';
@@ -21,6 +21,7 @@ final class SEO_Studio_Connector {
 	const META_IMAGE_ALT = '_wp_attachment_image_alt';
 	const REDIRECT_OPTION = 'seo_studio_redirects';
 	const SITEMAP_OPTION = 'seo_studio_sitemap_control';
+	const ROBOTS_TXT_OPTION = 'seo_studio_robots_txt';
 	const SYNC_STATE_OPTION = 'seo_studio_sync_state';
 
 	public static function init() {
@@ -57,6 +58,7 @@ final class SEO_Studio_Connector {
 		add_action('seo_studio_sync_post', [__CLASS__, 'sync_post_to_app'], 10, 1);
 		add_action('seo_studio_retry_sync_post', [__CLASS__, 'sync_post_to_app'], 10, 1);
 		add_action('rest_api_init', [__CLASS__, 'register_routes']);
+		add_filter('robots_txt', [__CLASS__, 'filter_robots_txt'], 99, 2);
 	}
 
 	public static function seo_post_types() {
@@ -466,6 +468,12 @@ final class SEO_Studio_Connector {
 		register_rest_route('seo-studio/v1', '/bulk/preview', ['methods' => 'POST', 'permission_callback' => static function () { return current_user_can('edit_posts'); }, 'callback' => [__CLASS__, 'bulk_preview']]);
 		register_rest_route('seo-studio/v1', '/bulk/update', ['methods' => 'POST', 'permission_callback' => static function () { return current_user_can('edit_posts'); }, 'callback' => [__CLASS__, 'bulk_update']]);
 		register_rest_route('seo-studio/v1', '/app/metadata', ['methods' => 'POST', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_update_metadata']]);
+		register_rest_route('seo-studio/v1', '/app/content', ['methods' => 'GET', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_get_content']]);
+		register_rest_route('seo-studio/v1', '/app/content', ['methods' => 'POST', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_update_content']]);
+		register_rest_route('seo-studio/v1', '/app/content/restore', ['methods' => 'POST', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_restore_content']]);
+		register_rest_route('seo-studio/v1', '/app/redirects', ['methods' => 'POST', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_save_redirect']]);
+		register_rest_route('seo-studio/v1', '/app/robots', ['methods' => 'GET', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_robots_status']]);
+		register_rest_route('seo-studio/v1', '/app/robots', ['methods' => 'POST', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'app_update_robots']]);
 		register_rest_route('seo-studio/v1', '/sitemap', ['methods' => 'GET', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'sitemap_status']]);
 		register_rest_route('seo-studio/v1', '/sitemap', ['methods' => 'POST', 'permission_callback' => [__CLASS__, 'app_permission'], 'callback' => [__CLASS__, 'update_sitemap']]);
 		register_rest_route('seo-studio/v1', '/redirects', ['methods' => 'GET', 'permission_callback' => static function () { return current_user_can('manage_options'); }, 'callback' => [__CLASS__, 'list_redirects']]);
@@ -494,10 +502,18 @@ final class SEO_Studio_Connector {
 			'altText' => [self::META_IMAGE_ALT, 300],
 		];
 		$updated = [];
+		$previous = [];
 		foreach ($metadata as $name => $raw) {
 			if (!isset($fields[$name]) || !is_string($raw)) continue;
 			[$key, $limit] = $fields[$name];
 			if ($name === 'altText' && $post->post_type !== 'attachment') continue;
+			if ($raw === '') {
+				$previous[$name] = (string) get_post_meta($post_id, $key, true);
+				self::record_change($post_id, $key, $previous[$name], '', 'seo_studio_app');
+				delete_post_meta($post_id, $key);
+				$updated[$name] = '';
+				continue;
+			}
 			$value = $name === 'canonical' ? esc_url_raw($raw, ['http', 'https']) : sanitize_text_field($raw);
 			if ($name === 'schema') {
 				$decoded = json_decode($raw);
@@ -506,12 +522,97 @@ final class SEO_Studio_Connector {
 			}
 			$value = function_exists('mb_substr') ? mb_substr($value, 0, $limit) : substr($value, 0, $limit);
 			$before = get_post_meta($post_id, $key, true);
+			$previous[$name] = (string) $before;
 			self::record_change($post_id, $key, $before, $value, 'seo_studio_app');
 			update_post_meta($post_id, $key, $value);
 			$updated[$name] = $value;
 		}
 		if (!$updated) return new WP_Error('no_fields_updated', __('No supported metadata fields were updated for this content.', 'seo-studio'), ['status' => 400]);
-		return rest_ensure_response(['updated' => true, 'postId' => $post_id, 'fields' => $updated]);
+		return rest_ensure_response(['updated' => true, 'postId' => $post_id, 'fields' => $updated, 'before' => $previous]);
+	}
+
+	private static function app_post($request) {
+		$post_id = absint($request->get_param('postId'));
+		$post = $post_id ? get_post($post_id) : null;
+		if (!$post || $post->post_status !== 'publish' || !is_post_type_viewable($post->post_type)) return new WP_Error('invalid_content', __('Only published, publicly viewable content can be changed from SEO Studio.', 'seo-studio'), ['status' => 404]);
+		return $post;
+	}
+
+	public static function app_get_content($request) {
+		$post = self::app_post($request);
+		if (is_wp_error($post)) return $post;
+		return rest_ensure_response(['postId' => $post->ID, 'content' => (string) $post->post_content, 'hash' => hash('sha256', (string) $post->post_content), 'modified' => $post->post_modified_gmt]);
+	}
+
+	public static function app_update_content($request) {
+		$post = self::app_post($request);
+		if (is_wp_error($post)) return $post;
+		$content = $request->get_param('content');
+		if (!is_string($content) || $content === '' || strlen($content) > 400000) return new WP_Error('invalid_content_body', __('Provide the full replacement content.', 'seo-studio'), ['status' => 400]);
+		$expected = (string) $request->get_param('expectedHash');
+		if ($expected === '' || !hash_equals(hash('sha256', (string) $post->post_content), $expected)) return new WP_Error('content_changed', __('The post changed after the preview was made. Create a new proposal from the current content.', 'seo-studio'), ['status' => 409]);
+		// Keep a revision of the current content first, so the change can be rolled back.
+		$revision_id = wp_save_post_revision($post->ID);
+		if (!$revision_id) {
+			$revisions = wp_get_post_revisions($post->ID, ['numberposts' => 1, 'order' => 'DESC']);
+			$latest = $revisions ? reset($revisions) : null;
+			$revision_id = $latest && $latest->post_content === $post->post_content ? $latest->ID : 0;
+		}
+		if (!$revision_id) return new WP_Error('no_revision', __('WordPress revisions are disabled for this content, so the change cannot be made reversible.', 'seo-studio'), ['status' => 409]);
+		$result = wp_update_post(['ID' => $post->ID, 'post_content' => wp_kses_post($content)], true);
+		if (is_wp_error($result)) return new WP_Error('update_failed', $result->get_error_message(), ['status' => 500]);
+		self::record_change($post->ID, 'post_content', hash('sha256', (string) $post->post_content), hash('sha256', wp_kses_post($content)), 'seo_studio_app');
+		return rest_ensure_response(['updated' => true, 'postId' => $post->ID, 'revisionId' => (int) $revision_id]);
+	}
+
+	public static function app_restore_content($request) {
+		$post = self::app_post($request);
+		if (is_wp_error($post)) return $post;
+		$revision_id = absint($request->get_param('revisionId'));
+		$revision = $revision_id ? wp_get_post_revision($revision_id) : null;
+		if (!$revision || (int) $revision->post_parent !== (int) $post->ID) return new WP_Error('invalid_revision', __('That revision does not belong to this content.', 'seo-studio'), ['status' => 404]);
+		$restored = wp_restore_post_revision($revision_id);
+		if (!$restored) return new WP_Error('restore_failed', __('WordPress could not restore that revision.', 'seo-studio'), ['status' => 500]);
+		return rest_ensure_response(['restored' => true, 'postId' => $post->ID, 'revisionId' => $revision_id]);
+	}
+
+	public static function app_save_redirect($request) {
+		$source = '/' . trim(sanitize_text_field((string) $request->get_param('source')), '/');
+		if ($source === '/') return new WP_Error('invalid_redirect', __('Provide a source path.', 'seo-studio'), ['status' => 400]);
+		$redirects = get_option(self::REDIRECT_OPTION, []);
+		$previous = isset($redirects[$source]) ? $redirects[$source] : null;
+		if ($request->get_param('remove') === true) {
+			unset($redirects[$source]);
+			update_option(self::REDIRECT_OPTION, $redirects, false);
+			return rest_ensure_response(['removed' => true, 'source' => $source, 'previous' => $previous]);
+		}
+		$target = esc_url_raw((string) $request->get_param('target'), ['http', 'https']);
+		$code = absint($request->get_param('status') ?: 301);
+		if (!$target || !in_array($code, [301, 302, 307, 308], true)) return new WP_Error('invalid_redirect', __('Provide a HTTP(S) target and supported redirect status.', 'seo-studio'), ['status' => 400]);
+		$redirects[$source] = ['target' => $target, 'status' => $code];
+		update_option(self::REDIRECT_OPTION, $redirects, false);
+		$before = $previous ? ['source' => $source, 'target' => $previous['target'] ?? '', 'status' => $previous['status'] ?? 301] : null;
+		return rest_ensure_response(['saved' => true, 'source' => $source, 'target' => $target, 'status' => $code, 'previous' => $before]);
+	}
+
+	public static function filter_robots_txt($output, $public) {
+		$custom = get_option(self::ROBOTS_TXT_OPTION, '');
+		return is_string($custom) && $custom !== '' ? $custom : $output;
+	}
+
+	public static function app_robots_status() {
+		$custom = get_option(self::ROBOTS_TXT_OPTION, '');
+		return rest_ensure_response(['custom' => is_string($custom) ? $custom : '', 'physicalFile' => file_exists(ABSPATH . 'robots.txt'), 'blogPublic' => (bool) get_option('blog_public', 1)]);
+	}
+
+	public static function app_update_robots($request) {
+		if (file_exists(ABSPATH . 'robots.txt')) return new WP_Error('robots_file_exists', __('A physical robots.txt file exists and takes priority. Edit that file instead.', 'seo-studio'), ['status' => 409]);
+		$text = $request->get_param('text');
+		if (!is_string($text) || strlen($text) > 20000) return new WP_Error('invalid_robots', __('Provide robots.txt text.', 'seo-studio'), ['status' => 400]);
+		$previous = get_option(self::ROBOTS_TXT_OPTION, '');
+		$clean = implode("\n", array_map('sanitize_text_field', preg_split('/\r\n|\r|\n/', $text)));
+		if ($clean === '') delete_option(self::ROBOTS_TXT_OPTION); else update_option(self::ROBOTS_TXT_OPTION, $clean, false);
+		return rest_ensure_response(['updated' => true, 'previous' => is_string($previous) ? $previous : '']);
 	}
 
 	public static function core_sitemaps_enabled($enabled) {

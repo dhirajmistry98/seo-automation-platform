@@ -25,7 +25,7 @@ export function openRouterModelId(modelId: string) {
   return process.env.OPENROUTER_MODEL?.trim() || (REPLACED_ON_OPENROUTER[id] ?? id);
 }
 
-function languageModel(modelId: string) {
+export function languageModel(modelId: string) {
   const provider = aiProvider();
   if (provider === "openrouter") {
     const id = openRouterModelId(modelId);

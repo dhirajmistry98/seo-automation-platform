@@ -1,5 +1,6 @@
+import { AGENT_TOOLS } from "@/lib/agent/tool-defs";
 import { REVIEW_PROMPT } from "./review";
-import { CATALOG_TOOLS, WRITE_TOOLS as CATALOG_WRITE_TOOLS } from "./catalog-definitions";
+import { AGENT_WRITE_TOOL_NAMES, CATALOG_TOOLS, WRITE_TOOLS as CATALOG_WRITE_TOOLS } from "./catalog-definitions";
 
 export const MCP_NAME = "SEO Studio";
 export const CHATGPT_PLUGINS_URL = "https://chatgpt.com/plugins";
@@ -123,6 +124,7 @@ export const MCP_TOOL_SUMMARY: Array<[string, string, "read" | "write"]> = [
   ["search_site_knowledge", "Search your saved site knowledge", "read"],
   ["get_backlink_report", "Saved backlink checks and uploaded exports", "read"],
   ["discover_competitors", "Find competitors in live Google results and save a dated report", "write"],
+  ...AGENT_TOOLS.map((tool) => [tool.name, tool.description.split(". ")[0] + ".", AGENT_WRITE_TOOL_NAMES.includes(tool.name) ? "write" : "read"] as [string, string, "read" | "write"]),
   ...CATALOG_TOOLS.map((tool) => [tool.name, tool.description, CATALOG_WRITE_TOOLS.has(tool.name) ? "write" : "read"] as [string, string, "read" | "write"]),
 ];
 

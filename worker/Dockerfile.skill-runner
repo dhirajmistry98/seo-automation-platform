@@ -1,0 +1,5 @@
+# Image the sandbox runs skill scripts in (no network at run time). Build:  docker build -f worker/Dockerfile.skill-runner -t seo-studio-skill-runner worker
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs bash poppler-utils libreoffice-core fonts-liberation && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir pypdf pdfplumber reportlab python-docx openpyxl python-pptx pandas matplotlib pillow
+USER 65534:65534

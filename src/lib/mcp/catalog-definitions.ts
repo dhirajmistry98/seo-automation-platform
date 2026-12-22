@@ -68,4 +68,6 @@ export const WRITE_TOOLS = new Set(["update_project_context", "run_site_audit", 
 export const BILLABLE_TOOLS = new Set(["get_backlinks_overview", "get_backlinks_profile", "search_local_businesses", "research_keywords", "get_keyword_metrics", "get_domain_overview", "get_domain_keyword_suggestions", "get_ranked_keywords", "get_serp_results", "get_local_serp_results", "find_serp_competitors"]);
 export const RESEARCH_TOOLS = new Set([...BILLABLE_TOOLS, "get_google_analytics_overview", "get_google_analytics_traffic", "get_google_analytics_pages", "get_google_analytics_sources", "get_google_analytics_events", "get_google_analytics_conversions", "get_google_analytics_realtime", "get_google_analytics_demographics", "get_google_analytics_devices", "get_google_analytics_landing_pages", "get_search_console_performance", "get_search_opportunities", "inspect_urls", "get_business_updates", "run_rank_tracker"]);
 export const CONFIRMATION_TOOLS = new Set([...WRITE_TOOLS, ...BILLABLE_TOOLS, "discover_competitors"]);
-export const ALL_WRITE_TOOLS = new Set([...WRITE_TOOLS, "discover_competitors"]);
+/** Agent tools that record changes or queue work: shown as writes to clients (their writes still need user approval in SEO Studio). */
+export const AGENT_WRITE_TOOL_NAMES = ["propose_change", "record_pull_request", "run_skill_script", "run_site_tests"];
+export const ALL_WRITE_TOOLS = new Set([...WRITE_TOOLS, "discover_competitors", ...AGENT_WRITE_TOOL_NAMES]);

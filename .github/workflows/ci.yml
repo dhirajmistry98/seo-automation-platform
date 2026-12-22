@@ -50,6 +50,15 @@ jobs:
       - name: Run route and tool tests
         run: npm run test:routes
 
+      - name: Check built-in skills are up to date
+        run: node scripts/build-builtin-skills.mjs --check
+
+      - name: Install worker and browser
+        run: cd worker && npm ci && npx playwright install --with-deps chromium
+
+      - name: Run integration tests (real MongoDB and browser)
+        run: npm run test:integration
+
       - name: Generate Next.js route types
         run: npx next typegen
 

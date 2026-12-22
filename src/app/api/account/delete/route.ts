@@ -119,6 +119,9 @@ export async function DELETE(request: Request) {
     db.collection("google_connections").deleteMany({ createdBy: session.user.id }),
     // Records kept per person rather than per workspace.
     ...["website_redirects", "keyword_targets", "ai_documents", "ai_config", "ai_usage"].map((name) => db.collection(name).deleteMany({ userId: session.user.id })),
+    // AI agent data kept per person: skills, settings, conversations, worker jobs and their output files.
+    ...["agent_skills", "agent_jobs", "agent_job_files", "agent_conversations"].map((name) => db.collection(name).deleteMany({ ownerId: session.user.id })),
+    db.collection("agent_settings").deleteMany({ userId: session.user.id }),
     db.collection("mcp_access_tokens").deleteMany({ ownerId: session.user.id }),
     db.collection("mcp_oauth_tokens").deleteMany({ userId: session.user.id }),
     db.collection("mcp_oauth_refresh_tokens").deleteMany({ userId: session.user.id }),

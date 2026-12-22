@@ -1,0 +1,9 @@
+{
+  "name": "seo-studio-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs sandboxed skill scripts and Playwright browser tests for SEO Studio. Deployed separately from the Vercel app.",
+  "scripts": { "start": "tsx index.mjs" },
+  "dependencies": { "axe-core": "^4.10.0", "playwright": "^1.50.0", "tsx": "^4.23.15" }
+}

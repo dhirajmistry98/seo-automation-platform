@@ -748,6 +748,162 @@
         "open_world_justification": "Makes a live request to an external search or data provider; any potentially charged request requires explicit confirmation.",
         "destructive_justification": "Does not delete the account or change public website content; requested saved-data changes are limited to the selected project and confirmed."
       }
+    },
+    "list_seo_skills": {
+      "annotations": {
+        "title": "List agent skills",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "get_seo_skill": {
+      "annotations": {
+        "title": "Read an agent skill",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "run_skill_script": {
+      "annotations": {
+        "title": "Run a skill script in the sandbox",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Records a proposal or queues work for the signed-in account only; nothing is changed on a website until the user approves it in SEO Studio.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "get_job_status": {
+      "annotations": {
+        "title": "Get worker job status",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "get_seo_recommendations": {
+      "annotations": {
+        "title": "Get evidence-based SEO recommendations",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "get_wordpress_status": {
+      "annotations": {
+        "title": "Get WordPress connection status",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "propose_change": {
+      "annotations": {
+        "title": "Propose a website change",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Records a proposal or queues work for the signed-in account only; nothing is changed on a website until the user approves it in SEO Studio.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "list_change_proposals": {
+      "annotations": {
+        "title": "List change proposals",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "get_change_proposal": {
+      "annotations": {
+        "title": "Get a change proposal",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "record_pull_request": {
+      "annotations": {
+        "title": "Record a pull request for a change",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Records a proposal or queues work for the signed-in account only; nothing is changed on a website until the user approves it in SEO Studio.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "verify_change": {
+      "annotations": {
+        "title": "Verify a live page",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Fetches the user's own verified website page to check it.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "run_site_tests": {
+      "annotations": {
+        "title": "Run browser tests on a page",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Records a proposal or queues work for the signed-in account only; nothing is changed on a website until the user approves it in SEO Studio.",
+        "open_world_justification": "Fetches the user's own verified website page to check it.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
     }
   },
   "test_cases": [

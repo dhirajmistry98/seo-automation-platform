@@ -42,6 +42,12 @@ Connect the SEO Studio app and discover schemas before calling tools. Start with
 
 - `get_full_seo_review`, `get_live_seo_data`, `get_saved_research_imports`, `get_site_data`, `get_site_snapshot`, `search_site_knowledge`
 
+## AI agent, skills and implementation tools
+
+- `list_seo_skills`, `get_seo_skill`, `run_skill_script`, `get_job_status`, `get_seo_recommendations`, `get_wordpress_status`, `propose_change`, `list_change_proposals`, `get_change_proposal`, `record_pull_request`, `verify_change`, `run_site_tests`
+
+Recommend with `get_seo_recommendations`, record changes with `propose_change` (the user approves in SEO Studio), then `verify_change`.
+
 ## Approval and evidence
 
 Before any project write or paid provider call, explain the action and any estimate to the user and get their approval. Only then call the tool again with `confirmed: true`. A confirmation response means no write or provider request happened yet. Never set `confirmed: true` on the user's behalf. Read tools report only saved or connected sources and may return `available: false`; do not invent missing data. DataForSEO sandbox responses are sample data, not real market metrics. Search Console positions are averages, not location-specific live rankings. Distinguish saved/uploaded evidence from live provider results and include observation dates.

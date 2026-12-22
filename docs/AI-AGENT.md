@@ -1,0 +1,63 @@
+# AI agent, Agent Skills, MCP implementation workflow and worker
+
+## What exists
+| Area | Where |
+|---|---|
+| Agent loop (Groq open-weight models, streaming, tool routing) | `src/lib/agent/runner.ts`, `model.ts`, `routing.ts`, `context.ts` |
+| Shared tools used by the agent **and** MCP clients | `src/lib/agent/tools.ts` (via `src/lib/mcp/core-tools.ts`, served by `/api/mcp`) |
+| Agent Skills engine (SKILL.md spec, import, store, selection) | `src/lib/skills/*` |
+| 14 built-in SEO skills | `skills/seo/*` → embedded by `npm run skills:build` into `src/lib/skills/builtin.generated.ts` |
+| Change proposals, approval, WordPress apply/rollback | `src/lib/agent/proposals.ts`, `wordpress.ts`, plugin `wordpress-plugin/seo-studio` v0.6.0 |
+| Live verification | `src/lib/agent/verify.ts` (reuses the page checker) |
+| Worker (sandbox + Playwright) | `worker/` |
+| UI | Dashboard → **SEO agent** (`/dashboard/agent`) |
+
+## Flow
+AI client or in-app agent → tools → saved project data → `get_seo_recommendations` (evidence, affected URLs, how to fix in WordPress or code) → `propose_change` → **user approves in the dashboard** → WordPress: SEO Studio applies it through the plugin (before/after preview, history, rollback); Code: the coding agent implements it, opens a PR, calls `record_pull_request` → `verify_change` re-checks the live page → `run_site_tests` runs browser tests.
+
+## Security model
+- Agents and MCP clients can only **propose**. Approve, reject, apply and roll back exist only as signed-in, same-origin dashboard routes (`/api/agent/proposals/[id]`).
+- The model never sees `confirmed`; paid/write catalog tools return an estimate and create a single-use approval the user clicks (`/api/agent/approvals/[id]`).
+- All data access goes through `findAccessibleWebsite` with role permissions; MCP scopes `seo:read|research|write` gate tools.
+- Imported skills: github.com only, size/zip-bomb/zip-slip limits, permissive licence required (Apache-2.0, MIT, BSD, ISC, CC0). Scripts never run in the Vercel app; they run in the worker.
+- Worker authenticates with `WORKER_SECRET` (constant-time) and has **no database credentials**; it receives only the claimed job payload. Script containers: `--network none --read-only --cap-drop ALL --pids-limit --memory --cpus`, non-root, time limit; output files capped and downloadable as attachments only.
+- Browser tests block every request to non-public addresses (same rules as the crawler).
+
+## Environment variables
+| Variable | Where | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | app | Agent model provider (required for the agent) |
+| `GROQ_MODEL` | app | Optional default model. Built-in choices: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
+| `WORKER_SECRET` | app + worker | 32+ char shared secret |
+| `APP_URL` | worker | Origin of the deployed app |
+| `SKILL_SANDBOX` | worker | `docker` (default) or `local-dev` (**no isolation**, development only) |
+| `SKILL_SANDBOX_IMAGE` | worker | Script image, default `seo-studio-skill-runner:latest` |
+| `WORKER_JOB_TYPES`, `WORKER_POLL_MS` | worker | Optional |
+| `WORDPRESS_TOKEN_ENCRYPTION_KEY` | app | Already required to apply WordPress changes |
+
+## Deployment
+1. **App (Vercel):** set `GROQ_API_KEY`, `WORKER_SECRET`. Nothing else changes; the new API routes are normal serverless routes (`/api/agent/*`, `/api/worker/*`). Groq's free on-demand tier allows ~8,000 tokens/minute for GPT-OSS 120B, so the agent sends a small, routed tool set; heavy use needs a Groq paid tier.
+2. **Worker (any Docker host; Vercel cannot run browsers or containers):**
+   ```
+   docker build -f worker/Dockerfile.skill-runner -t seo-studio-skill-runner worker
+   docker build -f worker/Dockerfile -t seo-studio-worker .
+   docker run -d -e APP_URL=https://<app> -e WORKER_SECRET=<same> -v /var/run/docker.sock:/var/run/docker.sock seo-studio-worker
+   ```
+   Mounting the Docker socket lets the worker start script containers; run it on a host dedicated to this, or use rootless Docker.
+3. **WordPress:** upload plugin v0.6.0 (adds `/app/content`, `/app/content/restore`, `/app/redirects`, `/app/robots`). Revisions must be enabled for content changes to be reversible.
+4. **GitHub Actions:** the *Scheduler* workflow needs repository secret `CRON_SECRET` and variable `APP_URL`; unset, it fails every 15 minutes and emails you.
+
+## Importing skills
+Dashboard → SEO agent → Skills → one-click buttons for **All Anthropic skills, PDF, Word (DOCX), Excel (XLSX), PowerPoint (PPTX), Frontend design and Web app testing**, or paste any public GitHub URL. Verified against the upstream repository: 18 of 19 skills import (all Apache-2.0, including docx, pdf, pptx, xlsx, frontend-design, webapp-testing, mcp-builder, canvas-design); `doc-coauthoring` has no licence and is refused. Bundles take `SKILL.md` and the licence first, so large asset folders (for example fonts) can never crowd them out. Scripts in imported skills (for example the PDF and Office tools) run only in the worker sandbox.
+
+## Tests
+- `npm test`, `npm run test:routes` — existing + updated suites.
+- `npm run test:integration` — real in-memory MongoDB; skills, workflow, approvals, worker queue; real Chromium browser tests; worker⇄API end-to-end. Needs `cd worker && npm ci && npx playwright install chromium`.
+- `npm run test:e2e` — real browser UI test of `/dashboard/agent` (starts `next dev` on port 3217 with an in-memory MongoDB, signs in with a minted session cookie, uses real Chromium; the PDF import test needs internet). Stop any other `next dev` in this folder first.
+- Live model test: `node --env-file=.env --import tsx --test tests/integration/agent-live.test.mjs` (skipped without `GROQ_API_KEY`).
+
+## Known limits
+- The container sandbox and the worker Docker images are implemented but could not be built or run on the development machine (no Docker); the sandbox command line is unit-tested and the same worker code is tested end to end in `local-dev` mode.
+- The WordPress plugin PHP passes the repository's syntax and permission tests but was not run inside a live WordPress.
+- Skills are per user (no organisation-wide sharing yet). Imported skills that need Python libraries rely on the skill-runner image.
+- Code changes are made by the user's own coding agent; SEO Studio does not store GitHub credentials or open PRs itself.

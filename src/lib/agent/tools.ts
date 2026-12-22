@@ -1,0 +1,162 @@
+/**
+ * Tools shared by the in-app agent and external MCP clients: skills, recommendations, change proposals,
+ * live verification and worker jobs. Both call runAgentTool, so they get the same checks and the same data.
+ */
+import type { Db } from "mongodb";
+import { findAccessibleWebsite } from "@/lib/organizations";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { rankSkills } from "@/lib/skills/select";
+import { enabledSkills, getSkill } from "@/lib/skills/store";
+import { fileBytes } from "@/lib/skills/bundle";
+import { guideFor } from "./guides";
+import { SITE_TEST_SUITES, type SiteTestSuite } from "./tool-defs";
+import { enqueueJob, ensureJobIndexes, getJob, siteTestPayload, skillScriptPayload, workerConfigured } from "./jobs";
+import { createProposal, getProposal, getProposalDoc, listProposals, recordPullRequest, recordVerification, type Site } from "./proposals";
+import { verifyLivePage, hostMatches } from "./verify";
+import { wordpressReady } from "./wordpress";
+import { normalizeUrl } from "@/lib/seo/page-check";
+
+export type ToolContext = { db: Db; userId: string; scopes: string[]; origin?: string };
+export { AGENT_TOOLS, AGENT_TOOL_NAMES } from "./tool-defs";
+
+const cleanDomain = (value: unknown) => {
+  if (typeof value !== "string" || value.length > 253) return "";
+  const host = value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/, 1)[0].replace(/\.$/, "");
+  return /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) && host.includes(".") && !host.includes("..") ? host : "";
+};
+
+async function siteFor(ctx: ToolContext, args: Record<string, unknown>, permission: "reports.read" | "content.edit" | "audit.run") {
+  const name = cleanDomain(args.domain);
+  if (!name) throw new Error("Pass a valid domain returned by list_websites.");
+  const { website } = await findAccessibleWebsite(ctx.db, ctx.userId, name, permission);
+  if (!website || website.active === false) throw new Error("Website not found or this account does not have the required permission.");
+  return website as unknown as Site & { url?: string };
+}
+
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+export async function runAgentTool(ctx: ToolContext, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const { db, userId } = ctx;
+  if (name === "list_seo_skills") {
+    const skills = (await enabledSkills(db, userId)).map((skill) => ({ name: skill.name, description: skill.description, origin: skill.origin, license: skill.license ?? null, scripts: skill.files.filter((f) => /^scripts\//.test(f.path)).map((f) => f.path) }));
+    const query = text(args.query, 300);
+    return { skills: query ? rankSkills(skills, query, 8).map((item) => ({ ...item, matchScore: item.score })) : skills, note: "Read a skill with get_seo_skill before using it." };
+  }
+  if (name === "get_seo_skill") {
+    const skill = await getSkill(db, userId, text(args.name, 64));
+    if (!skill) throw new Error("Skill not found. Use list_seo_skills.");
+    const path = text(args.path, 200);
+    if (!path) return { name: skill.name, description: skill.description, license: skill.license ?? null, compatibility: skill.compatibility ?? null, allowedTools: skill.allowedTools, instructions: skill.body, files: skill.files.filter((f) => f.path !== "SKILL.md").map((f) => ({ path: f.path, size: f.size, binary: f.encoding === "base64" })) };
+    const file = skill.files.find((f) => f.path === path);
+    if (!file) throw new Error("That file is not in the skill.");
+    if (file.encoding === "base64") return { path, binary: true, size: file.size, note: "Binary assets cannot be shown; use them from a script." };
+    return { path, content: fileBytes(file).toString("utf8").slice(0, 60_000), truncated: file.size > 60_000 };
+  }
+  if (name === "run_skill_script") {
+    if (!workerConfigured()) throw new Error("Sandboxed scripts need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET).");
+    const limit = await consumeRateLimit(db, "agent-script", userId, 20, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Script limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    const skill = await getSkill(db, userId, text(args.name, 64));
+    if (!skill) throw new Error("Skill not found. Use list_seo_skills.");
+    const inputs = Array.isArray(args.inputs) ? args.inputs.map((item) => ({ name: text((item as Record<string, unknown>)?.name, 80), content: typeof (item as Record<string, unknown>)?.content === "string" ? String((item as Record<string, unknown>).content) : "" })) : [];
+    const payload = skillScriptPayload(skill, text(args.script, 200), Array.isArray(args.args) ? args.args.map(String) : [], inputs);
+    await ensureJobIndexes(db).catch(() => undefined);
+    const jobId = await enqueueJob(db, { ownerId: userId, type: "skill_script", payload });
+    return { jobId, status: "queued", note: "Poll get_job_status for the result and output files." };
+  }
+  if (name === "get_job_status") {
+    const job = await getJob(db, userId, text(args.jobId, 64));
+    if (!job) throw new Error("Job not found.");
+    return { job: { ...job, files: (job.files as { name: string; size: number; contentType: string }[]).map((f) => ({ ...f, download: ctx.origin ? `${ctx.origin}/api/agent/jobs/${text(args.jobId, 64)}/files/${encodeURIComponent(f.name)}` : undefined })) } };
+  }
+
+  if (name === "get_wordpress_status") {
+    const site = await siteFor(ctx, args, "reports.read");
+    const synced = await db.collection("wordpress_content").countDocuments({ organizationId: site.organizationId, websiteDomain: site.domain, status: "publish" });
+    return { domain: site.domain, pluginConnected: Boolean(site.pluginConnectedAt), canApplyChanges: wordpressReady(site), lastSyncAt: site.pluginLastSyncAt ?? null, pluginVersion: site.pluginVersion ?? null, syncedPublishedPosts: synced, recommendedMethod: wordpressReady(site) ? "wordpress" : "code" };
+  }
+
+  if (name === "get_seo_recommendations") {
+    const site = await siteFor(ctx, args, "reports.read");
+    const limit = Math.max(1, Math.min(50, Number.isInteger(args.limit) ? Number(args.limit) : 20));
+    const filter: Record<string, unknown> = { organizationId: site.organizationId, websiteDomain: site.domain, status: "open" };
+    if (["critical", "warning", "notice"].includes(String(args.severity))) filter.severity = args.severity;
+    const issues = await db.collection("seo_issues").find(filter, { projection: { _id: 0, ruleId: 1, title: 1, severity: 1, description: 1, recommendation: 1, evidence: 1, pageUrl: 1, lastSeenAt: 1 } }).limit(1000).toArray();
+    const order: Record<string, number> = { critical: 0, warning: 1, notice: 2 };
+    const groups = new Map<string, { ruleId: string; title: string; severity: string; description?: string; recommendation?: string; urls: string[]; evidence: { url: string; detail: string }[] }>();
+    for (const issue of issues) {
+      const group = groups.get(issue.ruleId) ?? { ruleId: issue.ruleId as string, title: issue.title as string, severity: issue.severity as string, description: issue.description as string | undefined, recommendation: issue.recommendation as string | undefined, urls: [] as string[], evidence: [] as { url: string; detail: string }[] };
+      group.urls.push(issue.pageUrl);
+      if (group.evidence.length < 5 && issue.evidence) group.evidence.push({ url: issue.pageUrl, detail: String(issue.evidence).slice(0, 300) });
+      groups.set(issue.ruleId, group);
+    }
+    const wordpress = wordpressReady(site);
+    const items = [...groups.values()].sort((a, b) => order[a.severity] - order[b.severity] || b.urls.length - a.urls.length).slice(0, limit).map((group) => {
+      const guide = guideFor(group.ruleId);
+      return { ruleId: group.ruleId, title: group.title, severity: group.severity, affectedPages: group.urls.length, exampleUrls: group.urls.slice(0, 10), evidence: group.evidence, recommendation: group.recommendation ?? null, suggestedChangeKind: guide.kind ?? null, implementation: { wordpress: guide.wordpress, code: guide.code }, verifyWith: `verify_change with the page url after the fix (expects ${group.ruleId} to disappear)` };
+    });
+    if (!issues.length) return { domain: site.domain, available: false, note: "No open issues are saved. Run an audit (run_site_audit, needs approval) or the site has no open issues.", recommendedMethod: wordpress ? "wordpress" : "code" };
+    return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", source: "Latest saved SEO Studio crawl", recommendations: items };
+  }
+
+  if (name === "propose_change") {
+    const site = await siteFor(ctx, args, "content.edit");
+    const limit = await consumeRateLimit(db, "agent-propose", userId, 60, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Proposal limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    const proposal = await createProposal(db, site, userId, ctx.origin ? "mcp" : "agent", args);
+    return { proposal: { proposalId: proposal.proposalId, status: proposal.status, kind: proposal.kind, method: proposal.method }, approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing has been changed. The user must approve this in SEO Studio." };
+  }
+  if (name === "list_change_proposals") {
+    const site = await siteFor(ctx, args, "reports.read");
+    return { domain: site.domain, proposals: await listProposals(db, site, typeof args.status === "string" ? args.status : undefined) };
+  }
+  if (name === "get_change_proposal") {
+    const site = await siteFor(ctx, args, "reports.read");
+    const proposal = await getProposal(db, site, text(args.proposalId, 64));
+    if (!proposal) throw new Error("Change not found.");
+    return { proposal, mayImplement: proposal.method === "code" && ["approved", "pr_open"].includes(String(proposal.status)) };
+  }
+  if (name === "record_pull_request") {
+    const site = await siteFor(ctx, args, "content.edit");
+    await recordPullRequest(db, site, text(args.proposalId, 64), userId, args.url);
+    return { recorded: true, status: "pr_open" };
+  }
+  if (name === "verify_change") {
+    const site = await siteFor(ctx, args, "reports.read");
+    const limit = await consumeRateLimit(db, "agent-verify", `${String(site.organizationId)}:${site.domain}`, 30, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Verification limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    const proposalId = text(args.proposalId, 64);
+    if (!proposalId) {
+      const url = normalizeUrl(args.url) ?? `https://${site.domain}/`;
+      const result = await verifyLivePage(site.domain, url, {});
+      if (!result.ok) throw new Error(result.error);
+      return { url: result.url, checkedAt: result.checkedAt, facts: result.facts, issues: result.issues, ai: result.ai };
+    }
+    const proposal = await getProposalDoc(db, site, proposalId);
+    if (!proposal) throw new Error("Change not found.");
+    if (!["applied", "pr_open", "verified"].includes(proposal.status)) throw new Error("Only an applied change, or one with an open pull request, can be verified.");
+    const url = normalizeUrl(args.url) ?? normalizeUrl(proposal.target?.url);
+    if (!url || !hostMatches(url, site.domain)) throw new Error("Pass the live page url to check.");
+    const result = await verifyLivePage(site.domain, url, { kind: proposal.kind, value: proposal.kind === "content" || proposal.kind === "heading" || proposal.kind === "internal_link" || proposal.kind === "alt_text" ? undefined : proposal.after, ruleId: proposal.issueRuleId });
+    if (!result.ok) throw new Error(result.error);
+    const stored = await recordVerification(db, site, proposalId, userId, { passed: result.passed, url: result.url, checks: result.checks });
+    return { proposalId, passed: result.passed, checks: result.checks, checkedAt: result.checkedAt, status: result.passed ? "verified" : proposal.status, verification: stored };
+  }
+
+  if (name === "run_site_tests") {
+    if (!workerConfigured()) throw new Error("Browser tests need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET).");
+    const site = await siteFor(ctx, args, "audit.run");
+    if (!site.verifiedAt) throw new Error("Verify website ownership in SEO Studio before running tests.");
+    const limit = await consumeRateLimit(db, "agent-site-tests", `${String(site.organizationId)}:${site.domain}`, 20, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Test limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    const url = normalizeUrl(args.url) ?? `https://${site.domain}/`;
+    if (!hostMatches(url, site.domain)) throw new Error("The URL must be a page on this website.");
+    const suites = (Array.isArray(args.suites) && args.suites.length ? args.suites : [...SITE_TEST_SUITES]).filter((s): s is SiteTestSuite => (SITE_TEST_SUITES as readonly string[]).includes(String(s)));
+    if (!suites.length) throw new Error("Choose at least one valid suite.");
+    const previous = suites.includes("regression") ? await db.collection("agent_jobs").findOne({ organizationId: site.organizationId, websiteDomain: site.domain, type: "site_test", status: "succeeded", "payload.url": url }, { sort: { completedAt: -1 }, projection: { "result.snapshot": 1 } }) : null;
+    await ensureJobIndexes(db).catch(() => undefined);
+    const jobId = await enqueueJob(db, { ownerId: userId, organizationId: site.organizationId, websiteDomain: site.domain, type: "site_test", payload: siteTestPayload(url, suites, previous?.result?.snapshot) });
+    return { jobId, status: "queued", url, suites, baseline: Boolean(previous?.result?.snapshot), note: "Poll get_job_status for results." };
+  }
+  throw new Error("Unknown tool.");
+}

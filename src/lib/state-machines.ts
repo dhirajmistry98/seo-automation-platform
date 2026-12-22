@@ -581,6 +581,41 @@ export const realtimeOutbox = machine({
 });
 
 // ---------------------------------------------------------------------------------------------
+// AI agent
+// ---------------------------------------------------------------------------------------------
+
+export const agentChangeProposal = machine({
+  collection: "agent_change_proposals",
+  field: "status",
+  description: "A proposed website change. Only the signed-in user can approve it; WordPress changes are applied by SEO Studio, code changes by a coding agent that records a pull request.",
+  initial: ["proposed"],
+  transitions: {
+    proposed: ["approved", "rejected"],
+    approved: ["applied", "pr_open", "failed", "rejected"],
+    pr_open: ["applied", "verified", "failed", "rejected"],
+    failed: ["approved", "rejected"],
+    applied: ["verified", "rolled_back"],
+    verified: ["rolled_back"],
+    rolled_back: [],
+    rejected: [],
+  },
+});
+
+export const agentJob = machine({
+  collection: "agent_jobs",
+  field: "status",
+  description: "Work for the separate worker: sandboxed skill scripts and browser site tests. An expired lease returns a running job to the queue.",
+  initial: ["queued"],
+  transitions: {
+    queued: ["running", "cancelled"],
+    running: ["succeeded", "failed", "queued", "running"],
+    succeeded: [],
+    failed: [],
+    cancelled: [],
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
 // Registry and helpers
 // ---------------------------------------------------------------------------------------------
 
@@ -593,7 +628,7 @@ export const STATE_MACHINES: readonly StateMachine[] = [
   influencerProfile, brandProfile, brandMember, campaign, campaignApplication, collaboration, collaborationPayment,
   offer, agreement, deliverable, campaignOrderPayment, campaignOrderPayout, campaignPayoutRequest, campaignRefund,
   campaignPaymentAnomaly, verificationRequest, campaignDispute, messageReport,
-  razorpayWebhookEvent, realtimeOutbox,
+  razorpayWebhookEvent, realtimeOutbox, agentChangeProposal, agentJob,
 ];
 
 /** Status-like writes that are not lifecycles: history snapshots and nested integration summaries. */

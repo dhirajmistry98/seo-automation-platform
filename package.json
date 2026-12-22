@@ -9,10 +9,14 @@
     "lint": "eslint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:routes": "tsx --import ./tests/support/register.mjs --test tests/routes/*.test.mjs",
-    "build:plugins": "node scripts/build-plugins.mjs"
+    "build:plugins": "node scripts/build-plugins.mjs",
+    "test:integration": "tsx --import ./tests/support/register-integration.mjs --test --test-force-exit tests/integration/*.test.mjs",
+    "skills:build": "node scripts/build-builtin-skills.mjs",
+    "test:e2e": "tsx --import ./tests/support/register-integration.mjs --test --test-force-exit --test-concurrency=1 tests/e2e/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/groq": "^4.0.100",
     "@auth/mongodb-adapter": "^3.11.3",
     "@base-ui/react": "^1.9.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
@@ -23,6 +27,8 @@
     "ai": "^7.1.5",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "fflate": "^0.8.4",
+    "js-yaml": "^5.6.1",
     "lucide-react": "^1.66.0",
     "mongodb": "^7.10.0",
     "next": "^16.4.5",
@@ -42,6 +48,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.4.5",
+    "mongodb-memory-server": "^12.1.0",
     "php-parser": "^3.7.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

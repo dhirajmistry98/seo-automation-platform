@@ -39,6 +39,7 @@ export const FEATURE_TEXT: Record<string, string> = {
   "/dashboard/tools/action-plan": "A short, ordered list of what to fix first.",
   "/dashboard/tools": "All SEO tools in one list.",
   "/dashboard/ai-agents": "Connect SEO Studio to ChatGPT, Claude, Codex or any MCP app, install the skills, and see which apps are connected.",
+  "/dashboard/agent": "Chat with an SEO agent that reads your saved data, uses skills, proposes changes for your approval, and runs browser tests.",
   "/dashboard/wordpress": "Connect the SEO Studio WordPress plugin to manage supported on-page settings.",
   "/dashboard/integrations": "Connect Google, Bing and AI apps, and manage access keys.",
   "/dashboard/account": "Your profile, security, team and data export or deletion.",

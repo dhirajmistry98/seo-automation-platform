@@ -54,6 +54,18 @@ const FIELDS: Record<string, Record<string, Kind>> = {
   remove_rank_tracking_keywords: TRACKER_EDIT,
   run_rank_tracker: { provider: "string", fetchedAt: "string", keywordCount: "number", results: "array" },
   estimate_rank_tracker_cost: { trackedKeywords: "number", frequency: "string", seoStudioFeeUsd: "number", provider: "string", providerFeeEstimateUsd: "number" },
+  list_seo_skills: { skills: "array", note: "string" },
+  get_seo_skill: { name: "string", description: "string", instructions: "string", files: "array", path: "string", content: "string" },
+  run_skill_script: { jobId: "string", status: "string", note: "string" },
+  get_job_status: { job: "object" },
+  get_seo_recommendations: { totalOpenIssues: "number", groups: "number", recommendedMethod: "string", source: "string", recommendations: "array", available: "boolean", note: "string" },
+  get_wordpress_status: { pluginConnected: "boolean", canApplyChanges: "boolean", recommendedMethod: "string", syncedPublishedPosts: "number" },
+  propose_change: { proposal: "object", approvalRequired: "boolean", reviewUrl: "string", note: "string" },
+  list_change_proposals: { proposals: "array" },
+  get_change_proposal: { proposal: "object", mayImplement: "boolean" },
+  record_pull_request: { recorded: "boolean", status: "string" },
+  verify_change: { proposalId: "string", passed: "boolean", checks: "array", checkedAt: "string", status: "string", verification: "object", url: "string", facts: "object", issues: "array", ai: "object" },
+  run_site_tests: { jobId: "string", status: "string", url: "string", suites: "array", baseline: "boolean", note: "string" },
   get_keyword_metrics: { ...PAID, limited: "boolean", metrics: "object" },
 };
 

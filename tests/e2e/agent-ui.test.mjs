@@ -15,6 +15,7 @@ const PORT = 3217;
 const ORIGIN = `http://localhost:${PORT}`;
 const SECRET = "e2e-secret-e2e-secret-e2e-secret-1234";
 const USER = "e2e-user-1";
+const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, fullPage: true }); };
 const apiState = async (name) => (await page.evaluate(() => fetch("/api/agent/skills").then((r) => r.json()))).skills.find((s) => s.name === name)?.enabled;
 let env, server, browser, context, page, logs = "";
 
@@ -62,15 +63,46 @@ test("signed-out visitors are sent to login", async () => {
 
 test("agent page loads for the signed-in user with their site and the four tabs", async () => {
   await page.goto(`${ORIGIN}/dashboard/agent`, { waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: "SEO agent" }).waitFor({ timeout: 90_000 });
+  await page.getByRole("heading", { name: "SEO agent", exact: true }).waitFor({ timeout: 90_000 });
   for (const tab of ["Agent", "Skills", "Changes", "Site tests"]) await page.getByRole("button", { name: tab, exact: true }).waitFor();
   assert.ok(await page.getByText("example.com").first().isVisible());
+  await shot("1-agent");
 });
 
 test("chat without a model key shows a clear error instead of failing silently", async () => {
   await page.getByLabel("Message").fill("What are my top SEO issues?");
   await page.getByRole("button", { name: "Send" }).click();
   await page.getByText(/GROQ|not configured|unavailable|API key/i).first().waitFor({ timeout: 30_000 });
+});
+
+test("agent replies render as Markdown (tables, bold, lists, code) and never as raw symbols or HTML", async () => {
+  const markdown = [
+    "Based on **December 3, 2026** data:", "", "### **Top Search Competitors**", "",
+    "| Competitor Domain | Top Position | Key URLs |", "| :--- | :---: | :--- |",
+    "| **semrush.com** | #1 | `/siteaudit/` (Rank #1)<br>`/position-tracking/` |", "",
+    "- first point", "- second point", "", "<img src=x onerror=\"window.__xss=1\"> [bad](javascript:alert(1)) [ok](https://example.com/page)",
+  ].join("\n");
+  const events = [{ type: "start", skills: ["competitor-analysis"] }, { type: "text", text: markdown }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
+  await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: events }));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByLabel("Message").fill("give me competitor");
+  await page.getByRole("button", { name: "Send" }).click();
+  const bubble = page.locator(".ag-md").last();
+  await bubble.locator("table").waitFor({ timeout: 30_000 });
+  assert.equal(await bubble.locator("th").count(), 3);
+  assert.equal(await bubble.locator("td strong", { hasText: "semrush.com" }).count(), 1);
+  assert.equal(await bubble.locator("li").count(), 2);
+  assert.equal(await bubble.locator("tbody tr").count(), 1, "<br> in a cell must not split the table row");
+  assert.equal(await bubble.locator("ul").evaluate((el) => getComputedStyle(el).listStyleType), "disc");
+  assert.equal(await bubble.locator("h3").count(), 1);
+  const text = await bubble.innerText();
+  assert.ok(!text.includes("**") && !text.includes("###") && !text.includes("| :---") && !text.includes("<br>"), `raw markdown leaked: ${text}`);
+  assert.equal(await bubble.locator("img").count(), 0, "raw HTML must not render");
+  assert.equal(await page.evaluate(() => window.__xss), undefined);
+  assert.equal(await bubble.locator('a[href^="javascript"]').count(), 0);
+  assert.equal(await bubble.locator('a[href="https://example.com/page"]').count(), 1);
+  await shot("0-markdown");
+  await page.unroute("**/api/agent/chat");
 });
 
 test("skills tab lists the 14 built-in SEO skills and manages a custom skill (create, disable, enable, delete)", async () => {
@@ -92,6 +124,7 @@ test("skills tab lists the 14 built-in SEO skills and manages a custom skill (cr
   await card.getByRole("button", { name: "Enable" }).click();
   await card.getByRole("button", { name: "Disable" }).waitFor();
   assert.equal(await apiState("e2e-checklist"), true);
+  await shot("2-skills");
   await card.getByRole("button", { name: "Delete" }).click();
   await card.waitFor({ state: "detached" });
   assert.equal(await apiState("e2e-checklist"), undefined);
@@ -110,6 +143,8 @@ test("skills tab: one-click import of the Anthropic PDF skill from GitHub (real 
 test("changes and site-tests tabs render for the selected website", async () => {
   await page.getByRole("button", { name: "Changes", exact: true }).click();
   await page.getByText("No changes yet.").waitFor({ timeout: 30_000 });
+  await shot("3-changes");
   await page.getByRole("button", { name: "Site tests", exact: true }).click();
   await page.getByText(/responsive|accessibility|regression/i).first().waitFor({ timeout: 30_000 });
+  await shot("4-tests");
 });

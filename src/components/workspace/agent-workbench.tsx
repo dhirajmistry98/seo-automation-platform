@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, MessageSquare, Search, ShieldAlert, Sparkles, TriangleAlert, User, Wand2 } from "lucide-react";
 
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
@@ -11,24 +14,43 @@ type Config = { available: boolean; provider: string; models: { id: string; labe
 
 const post = (url: string, body: unknown, method = "POST") => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const show = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value, null, 1));
-const TABS = [["chat", "Agent"], ["skills", "Skills"], ["changes", "Changes"], ["tests", "Site tests"]] as const;
+const TABS = [["chat", "Agent", MessageSquare], ["skills", "Skills", Layers], ["changes", "Changes", GitPullRequest], ["tests", "Site tests", FlaskConical]] as const;
+const SUGGESTIONS = [
+  { icon: ShieldAlert, text: "Review my open SEO issues and propose fixes" },
+  { icon: Search, text: "Find quick-win keywords from Search Console" },
+  { icon: FileSearch, text: "Check my schema markup" },
+  { icon: Wand2, text: "Write a technical SEO plan for this site" },
+];
 
 export function AgentWorkbench({ websites, initialDomain, initialTab }: { websites: Site[]; initialDomain: string; initialTab: string }) {
   const [tab, setTab] = useState(initialTab);
   const [domain, setDomain] = useState(initialDomain);
   const [config, setConfig] = useState<Config | null>(null);
   useEffect(() => { fetch("/api/agent/config").then((r) => r.json()).then(setConfig).catch(() => undefined); }, []);
-  return <section className="workspace-section">
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
-      {TABS.map(([id, label]) => <button key={id} type="button" className={tab === id ? "workspace-button" : "workspace-button secondary"} onClick={() => setTab(id)}>{label}</button>)}
-      <select aria-label="Website" value={domain} onChange={(e) => setDomain(e.target.value)} style={{ marginLeft: "auto" }}>{websites.length ? websites.map((s) => <option key={s.domain} value={s.domain}>{s.name}</option>) : <option value="">No websites yet</option>}</select>
+  return <section className="workspace-section ag">
+    <div className="ag-bar">
+      <div className="ag-tabs">
+        {TABS.map(([id, label, Icon]) => <button key={id} type="button" className={`ag-tab${tab === id ? " is-active" : ""}`} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><Icon size={15} aria-hidden="true" />{label}</button>)}
+      </div>
+      <label className="ag-site"><Globe size={15} aria-hidden="true" /><select aria-label="Website" value={domain} onChange={(e) => setDomain(e.target.value)}>{websites.length ? websites.map((s) => <option key={s.domain} value={s.domain}>{s.name}</option>) : <option value="">No websites yet</option>}</select></label>
     </div>
-    {config && !config.available && <p role="alert">The AI agent is not configured on this deployment (GROQ_API_KEY).</p>}
+    {config && !config.available && <p role="alert" className="ag-alert is-error"><TriangleAlert size={16} aria-hidden="true" />The AI agent is not configured on this deployment (GROQ_API_KEY).</p>}
     {tab === "chat" && <Chat domain={domain} config={config} />}
     {tab === "skills" && <Skills />}
     {tab === "changes" && <Changes domain={domain} />}
     {tab === "tests" && <Tests domain={domain} config={config} />}
   </section>;
+}
+
+/** Models often put <br> in table cells, which Markdown cannot express: keep a table row on one line and use a newline elsewhere. */
+const cleanBreaks = (text: string) => text.split("\n").map((line) => line.replace(/<br\s*\/?>/gi, line.trimStart().startsWith("|") ? " · " : "\n")).join("\n");
+
+/** Renders the agent's Markdown (tables, lists, code). Raw HTML is never rendered; links open in a new tab. */
+function Markdown({ children }: { children: string }) {
+  return <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
+    a: ({ href, children: label }) => (href && /^https?:\/\//i.test(href) ? <a href={href} target="_blank" rel="noreferrer noopener">{label}</a> : <span>{label}</span>),
+    table: ({ children: rows }) => <div className="ag-table-wrap"><table>{rows}</table></div>,
+  }}>{cleanBreaks(children)}</ReactMarkdown>;
 }
 
 function Chat({ domain, config }: { domain: string; config: Config | null }) {
@@ -40,8 +62,8 @@ function Chat({ domain, config }: { domain: string; config: Config | null }) {
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages]);
 
   const update = (fn: (last: Msg) => Msg) => setMessages((all) => [...all.slice(0, -1), fn(all[all.length - 1])]);
-  async function send() {
-    const message = input.trim();
+  async function send(text?: string) {
+    const message = (text ?? input).trim();
     if (!message || busy) return;
     const history = messages.map(({ role, content }) => ({ role, content })).filter((m) => m.content);
     setMessages((all) => [...all, { role: "user", content: message }, { role: "assistant", content: "", tools: [], approvals: [] }]);
@@ -74,29 +96,41 @@ function Chat({ domain, config }: { domain: string; config: Config | null }) {
     const data = await res.json().catch(() => ({}));
     set(res.ok ? { state: "done", message: "Approved and completed." } : { state: "error", message: data.error || "Failed." });
   }
-  return <div>
-    <div style={{ minHeight: 280, maxHeight: "55vh", overflow: "auto", display: "grid", gap: 12, marginBottom: 12 }} aria-live="polite">
-      {!messages.length && <p>Try: “Review my open SEO issues and propose fixes”, “Find quick-win keywords from Search Console”, or “Check my schema markup”.</p>}
-      {messages.map((m, i) => <div key={i} style={{ justifySelf: m.role === "user" ? "end" : "start", maxWidth: "90%" }}>
-        <strong>{m.role === "user" ? "You" : "Agent"}</strong>
-        {m.skills?.length ? <small> · skills: {m.skills.join(", ")}</small> : null}
-        <div style={{ whiteSpace: "pre-wrap" }}>{m.content || (busy && i === messages.length - 1 ? "Working…" : "")}</div>
-        {m.tools?.length ? <small>Tools used: {[...new Set(m.tools)].join(", ")}</small> : null}
-        {m.approvals?.map((a) => <div key={a.id} className="workspace-card" style={{ padding: 12, marginTop: 8 }}>
-          <strong>Approval needed: {a.tool}</strong>
-          <pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{show(a.args)}</pre>
-          {a.estimatedCostUsd ? <p>Estimated provider cost: ${a.estimatedCostUsd.toFixed(3)} (an estimate)</p> : null}
-          {a.note ? <p>{a.note}</p> : null}
-          {a.state === "pending" && <button type="button" className="workspace-button" onClick={() => approve(i, a.id)}>Approve and run</button>}
-          {a.state === "running" && <span>Running…</span>}{a.message && <span> {a.message}</span>}
-        </div>)}
+  return <div className="ag-chat">
+    <div className="ag-thread" aria-live="polite">
+      {!messages.length && <div className="ag-empty">
+        <span className="ag-empty-icon"><Sparkles size={22} aria-hidden="true" /></span>
+        <h2>Ask your SEO agent</h2>
+        <p>It reads your saved SEO data, picks the right skills and proposes changes. Nothing is published until you approve it.</p>
+        <div className="ag-suggest">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={busy || !domain} onClick={() => void send(text)}><Icon size={16} aria-hidden="true" />{text}</button>)}</div>
+      </div>}
+      {messages.map((m, i) => <div key={i} className={`ag-msg ${m.role === "user" ? "is-user" : "is-assistant"}`}>
+        <span className="ag-avatar" aria-hidden="true">{m.role === "user" ? <User size={16} /> : <Bot size={16} />}</span>
+        <div className="ag-msg-body">
+          <span className="sr-only">{m.role === "user" ? "You" : "Agent"}</span>
+          {m.skills?.length ? <div className="ag-meta">{m.skills.map((name) => <span key={name} className="ag-chip is-accent"><Layers size={11} aria-hidden="true" />{name}</span>)}</div> : null}
+          {(m.content || (busy && i === messages.length - 1)) && <div className={`ag-bubble${m.role === "assistant" && m.content ? " ag-md" : ""}`}>{!m.content ? <span className="ag-typing" role="status">Working<i /><i /><i /></span> : m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}</div>}
+          {m.tools?.length ? <div className="ag-meta" aria-label="Tools used">{[...new Set(m.tools)].map((name) => <span key={name} className="ag-chip"><Cpu size={11} aria-hidden="true" />{name}</span>)}</div> : null}
+          {m.approvals?.map((a) => <div key={a.id} className="workspace-card ag-card ag-approval">
+            <strong>Approval needed: {a.tool}</strong>
+            <pre className="ag-pre">{show(a.args)}</pre>
+            {a.estimatedCostUsd ? <p className="ag-muted">Estimated provider cost: ${a.estimatedCostUsd.toFixed(3)} (an estimate)</p> : null}
+            {a.note ? <p className="ag-muted">{a.note}</p> : null}
+            <div className="ag-actions">
+              {a.state === "pending" && <button type="button" className="ag-btn is-primary is-small" onClick={() => approve(i, a.id)}>Approve and run</button>}
+              {a.state === "running" && <span className="ag-chip">Running…</span>}{a.message && <span className={`ag-chip ${a.state === "error" ? "is-bad" : "is-ok"}`}>{a.message}</span>}
+            </div>
+          </div>)}
+        </div>
       </div>)}
       <div ref={end} />
     </div>
-    <form onSubmit={(e) => { e.preventDefault(); void send(); }} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <textarea aria-label="Message" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={2} maxLength={4000} placeholder="Ask about your website…" style={{ flex: 1, minWidth: 240 }} />
-      {config && <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}><option value="">Default ({config.defaultModel})</option>{config.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>}
-      <button className="workspace-button" disabled={busy || !input.trim() || !domain}>{busy ? "Working…" : "Send"}</button>
+    <form className="ag-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <textarea aria-label="Message" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={2} maxLength={4000} placeholder="Ask about your website…" />
+      <div className="ag-composer-row">
+        {config ? <label className="ag-model"><Cpu size={14} aria-hidden="true" /><select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}><option value="">Default ({config.defaultModel})</option>{config.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label> : <span />}
+        <div className="ag-row" style={{ alignItems: "center" }}><small>Enter to send · Shift+Enter for a new line</small><button className="ag-btn is-primary" disabled={busy || !input.trim() || !domain}>{busy ? "Working…" : <>Send<ArrowUp size={15} aria-hidden="true" /></>}</button></div>
+      </div>
     </form>
   </div>;
 }
@@ -132,24 +166,29 @@ function Skills() {
   }
   const toggle = async (s: Skill) => { await post(`/api/agent/skills/${s.name}`, { enabled: !s.enabled }, "PATCH"); void load(); };
   const remove = async (s: Skill) => { await fetch(`/api/agent/skills/${s.name}`, { method: "DELETE", headers: { "Content-Type": "application/json" } }); void load(); };
-  return <div style={{ display: "grid", gap: 16 }}>
-    <div style={{ display: "grid", gap: 8 }}>
-      <strong>Import skills from GitHub</strong>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><input aria-label="GitHub URL" value={url} onChange={(e) => setUrl(e.target.value)} style={{ flex: 1, minWidth: 260 }} /><button type="button" className="workspace-button" onClick={() => void importUrl()}>Import</button></div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} aria-label="Recommended skills">{RECOMMENDED_SKILLS.map((item) => <button key={item.label} type="button" className="workspace-button" onClick={() => { setUrl(item.url); void importUrl(item.url); }}>{item.label}</button>)}</div>
-      <small>Only public github.com repositories. Skills with no recognised permissive licence (Apache-2.0, MIT, BSD, ISC, CC0) are skipped. Scripts only ever run in the isolated worker.</small>
+  return <div className="ag-stack" style={{ gap: 16 }}>
+    <p className="ag-lead">Skills teach the agent how to do a job: SEO audits, schema, reports, PDF, Word, Excel and more. The agent picks the right ones for each request.</p>
+    <div className="ag-card ag-stack">
+      <h3>Import skills from GitHub</h3>
+      <div className="ag-row"><input className="ag-input" aria-label="GitHub URL" value={url} onChange={(e) => setUrl(e.target.value)} /><button type="button" className="ag-btn is-primary" onClick={() => void importUrl()}>Import</button></div>
+      <div className="ag-row" aria-label="Recommended skills">{RECOMMENDED_SKILLS.map((item) => <button key={item.label} type="button" className="ag-btn is-small" onClick={() => { setUrl(item.url); void importUrl(item.url); }}>{item.label}</button>)}</div>
+      <p className="ag-muted" style={{ margin: 0 }}>Only public github.com repositories. Skills with no recognised permissive licence (Apache-2.0, MIT, BSD, ISC, CC0) are skipped. Scripts only ever run in the isolated worker.</p>
     </div>
-    <details><summary>Create a custom skill</summary><div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-      <input aria-label="Skill name" placeholder="my-skill-name" value={name} onChange={(e) => setName(e.target.value)} />
-      <input aria-label="Description" placeholder="What it does and when to use it" value={description} onChange={(e) => setDescription(e.target.value)} />
-      <textarea aria-label="Instructions" rows={6} placeholder="Instructions (Markdown)" value={body} onChange={(e) => setBody(e.target.value)} />
-      <button type="button" className="workspace-button" onClick={create} disabled={!name || !description || !body}>Create skill</button>
+    <details className="ag-card ag-panel"><summary>Create a custom skill</summary><div className="ag-stack" style={{ marginTop: 12 }}>
+      <input className="ag-input" aria-label="Skill name" placeholder="my-skill-name" value={name} onChange={(e) => setName(e.target.value)} />
+      <input className="ag-input" aria-label="Description" placeholder="What it does and when to use it" value={description} onChange={(e) => setDescription(e.target.value)} />
+      <textarea className="ag-input" aria-label="Instructions" rows={6} placeholder="Instructions (Markdown)" value={body} onChange={(e) => setBody(e.target.value)} />
+      <button type="button" className="ag-btn is-primary" style={{ justifySelf: "start" }} onClick={create} disabled={!name || !description || !body}>Create skill</button>
     </div></details>
-    {note && <p role="status">{note}</p>}
-    <div style={{ display: "grid", gap: 8 }}>{skills.map((s) => <div key={s.name} className="workspace-card" style={{ padding: 12, display: "flex", gap: 12, alignItems: "start", flexWrap: "wrap" }}>
-      <div style={{ flex: 1, minWidth: 220 }}><strong>{s.name}</strong> <small>{s.origin === "builtin" ? "built-in" : "yours"}{s.license ? ` · ${s.license}` : ""}{s.scripts.length ? ` · ${s.scripts.length} script(s)` : ""}</small><div>{s.description}</div></div>
-      <button type="button" className="workspace-button secondary" onClick={() => toggle(s)}>{s.enabled ? "Disable" : "Enable"}</button>
-      {s.origin === "user" && <button type="button" className="workspace-button secondary" onClick={() => remove(s)}>Delete</button>}
+    {note && <p role="status" className="ag-note">{note}</p>}
+    <div className="ag-grid">{skills.map((s) => <div key={s.name} className={`workspace-card ag-card ag-skill${s.enabled ? "" : " is-off"}`}>
+      <header><h3>{s.name}</h3><span className={`ag-chip${s.origin === "builtin" ? " is-accent" : ""}`}>{s.origin === "builtin" ? "built-in" : "yours"}</span></header>
+      <p>{s.description}</p>
+      <div className="ag-meta">{s.license && s.license !== "unspecified" ? <span className="ag-chip">{s.license}</span> : null}{s.scripts.length ? <span className="ag-chip">{s.scripts.length} script(s)</span> : null}{!s.enabled ? <span className="ag-chip is-bad">disabled</span> : null}</div>
+      <div className="ag-actions">
+        <button type="button" className="ag-btn is-small" onClick={() => toggle(s)}>{s.enabled ? "Disable" : "Enable"}</button>
+        {s.origin === "user" && <button type="button" className="ag-btn is-small is-danger" onClick={() => remove(s)}>Delete</button>}
+      </div>
     </div>)}</div>
   </div>;
 }
@@ -165,29 +204,30 @@ function Changes({ domain }: { domain: string }) {
     const res = await post(`/api/agent/proposals/${id}`, { domain, action }); const d = await res.json();
     setNote(res.ok ? `Done: ${action}.` : d.error); void load(); if (open?.proposalId === id) void view(id);
   }
-  return <div style={{ display: "grid", gap: 12 }}>
-    <p>Every change the agent or an AI app suggests waits here. Review the before and after, then approve. WordPress changes are applied by SEO Studio and can be rolled back; code changes are implemented by your coding agent in a pull request.</p>
-    {note && <p role="status">{note}</p>}
-    {!items.length && <p>No changes yet.</p>}
-    {items.map((p) => <div key={p.proposalId} className="workspace-card" style={{ padding: 12 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}><strong>{p.kind}</strong><small>{p.method} · {p.status}{p.verification ? (p.verification.passed ? " · verified" : " · check failed") : ""}</small>
-        <button type="button" className="workspace-button secondary" onClick={() => view(p.proposalId)} style={{ marginLeft: "auto" }}>Preview</button></div>
-      <div>{p.rationale}</div>{p.failure && <div role="alert">{p.failure}</div>}{p.pullRequestUrl && <a href={p.pullRequestUrl} target="_blank" rel="noreferrer">Pull request</a>}
-      <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-        {p.status === "proposed" && <><button type="button" className="workspace-button" onClick={() => act(p.proposalId, "approve")}>Approve</button><button type="button" className="workspace-button secondary" onClick={() => act(p.proposalId, "reject")}>Reject</button></>}
-        {p.status === "approved" && p.method === "wordpress" && <button type="button" className="workspace-button" onClick={() => act(p.proposalId, "apply")}>Apply to WordPress</button>}
-        {p.status === "approved" && p.method === "code" && <small>Approved. Ask your coding agent (Claude Code, Cursor…) to implement it with the SEO Studio connection.</small>}
-        {["applied", "verified"].includes(p.status) && p.method === "wordpress" && <button type="button" className="workspace-button secondary" onClick={() => act(p.proposalId, "rollback")}>Roll back</button>}
-        {p.status === "failed" && <button type="button" className="workspace-button secondary" onClick={() => act(p.proposalId, "approve")}>Approve again</button>}
+  const tone = (status: string) => (["applied", "verified"].includes(status) ? "is-ok" : ["failed", "rejected"].includes(status) ? "is-bad" : "is-accent");
+  return <div className="ag-stack" style={{ gap: 14 }}>
+    <p className="ag-lead">Every change the agent or an AI app suggests waits here. Review the before and after, then approve. WordPress changes are applied by SEO Studio and can be rolled back; code changes are implemented by your coding agent in a pull request.</p>
+    {note && <p role="status" className="ag-note">{note}</p>}
+    {!items.length && <div className="ag-empty-card"><GitPullRequest size={26} aria-hidden="true" /><strong>No changes yet.</strong><span>Ask the agent to propose a fix and it will appear here for your approval.</span></div>}
+    {items.map((p) => <div key={p.proposalId} className="workspace-card ag-card ag-change ag-stack">
+      <header><h3>{p.kind}</h3><span className={`ag-chip ${tone(p.status)}`}>{p.status}</span><span className="ag-chip">{p.method}</span>{p.verification ? <span className={`ag-chip ${p.verification.passed ? "is-ok" : "is-bad"}`}>{p.verification.passed ? "verified" : "check failed"}</span> : null}
+        <button type="button" className="ag-btn is-small" onClick={() => view(p.proposalId)} style={{ marginLeft: "auto" }}>Preview</button></header>
+      <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>{p.rationale}</div>{p.failure && <div role="alert" className="ag-alert is-error">{p.failure}</div>}{p.pullRequestUrl && <a href={p.pullRequestUrl} target="_blank" rel="noreferrer" className="ag-chip is-accent" style={{ justifySelf: "start" }}>Pull request</a>}
+      <div className="ag-actions">
+        {p.status === "proposed" && <><button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "approve")}>Approve</button><button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "reject")}>Reject</button></>}
+        {p.status === "approved" && p.method === "wordpress" && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}>Apply to WordPress</button>}
+        {p.status === "approved" && p.method === "code" && <span className="ag-muted">Approved. Ask your coding agent (Claude Code, Cursor…) to implement it with the SEO Studio connection.</span>}
+        {["applied", "verified"].includes(p.status) && p.method === "wordpress" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "rollback")}>Roll back</button>}
+        {p.status === "failed" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "approve")}>Approve again</button>}
       </div>
     </div>)}
-    {open && <div className="workspace-card" style={{ padding: 12 }}>
-      <strong>Preview: {open.kind}</strong>{open.target?.url && <div><small>{open.target.url}</small></div>}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12, marginTop: 8 }}>
-        <div><small>Before</small><pre style={{ whiteSpace: "pre-wrap", fontSize: 12, maxHeight: 260, overflow: "auto" }}>{show(open.before ?? "(not captured)")}</pre></div>
-        <div><small>After</small><pre style={{ whiteSpace: "pre-wrap", fontSize: 12, maxHeight: 260, overflow: "auto" }}>{show(open.after)}</pre></div>
+    {open && <div className="workspace-card ag-card">
+      <h3>Preview: {open.kind}</h3>{open.target?.url && <div className="ag-muted">{open.target.url}</div>}
+      <div className="ag-compare">
+        <div><h4>Before</h4><pre className="ag-pre">{show(open.before ?? "(not captured)")}</pre></div>
+        <div><h4>After</h4><pre className="ag-pre">{show(open.after)}</pre></div>
       </div>
-      {open.instructions && <><small>Instructions for the coding agent</small><pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{open.instructions}</pre></>}
+      {open.instructions && <><h4 style={{ margin: "14px 0 0" }} className="ag-muted">Instructions for the coding agent</h4><pre className="ag-pre">{open.instructions}</pre></>}
     </div>}
   </div>;
 }
@@ -208,15 +248,18 @@ function Tests({ domain, config }: { domain: string; config: Config | null }) {
     const res = await post("/api/agent/site-tests", { domain, url: url || undefined, suites }); const d = await res.json();
     if (res.ok) setJobId(d.jobId); else setNote(d.error);
   }
-  return <div style={{ display: "grid", gap: 12 }}>
-    {config && !config.worker && <p role="alert">Browser tests need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET). See docs/AI-AGENT.md.</p>}
-    <input aria-label="Page URL" placeholder={`https://${domain || "your-site.com"}/ (blank = home page)`} value={url} onChange={(e) => setUrl(e.target.value)} />
-    <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(config?.siteTestSuites ?? []).map((s) => <label key={s}><input type="checkbox" checked={suites.includes(s)} onChange={(e) => setSuites(e.target.checked ? [...suites, s] : suites.filter((x) => x !== s))} /> {s}</label>)}</div>
-    <div><button type="button" className="workspace-button" onClick={run} disabled={!domain || !suites.length}>Run tests</button></div>
-    {note && <p role="alert">{note}</p>}
-    {job && <div className="workspace-card" style={{ padding: 12 }}>
-      <strong>Status: {job.status}</strong>{job.error && <p role="alert">{job.error}</p>}
-      {job.result?.summary && <p>{job.result.passed ? "All suites passed." : "Some suites found problems."}</p>}
+  return <div className="ag-stack" style={{ gap: 14 }}>
+    <p className="ag-lead">Run automated browser tests on one page: SEO checks, responsive layout, broken links, accessibility, JavaScript errors, performance and regression against the last run.</p>
+    {config && !config.worker && <p role="alert" className="ag-alert"><TriangleAlert size={16} aria-hidden="true" />Browser tests need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET). See docs/AI-AGENT.md.</p>}
+    <div className="ag-card ag-stack">
+      <input className="ag-input" aria-label="Page URL" placeholder={`https://${domain || "your-site.com"}/ (blank = home page)`} value={url} onChange={(e) => setUrl(e.target.value)} />
+      <div className="ag-suites">{(config?.siteTestSuites ?? []).map((s) => <label key={s}><input type="checkbox" checked={suites.includes(s)} onChange={(e) => setSuites(e.target.checked ? [...suites, s] : suites.filter((x) => x !== s))} />{s}</label>)}</div>
+      <div><button type="button" className="ag-btn is-primary" onClick={run} disabled={!domain || !suites.length}>Run tests</button></div>
+    </div>
+    {note && <p role="alert" className="ag-alert is-error">{note}</p>}
+    {job && <div className="workspace-card ag-card ag-results">
+      <div className="ag-row" style={{ alignItems: "center" }}><h3>Status</h3><span className={`ag-chip ${job.status === "succeeded" ? "is-ok" : job.status === "failed" ? "is-bad" : "is-accent"}`}>{job.status}</span>{job.result?.summary && <span className={`ag-chip ${job.result.passed ? "is-ok" : "is-bad"}`}>{job.result.passed ? "All suites passed." : "Some suites found problems."}</span>}</div>
+      {job.error && <p role="alert" className="ag-alert is-error">{job.error}</p>}
       {Object.entries(job.result?.suites ?? {}).map(([name, s]) => <details key={name} open={s.findings.some((f) => f.severity !== "info")}><summary><strong>{name}</strong> — {job.result?.summary?.[name]?.errors ?? 0} errors, {job.result?.summary?.[name]?.warnings ?? 0} warnings</summary><ul>{s.findings.map((f, i) => <li key={i}>{f.severity}: {f.message}{f.detail ? ` (${show(f.detail)})` : ""}</li>)}{!s.findings.length && <li>No problems found.</li>}</ul></details>)}
       {job.files?.map((f) => <div key={f.name}><a href={`/api/agent/jobs/${jobId}/files/${encodeURIComponent(f.name)}`}>{f.name}</a></div>)}
     </div>}

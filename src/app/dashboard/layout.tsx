@@ -33,6 +33,7 @@ import "./styles/14-fixes.css";
 import "./styles/15-ai-connections.css";
 import "./styles/16-local-reviews.css";
 import "./styles/17-data-tables.css";
+import "./styles/18-agent.css";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SignupEvent } from "@/components/analytics/signup-event";
 import { isNewAccount } from "@/lib/analytics-events";

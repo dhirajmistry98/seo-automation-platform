@@ -82,7 +82,7 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
     "| **semrush.com** | #1 | `/siteaudit/` (Rank #1)<br>`/position-tracking/` |", "",
     "- first point", "- second point", "", "<img src=x onerror=\"window.__xss=1\"> [bad](javascript:alert(1)) [ok](https://example.com/page)",
   ].join("\n");
-  const events = [{ type: "start", skills: ["competitor-analysis"] }, { type: "text", text: markdown }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
+  const events = [{ type: "start", skills: ["competitor-analysis"] }, { type: "tool", name: "propose_change" }, { type: "text", text: markdown }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
   await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: events }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByLabel("Message").fill("give me competitor");
@@ -102,6 +102,22 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
   assert.equal(await bubble.locator('a[href^="javascript"]').count(), 0);
   assert.equal(await bubble.locator('a[href="https://example.com/page"]').count(), 1);
   await shot("0-markdown");
+  // "Review changes" opens the Changes tab, and the conversation is still there when coming back
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await page.getByText("No changes yet.").waitFor();
+  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  await bubble.locator("table").waitFor();
+  // follow-up actions: a click sends a ready-made prompt to the agent
+  const sent = [];
+  await page.unroute("**/api/agent/chat");
+  await page.route("**/api/agent/chat", async (route) => { sent.push(JSON.parse(route.request().postData()).message); await route.fulfill({ status: 200, contentType: "application/x-ndjson", body: JSON.stringify({ type: "text", text: "Done." }) + "\n" }); });
+  await page.getByRole("button", { name: "Fix these issues" }).click();
+  await page.getByText("Done.").waitFor();
+  assert.match(sent[0], /Propose fixes for the issues above/);
+  assert.equal(await page.getByRole("button", { name: "Review changes" }).count(), 0, "only the last reply shows actions, and only when it proposed a change");
+  await page.getByRole("button", { name: "Verify results" }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".ag-bubble").length >= 6);
+  assert.match(sent[1], /Verify the changes/);
   await page.unroute("**/api/agent/chat");
 });
 

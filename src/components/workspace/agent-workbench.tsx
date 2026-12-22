@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, MessageSquare, Search, ShieldAlert, Sparkles, TriangleAlert, User, Wand2 } from "lucide-react";
+import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Search, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench } from "lucide-react";
 
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
-type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[] };
+type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean };
 type Skill = { name: string; description: string; origin: "builtin" | "user"; enabled: boolean; license?: string; scripts: string[] };
 type Proposal = { proposalId: string; kind: string; method: string; status: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
 type Config = { available: boolean; provider: string; models: { id: string; label: string }[]; defaultModel: string; worker: boolean; siteTestSuites: string[] };
@@ -35,7 +35,7 @@ export function AgentWorkbench({ websites, initialDomain, initialTab }: { websit
       <label className="ag-site"><Globe size={15} aria-hidden="true" /><select aria-label="Website" value={domain} onChange={(e) => setDomain(e.target.value)}>{websites.length ? websites.map((s) => <option key={s.domain} value={s.domain}>{s.name}</option>) : <option value="">No websites yet</option>}</select></label>
     </div>
     {config && !config.available && <p role="alert" className="ag-alert is-error"><TriangleAlert size={16} aria-hidden="true" />The AI agent is not configured on this deployment (GROQ_API_KEY).</p>}
-    {tab === "chat" && <Chat domain={domain} config={config} />}
+    <div hidden={tab !== "chat"}><Chat domain={domain} config={config} openChanges={() => setTab("changes")} /></div>
     {tab === "skills" && <Skills />}
     {tab === "changes" && <Changes domain={domain} />}
     {tab === "tests" && <Tests domain={domain} config={config} />}
@@ -53,7 +53,13 @@ function Markdown({ children }: { children: string }) {
   }}>{cleanBreaks(children)}</ReactMarkdown>;
 }
 
-function Chat({ domain, config }: { domain: string; config: Config | null }) {
+const FOLLOW_UPS = [
+  { icon: Wrench, label: "Fix these issues", prompt: "Propose fixes for the issues above. Create one change proposal for each fix so I can review the before and after and approve it." },
+  { icon: ListChecks, label: "Step-by-step plan", prompt: "Turn the findings above into a prioritised implementation plan: what to do first, the evidence, the expected impact and how to verify each step." },
+  { icon: ShieldCheck, label: "Verify results", prompt: "Verify the changes that were applied on the live site and tell me what passed, what failed and what is still open." },
+];
+
+function Chat({ domain, config, openChanges }: { domain: string; config: Config | null; openChanges: () => void }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +76,7 @@ function Chat({ domain, config }: { domain: string; config: Config | null }) {
     setInput(""); setBusy(true);
     try {
       const res = await post("/api/agent/chat", { message, domain, history, model: model || undefined });
-      if (!res.ok || !res.body) { const e = await res.json().catch(() => ({})); update((m) => ({ ...m, content: e.error || "The agent is unavailable." })); return; }
+      if (!res.ok || !res.body) { const e = await res.json().catch(() => ({})); update((m) => ({ ...m, failed: true, content: e.error || "The agent is unavailable." })); return; }
       const reader = res.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
       for (;;) {
         const { done, value } = await reader.read(); if (done) break;
@@ -83,10 +89,10 @@ function Chat({ domain, config }: { domain: string; config: Config | null }) {
           else if (ev.type === "text") update((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), ev.name] }));
           else if (ev.type === "approval") update((m) => ({ ...m, approvals: [...(m.approvals ?? []), { ...ev, state: "pending" }] }));
-          else if (ev.type === "error") update((m) => ({ ...m, content: `${m.content}\n${ev.message}`.trim() }));
+          else if (ev.type === "error") update((m) => ({ ...m, failed: true, content: `${m.content}\n${ev.message}`.trim() }));
         }
       }
-    } catch { update((m) => ({ ...m, content: m.content || "The connection was interrupted." })); }
+    } catch { update((m) => ({ ...m, failed: true, content: m.content || "The connection was interrupted." })); }
     finally { setBusy(false); }
   }
   async function approve(mi: number, id: string) {
@@ -111,6 +117,10 @@ function Chat({ domain, config }: { domain: string; config: Config | null }) {
           {m.skills?.length ? <div className="ag-meta">{m.skills.map((name) => <span key={name} className="ag-chip is-accent"><Layers size={11} aria-hidden="true" />{name}</span>)}</div> : null}
           {(m.content || (busy && i === messages.length - 1)) && <div className={`ag-bubble${m.role === "assistant" && m.content ? " ag-md" : ""}`}>{!m.content ? <span className="ag-typing" role="status">Working<i /><i /><i /></span> : m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}</div>}
           {m.tools?.length ? <div className="ag-meta" aria-label="Tools used">{[...new Set(m.tools)].map((name) => <span key={name} className="ag-chip"><Cpu size={11} aria-hidden="true" />{name}</span>)}</div> : null}
+          {i === messages.length - 1 && m.role === "assistant" && m.content && !m.failed && !busy && <div className="ag-follow" aria-label="Next steps">
+            {m.tools?.includes("propose_change") && <button type="button" className="ag-btn is-primary is-small" onClick={openChanges}><GitPullRequest size={14} aria-hidden="true" />Review changes</button>}
+            {FOLLOW_UPS.map(({ icon: Icon, label, prompt }) => <button key={label} type="button" className="ag-btn is-small" disabled={!domain} onClick={() => void send(prompt)}><Icon size={14} aria-hidden="true" />{label}</button>)}
+          </div>}
           {m.approvals?.map((a) => <div key={a.id} className="workspace-card ag-card ag-approval">
             <strong>Approval needed: {a.tool}</strong>
             <pre className="ag-pre">{show(a.args)}</pre>

@@ -840,6 +840,32 @@
         "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
       }
     },
+    "list_wordpress_content": {
+      "annotations": {
+        "title": "List synced WordPress pages and posts",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and the website's own connected WordPress plugin; it never contacts an unrelated provider.",
+        "destructive_justification": "Does not delete anything or change website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "read_wordpress_post": {
+      "annotations": {
+        "title": "Read a WordPress post's content",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads only the signed-in account data allowed for this website.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and the website's own connected WordPress plugin; it never contacts an unrelated provider.",
+        "destructive_justification": "Does not delete anything or change website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
     "find_repo_files": {
       "annotations": {
         "title": "Find files in the connected GitHub repository",

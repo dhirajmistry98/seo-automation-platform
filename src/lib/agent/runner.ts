@@ -36,12 +36,21 @@ const proposalIds = (name: string, result: unknown) => {
   return [];
 };
 
+/** Fixes the agent tried to record but SEO Studio refused, with the reason, so the chat can show them instead of staying silent. */
+export function rejectedChanges(name: string, result: unknown, args: Json) {
+  if (name !== "propose_changes") return [] as { url?: string; error: string }[];
+  const results = ((result as Json | null)?.results as Json[] | undefined) ?? [];
+  const sent = Array.isArray(args.changes) ? (args.changes as Json[]) : [];
+  return results.flatMap((item, index) => (item.ok ? [] : [{ url: ((sent[index]?.target as Json | undefined)?.url as string | undefined), error: String(item.error ?? "Could not record this change.").slice(0, 200) }]));
+}
+
 export type AgentEvent =
   | { type: "start"; model: string; provider: string; skills: string[] }
   | { type: "text"; text: string }
   | { type: "tool"; name: string; args: unknown }
   | { type: "result"; name: string; ok: boolean; summary: string }
   | { type: "proposals"; items: ProposalCard[] }
+  | { type: "rejected"; items: { url?: string; error: string }[] }
   | { type: "approval"; id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string }
   | { type: "error"; message: string }
   | { type: "done" };
@@ -88,9 +97,9 @@ export async function runApproval(db: Db, userId: string, approvalId: string) {
   return { tool: doc.tool as string, result };
 }
 
-function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false, github = false): ToolSet {
+function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false, github = false, wordpress = false): ToolSet {
   const tools: ToolSet = {};
-  for (const def of routeTools(message, TOOLS, 22, { prefetched, github })) {
+  for (const def of routeTools(message, TOOLS, 22, { prefetched, github, wordpress })) {
     tools[def.name] = tool({
       description: brief(def.description),
       inputSchema: jsonSchema<Json>(slimSchema(modelSchema(def.inputSchema as Json)) as never),
@@ -101,10 +110,13 @@ function buildTools(db: Db, userId: string, message: string, emit: (event: Agent
           emit({ type: "result", name: def.name, ok: true, summary: JSON.stringify(result).slice(0, 160) });
           const ids = proposalIds(def.name, result);
           if (ids.length) emit({ type: "proposals", items: await proposalCards(db, userId, ids) });
+          const rejected = rejectedChanges(def.name, result, args);
+          if (rejected.length) emit({ type: "rejected", items: rejected });
           return truncateResult(result);
         } catch (error) {
           const message = error instanceof Error ? error.message : "The tool failed.";
           emit({ type: "result", name: def.name, ok: false, summary: message.slice(0, 160) });
+          if (def.name === "propose_change" || def.name === "propose_changes") emit({ type: "rejected", items: [{ error: message.slice(0, 200) }] });
           return { error: message };
         }
       },
@@ -133,7 +145,7 @@ export async function runAgent({ db, userId, domain, message, history, model: re
   emit({ type: "start", model: chosen.id, provider: chosen.provider, skills: skillsUsed });
   const messages: ModelMessage[] = [...trimHistory(history).map((turn) => ({ role: turn.role, content: turn.content }) as ModelMessage), { role: "user", content: message }];
   let answer = "";
-  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site)), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
+  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site), site?.integrations.wordpress === "connected" && (!recommendations || /"kind":"(heading|content|internal_link|alt_text)"/.test(recommendations))), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
   for await (const part of result.fullStream) {
     const p = part as { type: string; text?: string; delta?: string; error?: unknown };
     if (p.type === "text-delta") { const chunk = p.text ?? p.delta ?? ""; answer += chunk; emit({ type: "text", text: chunk }); }

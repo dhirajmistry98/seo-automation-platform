@@ -408,7 +408,7 @@ const runScripted = (steps, message = FIX_MESSAGE) => {
   return runAgent({ db: env.db, userId: "user-1", domain: "example.com", message, history: [], languageModel: model, emit: (e) => events.push(e) }).then((out) => ({ out, events, model }));
 };
 
-test("agent budget: a fix request sends the model a small prompt, 3 tools and a small output reserve", async () => {
+test("agent budget: a fix request sends the model a small prompt, 3-5 tools and a small output reserve", async () => {
   await seedIssues();
   assert.ok(isFixIntent(FIX_MESSAGE) && isFixIntent("resolve all my issues") && !isFixIntent("compare my keywords with competitors"));
   const names = routeTools(FIX_MESSAGE, TOOLS, 22, { prefetched: true }).map((t) => t.name);
@@ -420,7 +420,32 @@ test("agent budget: a fix request sends the model a small prompt, 3 tools and a 
   const size = JSON.stringify(sent.prompt).length + JSON.stringify(sent.tools).length;
   assert.ok(size < 11_000, `prompt + tools should be about 2,500 tokens, got ${size} characters`);
   assert.equal(sent.maxOutputTokens, 1500);
-  assert.equal(sent.tools.length, 3);
+  assert.equal(sent.tools.length, 5, "3 fix tools + the 2 WordPress read tools, because the saved issues include a heading fix on a connected WordPress site");
+});
+
+test("agent: rejected fixes are reported with their reason, and WordPress read tools are offered only when body edits are needed", async () => {
+  const { rejectedChanges } = await import("../../src/lib/agent/runner.ts");
+  const out = rejectedChanges("propose_changes", { results: [{ ok: true, proposalId: "a" }, { ok: false, error: "This page is not in the synced WordPress content." }] }, { changes: [{ target: { url: "https://example.com/a" } }, { target: { url: "https://example.com/b" } }] });
+  assert.deepEqual(out, [{ url: "https://example.com/b", error: "This page is not in the synced WordPress content." }]);
+  assert.deepEqual(routeTools(FIX_MESSAGE, TOOLS, 22, { prefetched: true, wordpress: true }).map((t) => t.name).sort(), ["get_seo_skill", "list_wordpress_content", "propose_changes", "read_wordpress_post", "verify_change"]);
+  await seedIssues();
+  const list = await call("list_wordpress_content", { domain: "example.com" });
+  assert.ok(list.total >= 1 && list.items[0].postId, "synced posts are listed with their post id");
+});
+
+test("agent: pages that already have a proposal are skipped and the rest are reported, so big sites are fixed in batches", async () => {
+  await seedIssues(240);
+  const first = await call("get_seo_recommendations", { domain: "example.com", detail: "brief", severity: "warning" });
+  const group = first.recommendations[0];
+  assert.ok(group.stillToDo > 3 && first.moreAfterThisBatch > 0, "more pages remain than one batch covers");
+  const taken = group.examples.map((e) => e.url);
+  const s = await site();
+  await env.db.collection("agent_change_proposals").insertMany(taken.map((url) => ({ organizationId: s.organizationId, websiteDomain: "example.com", issueRuleId: group.ruleId, status: "proposed", target: { url } })));
+  const second = await call("get_seo_recommendations", { domain: "example.com", detail: "brief", severity: "warning" });
+  const again = second.recommendations.find((r) => r.ruleId === group.ruleId);
+  assert.equal(again.stillToDo, group.stillToDo - taken.length);
+  assert.ok(again.examples.every((e) => !taken.includes(e.url)), "already-proposed pages are not offered again");
+  await env.db.collection("agent_change_proposals").deleteMany({ websiteDomain: "example.com" });
 });
 
 test("agent: saved recommendations are prefetched into the prompt with postId and current value; manual items are marked", async () => {
@@ -434,7 +459,7 @@ test("agent: saved recommendations are prefetched into the prompt with postId an
   assert.equal(notices.recommendations.find((r) => r.ruleId === "custom.unknown_rule").method, "manual");
   assert.equal(events.find((e) => e.type === "tool").name, "get_seo_recommendations", "the prefetch is shown as a tool call");
   const brief = await call("get_seo_recommendations", { domain: "example.com", detail: "brief" });
-  assert.ok(brief.recommendations.length <= 5 && brief.recommendations.every((r) => r.examples.length <= 2));
+  assert.ok(brief.recommendations.length <= 5 && brief.recommendations.every((r) => r.examples.length <= 3) && brief.recommendations.reduce((n, r) => n + r.examples.length, 0) <= 10);
   assert.equal(brief.recommendations.find((r) => r.ruleId === "metadata.title_missing").method, "wordpress");
   const full = await call("get_seo_recommendations", { domain: "example.com" });
   assert.ok(full.recommendations[0].implementation, "external MCP clients still get the full form by default");

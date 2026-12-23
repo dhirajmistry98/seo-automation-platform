@@ -13,7 +13,7 @@ import { SITE_TEST_SUITES, type SiteTestSuite } from "./tool-defs";
 import { enqueueJob, ensureJobIndexes, getJob, siteTestPayload, skillScriptPayload, workerConfigured } from "./jobs";
 import { createProposal, getProposal, getProposalDoc, listProposals, pageKey, postsByUrl, recordPullRequest, recordVerification, type Site } from "./proposals";
 import { verifyLivePage, hostMatches } from "./verify";
-import { wordpressReady } from "./wordpress";
+import { wordpressReady, wpRequest } from "./wordpress";
 import { excerpt, findRepoFiles, getConnection, readRepoFile, GithubError } from "./github";
 import { resolutionStatus } from "./resolution";
 import { normalizeUrl } from "@/lib/seo/page-check";
@@ -102,27 +102,41 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
       groups.set(issue.ruleId, group);
     }
     const wordpress = wordpressReady(site);
-    const sorted = [...groups.values()].sort((a, b) => order[a.severity] - order[b.severity] || b.urls.length - a.urls.length).slice(0, args.detail === "brief" ? Math.min(limit, 5) : limit);
+    const sorted = [...groups.values()].sort((a, b) => order[a.severity] - order[b.severity] || b.urls.length - a.urls.length);
+    if (args.detail !== "brief") sorted.splice(limit);
     if (args.detail === "brief") {
       // Compact form for the in-app agent: what is wrong, where, the postId and current value of example pages, and what to do.
       if (!issues.length) return { domain: site.domain, available: false, note: "No open issues are saved. Start a re-audit from SEO Studio, or the site has no open issues.", recommendedMethod: wordpress ? "wordpress" : "code" };
       const metaKey: Record<string, string> = { meta_title: "title", meta_description: "description", canonical: "canonical", robots: "robots" };
-      // Look at up to 12 pages per group and show the ones that exist in the WordPress sync first: those can be fixed live.
-      const posts = wordpress ? await postsByUrl(db, site, sorted.flatMap((group) => group.urls.slice(0, 12))) : new Map();
+      // Pages that already have a proposal (waiting, approved, applied or verified) are skipped, so repeating "resolve all issues" moves on to the next pages instead of proposing the same ones again.
+      const handled = new Map<string, Set<string>>();
+      const done = await db.collection("agent_change_proposals").find({ organizationId: site.organizationId, websiteDomain: site.domain, status: { $in: ["proposed", "approved", "pr_open", "applied", "verified"] }, issueRuleId: { $in: sorted.map((group) => group.ruleId) } }, { projection: { issueRuleId: 1, "target.url": 1 } }).limit(5000).toArray();
+      for (const row of done) { const key = pageKey(String(row.target?.url ?? "")); if (key) (handled.get(String(row.issueRuleId)) ?? handled.set(String(row.issueRuleId), new Set()).get(String(row.issueRuleId))!).add(key); }
+      const todo = new Map(sorted.map((group) => [group.ruleId, [...new Map(group.urls.map((url) => [pageKey(url) || url, url])).entries()].filter(([key]) => !handled.get(group.ruleId)?.has(key)).map(([, url]) => url)]));
+      // Issue groups whose pages all have a proposal drop out, so the next batch reaches the next issue.
+      const open = sorted.filter((group) => (todo.get(group.ruleId)?.length ?? 0) > 0);
+      if (!open.length) return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, allHaveProposals: true, recommendedMethod: wordpress ? "wordpress" : "code", note: "Every open issue already has a proposed or applied fix. Approve and apply them, then re-audit." };
+      sorted.splice(0, sorted.length, ...open.slice(0, Math.min(limit, 5)));
+      // Look at up to 40 open pages per group and show the ones that exist in the WordPress sync first: those can be fixed live.
+      const posts = wordpress ? await postsByUrl(db, site, sorted.flatMap((group) => (todo.get(group.ruleId) ?? []).slice(0, 40))) : new Map();
+      let budget = 10; // propose_changes takes at most 10 fixes, so never hand the model more pages than it can record.
       const compact = sorted.map((group) => {
         const guide = guideFor(group.ruleId);
         const postLevel = Boolean(guide.kind && (guide.kind in metaKey || ["schema", "content", "heading", "internal_link", "alt_text"].includes(guide.kind)));
-        const ranked = [...group.urls.slice(0, 12)].sort((a, b) => Number(posts.has(pageKey(b))) - Number(posts.has(pageKey(a))));
-        const examples = ranked.slice(0, 2).map((url) => {
+        const pending = todo.get(group.ruleId) ?? [];
+        const ranked = [...pending.slice(0, 40)].sort((a, b) => Number(posts.has(pageKey(b))) - Number(posts.has(pageKey(a))));
+        const examples = ranked.slice(0, Math.min(3, budget)).map((url) => {
           const post = posts.get(pageKey(url));
           const evidence = group.evidence.find((item) => item.url === url)?.detail.slice(0, 90);
           const current = post && guide.kind && metaKey[guide.kind] ? { current: String((post.meta as Record<string, unknown> | undefined)?.[metaKey[guide.kind]] ?? "").slice(0, 160) } : {};
           return { url, ...(post ? { postId: post.wordpressPostId, postTitle: String(post.title ?? "").slice(0, 80), ...current } : {}), ...(evidence ? { evidence } : {}) };
         });
+        budget -= examples.length;
         const method = !guide.kind ? "manual" : wordpress && (!postLevel || examples.some((item) => "postId" in item)) ? "wordpress" : "code";
-        return { ruleId: group.ruleId, title: group.title, severity: group.severity, pages: group.urls.length, kind: guide.kind ?? null, method, fix: (wordpress ? guide.wordpress : guide.code).slice(0, 120), examples };
+        return { ruleId: group.ruleId, title: group.title, severity: group.severity, pages: group.urls.length, stillToDo: pending.length, kind: guide.kind ?? null, method, fix: (wordpress ? guide.wordpress : guide.code).slice(0, 120), examples };
       });
-      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact };
+      const remaining = compact.reduce((sum, group) => sum + Math.max(0, group.stillToDo - group.examples.length), 0);
+      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact, ...(remaining > 0 ? { moreAfterThisBatch: remaining, note: `This batch covers up to 10 pages. ${remaining} more pages still need a fix: tell the user to ask "resolve more issues" after approving this batch.` } : {}) };
     }
     const items = sorted.map((group) => {
       const guide = guideFor(group.ruleId);
@@ -135,6 +149,29 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
   if (name === "get_resolution_status") {
     const site = await siteFor(ctx, args, "reports.read");
     return await resolutionStatus(db, site);
+  }
+
+  if (name === "list_wordpress_content") {
+    const site = await siteFor(ctx, args, "reports.read");
+    const terms = text(args.query, 200).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6);
+    const filter: Record<string, unknown> = { organizationId: site.organizationId, websiteDomain: site.domain, status: "publish" };
+    if (terms.length) filter.$and = terms.map((term) => ({ $or: [{ url: { $regex: term.replace(/[^a-z0-9]/g, ""), $options: "i" } }, { title: { $regex: term.replace(/[^a-z0-9]/g, ""), $options: "i" } }] }));
+    const max = Math.max(1, Math.min(30, Number.isInteger(args.limit) ? Number(args.limit) : 15));
+    const [rows, total] = await Promise.all([db.collection("wordpress_content").find(filter, { projection: { _id: 0, wordpressPostId: 1, url: 1, title: 1, postType: 1, meta: 1 } }).limit(max).toArray(), db.collection("wordpress_content").countDocuments({ organizationId: site.organizationId, websiteDomain: site.domain, status: "publish" })]);
+    if (!total) return { domain: site.domain, total: 0, items: [], note: "No WordPress content is synced. Tell the user to connect the SEO Studio plugin and run a sync (Dashboard > AI agent > Connections)." };
+    return { domain: site.domain, total, shown: rows.length, items: rows.map((row) => ({ postId: row.wordpressPostId, url: row.url, title: String(row.title ?? "").slice(0, 100), type: row.postType, seoTitle: String(row.meta?.title ?? "").slice(0, 120), seoDescription: String(row.meta?.description ?? "").slice(0, 200) })) };
+  }
+  if (name === "read_wordpress_post") {
+    const site = await siteFor(ctx, args, "reports.read");
+    if (!wordpressReady(site)) throw new Error("WordPress is not connected. Tell the user to connect the SEO Studio plugin in Dashboard > AI agent > Connections.");
+    let postId = Number.isSafeInteger(args.postId) ? Number(args.postId) : 0;
+    if (!postId && typeof args.url === "string") { const found = (await postsByUrl(db, site, [args.url])).get(pageKey(args.url)); if (found) postId = Number(found.wordpressPostId); }
+    if (!postId) throw new Error("Pass postId or the url of a synced page (see list_wordpress_content).");
+    const post = await db.collection("wordpress_content").findOne({ organizationId: site.organizationId, websiteDomain: site.domain, wordpressPostId: postId, status: "publish" }, { projection: { url: 1, title: 1 } });
+    if (!post) throw new Error("That post is not in the latest WordPress sync.");
+    const current = await wpRequest<{ content?: string }>(site, "GET", "/app/content", undefined, { postId: String(postId) });
+    if (typeof current.content !== "string") throw new Error("The post content could not be read.");
+    return { postId, url: post.url, title: post.title, ...excerpt(current.content, text(args.around, 200)), note: "Copy find text exactly from these lines (without the line-number prefix). Each find must occur once in the post." };
   }
 
   if (name === "find_repo_files" || name === "read_repo_file") {

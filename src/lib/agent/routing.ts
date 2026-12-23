@@ -2,7 +2,7 @@
 type Def = { name: string; description: string; inputSchema: unknown };
 
 /** Always offered: reading saved data, skills, and the change workflow. */
-export const CORE_AGENT_TOOLS = ["list_websites", "get_full_seo_review", "get_site_data", "get_seo_recommendations", "get_audit_issues", "get_seo_skill", "list_seo_skills", "propose_change", "list_change_proposals", "verify_change", "get_wordpress_status", "get_resolution_status", "propose_changes"];
+export const CORE_AGENT_TOOLS = ["list_websites", "get_full_seo_review", "get_site_data", "get_seo_recommendations", "get_audit_issues", "get_seo_skill", "list_seo_skills", "propose_change", "list_change_proposals", "verify_change", "get_wordpress_status", "get_resolution_status", "propose_changes", "list_wordpress_content"];
 
 const TOPICS: [RegExp, string[]][] = [
   [/search console|gsc|impression|click|query|queries|rank|position|keyword|quick win/i, ["get_search_console_performance", "get_search_opportunities", "get_keyword_opportunities", "list_saved_keywords", "get_rank_tracker", "suggest_keyword_ideas", "save_keywords", "research_keywords", "get_keyword_metrics"]],
@@ -27,9 +27,10 @@ export const FIX_PREFETCHED_TOOLS = ["propose_changes", "verify_change", "get_se
 export const isFixIntent = (message: string) => /\b(fix|fixes|resolve|resolving|repair|solve|propose)\b/i.test(message) || /\b(open|my|all)\s+(seo\s+)?(issues|problems|errors)\b/i.test(message);
 
 export const REPO_TOOLS = ["find_repo_files", "read_repo_file"];
+export const WP_READ_TOOLS = ["list_wordpress_content", "read_wordpress_post"];
 
-export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean; github?: boolean } = {}): Def[] {
-  if (isFixIntent(message)) { const names = [...(options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS), ...(options.github ? REPO_TOOLS : [])]; return defs.filter((def) => names.includes(def.name)); }
+export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean; github?: boolean; wordpress?: boolean } = {}): Def[] {
+  if (isFixIntent(message)) { const names = [...(options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS), ...(options.github ? REPO_TOOLS : []), ...(options.wordpress ? WP_READ_TOOLS : [])]; return defs.filter((def) => names.includes(def.name)); }
   const wanted = new Set(CORE_AGENT_TOOLS);
   for (const [pattern, names] of TOPICS) if (pattern.test(message)) names.forEach((name) => wanted.add(name));
   const chosen = defs.filter((def) => wanted.has(def.name));

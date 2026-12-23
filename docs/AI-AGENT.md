@@ -26,6 +26,12 @@ AI client or in-app agent → tools → saved project data → `get_seo_recommen
 ## Token budget (Groq free tier is about 8,000 tokens a minute)
 A fix request ("review my open issues and propose fixes") costs about 2,300 tokens per model call: a short system prompt, the saved recommendations (fetched once by the server, not by the model), 3 tools, and a 1,500-token output reserve. The model makes one `propose_changes` call for up to 10 fixes instead of one call per fix. Rate-limit (429) responses are retried with the provider's back-off (up to 4 times) before an error is shown. History sent to the model is the last 6 turns, shortened. If you still hit the limit, use a paid Groq tier or choose another model in the dropdown.
 
+## Sites with many pages
+Each "resolve issues" request covers up to 10 pages (the `propose_changes` limit, and the token budget). Pages that already have a proposal (proposed, approved, applied or verified) are skipped on the next request, issue groups that are fully covered drop out, and the recommendations report `stillToDo` per issue and `moreAfterThisBatch`. So on a WordPress site with hundreds of pages the user approves a batch, asks "resolve more issues", and the agent moves on to the next pages until none remain.
+
+## What the agent can do (start screen)
+On an empty chat the agent shows three cards built from the site's real data (`GET /api/agent/capabilities?domain=`, read-only): **Fix issues** (how many open issue pages have an automatic fix and which need a person, and whether approved fixes go live through WordPress or a GitHub pull request), **Rank for keywords** (uses Search Console and saved keywords, with one-click prompts) and **Data the agent can read** (audit, Search Console, Analytics, saved keywords, WordPress content, GitHub code, each marked *Can read* or *Not connected* with an Open Connections button). The agent reads WordPress through `list_wordpress_content` and `read_wordpress_post`, and code through `find_repo_files` and `read_repo_file`.
+
 ## Live fixes from the chat
 After the agent records fixes, the chat shows each one with its page, before/after and reason. **Apply live** (or **Apply all live**) approves, sends the change to the WordPress plugin, and re-checks the live page; the card says "Live and verified" only if the page shows it. **Re-audit to confirm** then confirms the issue is gone. Sites without the WordPress plugin get **Approve** for code changes: SEO Studio cannot edit your source code, so your coding agent makes that change.
 

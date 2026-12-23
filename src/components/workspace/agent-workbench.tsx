@@ -8,7 +8,7 @@ import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Lay
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
 type Card = { proposalId: string; kind: string; method: string; status: string; url?: string; before?: string; after?: string; rationale?: string; issueRuleId?: string; state?: "working" | "approved" | "applied" | "verified" | "pr" | "error"; message?: string; link?: string };
-type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean; proposals?: Card[] };
+type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean; proposals?: Card[]; rejected?: { url?: string; error: string }[] };
 type Skill = { name: string; description: string; origin: "builtin" | "user"; enabled: boolean; license?: string; scripts: string[] };
 type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; codeVia?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
 type RuleRow = { ruleId: string; title: string; severity: string; pages: number };
@@ -29,6 +29,30 @@ const SUGGESTIONS = [
   { icon: FileSearch, text: "Check my schema markup" },
   { icon: Wand2, text: "Write a technical SEO plan for this site" },
 ];
+
+type Caps = { issues: { open: number; fixablePages: number; fixableTypes: number; manualPages: number; manualTypes: number; manual: string[] }; sources: { audit: { ready: boolean; pages: number }; searchConsole: { ready: boolean }; analytics: { ready: boolean }; keywords: { ready: boolean; count: number }; wordpress: { ready: boolean; posts: number }; github: { ready: boolean } } };
+
+/** What the agent can do for this website right now, from the user's real data and connections. */
+function Capabilities({ domain, busy, onAsk, onConnect }: { domain: string; busy: boolean; onAsk: (prompt: string) => void; onConnect: () => void }) {
+  const [caps, setCaps] = useState<Caps | null>(null);
+  useEffect(() => { if (domain) fetch(`/api/agent/capabilities?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then(setCaps).catch(() => undefined); }, [domain]);
+  if (!caps) return null;
+  const { issues, sources: src } = caps;
+  const ask = (prompt: string) => <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => onAsk(prompt)}>{prompt}</button>;
+  const source = (label: string, ready: boolean, detail: string) => <li key={label} className={ready ? "is-on" : "is-off"}><span className="ag-chip">{ready ? "Can read" : "Not connected"}</span> <strong>{label}</strong> <span className="ag-muted">{ready ? detail : "connect to let the agent read it"}</span></li>;
+  return <div className="ag-caps">
+    <div className="workspace-card ag-card ag-stack"><h3>Fix issues</h3>
+      <p className="ag-muted">{issues.open ? `${issues.fixablePages} of ${issues.open} open issue pages (${issues.fixableTypes} issue types) can be fixed by the agent. ${issues.manualTypes ? `${issues.manualTypes} types need a person: ${issues.manual.slice(0, 3).join(", ")}.` : ""}` : "No open issues are saved. Run an audit first."}</p>
+      {issues.open > 0 && ask("Resolve all my open SEO issues")}
+      <p className="ag-muted">{src.wordpress.ready ? "Approved changes go live through your WordPress plugin." : src.github.ready ? "Approved changes open a pull request on GitHub." : "To apply fixes without a coding agent, connect WordPress or GitHub."}{!src.wordpress.ready && !src.github.ready && <> <button type="button" className="ag-btn is-small" onClick={onConnect}><Plug size={14} aria-hidden="true" />Connect</button></>}</p></div>
+    <div className="workspace-card ag-card ag-stack"><h3>Rank for keywords</h3>
+      <p className="ag-muted">{src.searchConsole.ready ? "Uses your real Search Console queries, positions and clicks." : "Connect Search Console so it can use your real queries and positions."}{src.keywords.ready ? ` ${src.keywords.count} saved keywords.` : ""}</p>
+      <div className="ag-row">{ask("Find quick-win keywords I can rank for")}{ask("Which pages should I improve to rank for my main keywords?")}{ask("Write titles and descriptions for my top keyword pages")}</div></div>
+    <div className="workspace-card ag-card ag-stack"><h3>Data the agent can read</h3>
+      <ul className="ag-sources">{source("Site audit", src.audit.ready, `${src.audit.pages} pages crawled`)}{source("Search Console", src.searchConsole.ready, "queries, clicks, positions")}{source("Analytics", src.analytics.ready, "traffic, landing pages")}{source("Saved keywords", src.keywords.ready, `${src.keywords.count} keywords`)}{source("WordPress content", src.wordpress.ready, `${src.wordpress.posts} synced pages and posts`)}{source("Code (GitHub)", src.github.ready, "files in your repository")}</ul>
+      {(!src.searchConsole.ready || !src.wordpress.ready && !src.github.ready) && <button type="button" className="ag-btn is-small" onClick={onConnect}><Plug size={14} aria-hidden="true" />Open Connections</button>}</div>
+  </div>;
+}
 
 export function AgentWorkbench({ websites, initialDomain, initialTab, scope, initialPrompt = "" }: { websites: Site[]; initialDomain: string; initialTab: string; scope: string; initialPrompt?: string }) {
   const [tab, setTab] = useState(initialTab);
@@ -165,6 +189,7 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
           else if (ev.type === "text") update((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), ev.name] }));
           else if (ev.type === "proposals") update((m) => ({ ...m, proposals: [...(m.proposals ?? []), ...(ev.items as Card[]).filter((item) => !m.proposals?.some((have) => have.proposalId === item.proposalId))] }));
+          else if (ev.type === "rejected") update((m) => ({ ...m, rejected: [...(m.rejected ?? []), ...(ev.items as { url?: string; error: string }[])] }));
           else if (ev.type === "approval") update((m) => ({ ...m, approvals: [...(m.approvals ?? []), { ...ev, state: "pending" }] }));
           else if (ev.type === "error") update((m) => ({ ...m, failed: true, content: `${m.content}\n${ev.message}`.trim() }));
         }
@@ -215,6 +240,7 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
         <span className="ag-empty-icon"><Sparkles size={22} aria-hidden="true" /></span>
         <h2>Ask your SEO agent</h2>
         <p>It reads your saved SEO data, picks the right skills and proposes changes. Nothing is published until you approve it.</p>
+        <Capabilities domain={domain} busy={busy} onAsk={(prompt) => void send(prompt === "Resolve all my open SEO issues" ? RESOLVE_ALL : prompt)} onConnect={openConnections} />
         <div className="ag-suggest">{SUGGESTIONS.map(({ icon: Icon, text }) => <button key={text} type="button" disabled={busy || !domain} onClick={() => void send(text === "Resolve all my open SEO issues" ? RESOLVE_ALL : text)}><Icon size={16} aria-hidden="true" />{text}</button>)}</div>
       </div>}
       {messages.map((m, i) => <div key={i} className={`ag-msg ${m.role === "user" ? "is-user" : "is-assistant"}`}>
@@ -229,6 +255,10 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
             {FOLLOW_UPS.map(({ icon: Icon, label, prompt }) => <button key={label} type="button" className="ag-btn is-small" disabled={!domain} onClick={() => void send(prompt)}><Icon size={14} aria-hidden="true" />{label}</button>)}
           </div>}
           {m.proposals?.length ? <ProposalBatch cards={m.proposals} busy={busy} note={reaudit} githubConnected={githubConnected} onConnect={openConnections} onApply={(ids) => void applyLive(i, ids)} onApprove={(ids) => void approveOnly(i, ids)} onReaudit={() => void startReaudit()} onOpenChanges={openChanges} /> : null}
+          {m.rejected?.length ? <div className="ag-alert is-error ag-stack" role="alert"><strong>{m.rejected.length} fix{m.rejected.length === 1 ? "" : "es"} could not be recorded</strong>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>{m.rejected.slice(0, 6).map((item, n) => <li key={n}>{item.url ? <code>{pathOf(item.url)}</code> : null} {item.error}</li>)}</ul>
+            {m.rejected.some((item) => /connect|synced|plugin|GitHub/i.test(item.error)) && <div className="ag-actions" style={{ marginTop: 0 }}><button type="button" className="ag-btn is-primary is-small" onClick={openConnections}><Plug size={14} aria-hidden="true" />Open Connections</button></div>}
+          </div> : null}
           {m.approvals?.map((a) => <div key={a.id} className="workspace-card ag-card ag-approval">
             <strong>Approval needed: {a.tool}</strong>
             <pre className="ag-pre">{show(a.args)}</pre>

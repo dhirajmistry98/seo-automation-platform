@@ -61,6 +61,8 @@ const FIELDS: Record<string, Record<string, Kind>> = {
   get_seo_recommendations: { totalOpenIssues: "number", groups: "number", recommendedMethod: "string", source: "string", recommendations: "array", available: "boolean", note: "string" },
   get_resolution_status: { openIssues: "number", wordpressConnected: "boolean", rules: "array", proposals: "object", lastRun: "object", note: "string" },
   get_wordpress_status: { pluginConnected: "boolean", canApplyChanges: "boolean", canApplyCodeChanges: "boolean", github: "object", recommendedMethod: "string", syncedPublishedPosts: "number" },
+  list_wordpress_content: { total: "number", shown: "number", items: "array", note: "string" },
+  read_wordpress_post: { postId: "number", url: "string", title: "string", lines: "string", startLine: "number", totalLines: "number" },
   find_repo_files: { repo: "string", branch: "string", pathMatches: "array", contentMatches: "array", note: "string" },
   read_repo_file: { path: "string", repo: "string", branch: "string", lines: "string", startLine: "number", totalLines: "number" },
   propose_change: { proposal: "object", approvalRequired: "boolean", reviewUrl: "string", note: "string" },

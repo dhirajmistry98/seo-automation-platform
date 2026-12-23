@@ -158,3 +158,9 @@ textarea.ag-input { resize:vertical; line-height:1.55; }
 .ag-caps p { margin:0; font-size:13px; line-height:1.45; }
 .ag-sources { list-style:none; margin:0; padding:0; display:grid; gap:6px; font-size:13px; }
 .ag-sources li.is-off strong { opacity:.7; }
+
+/* Scrolling the chat must not drag the whole page with it. */
+.ag-thread { overscroll-behavior: contain; }
+/* In the workspace the page behind the shell matches it, so overscroll never shows the site's dark brand colour. */
+html:has(.workspace-shell), body:has(.workspace-shell) { background: #fdfaf7; overscroll-behavior-y: none; }
+html:has(.workspace-shell[data-ws-theme="dark"]), body:has(.workspace-shell[data-ws-theme="dark"]) { background: #1e1c1a; }

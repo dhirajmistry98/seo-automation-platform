@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
-type Row = { keyword: string; clicks: number; impressions: number; ctr: number; position: number };
-type SortKey = "clicks" | "impressions" | "position" | "ctr";
+import { sortKeywords, type KeywordRow as Row, type KeywordSort as SortKey } from "@/lib/seo/keyword-sort";
 
 const SORTS: Array<{ key: SortKey; label: string }> = [
   { key: "clicks", label: "Most clicks" },
@@ -20,11 +19,9 @@ export function TopKeywordsTable({ rows }: { rows: Row[] }) {
   const [sort, setSort] = useState<SortKey>("clicks");
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows
-      .filter((row) => !q || row.keyword.toLowerCase().includes(q))
-      .sort((a, b) => (sort === "position" ? a.position - b.position : b[sort] - a[sort]))
-      .slice(0, 10);
+    return sortKeywords(rows.filter((row) => !q || row.keyword.toLowerCase().includes(q)), sort);
   }, [rows, query, sort]);
+  const shown = visible.slice(0, 10);
 
   return <>
     <div className="ws2-kw-tools">
@@ -35,16 +32,17 @@ export function TopKeywordsTable({ rows }: { rows: Row[] }) {
       <table className="ws2-kw-table">
         <thead><tr><th>Keyword</th><th>Position</th><th>Clicks</th><th>Impressions</th><th>CTR</th></tr></thead>
         <tbody>
-          {visible.map((row) => <tr key={row.keyword}>
+          {shown.map((row) => <tr key={row.keyword}>
             <td>{row.keyword}</td>
             <td>{row.position.toFixed(1)}</td>
             <td>{fmt.format(row.clicks)}</td>
             <td>{fmt.format(row.impressions)}</td>
             <td>{(row.ctr * 100).toFixed(1)}%</td>
           </tr>)}
-          {!visible.length && <tr><td colSpan={5} className="ws2-kw-empty">No keywords match “{query}”.</td></tr>}
+          {!shown.length && <tr><td colSpan={5} className="ws2-kw-empty">No keywords match “{query}”.</td></tr>}
         </tbody>
       </table>
     </div>
+    {visible.length > shown.length && <p className="ws2-kw-count">Showing the top {shown.length} of {visible.length} keywords.</p>}
   </>;
 }

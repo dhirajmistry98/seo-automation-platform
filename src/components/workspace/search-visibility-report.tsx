@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LoaderCircle, Radar, RefreshCw, ScanSearch } from "lucide-react";
+import { ArrowLeft, Bot, LoaderCircle, Radar, RefreshCw, ScanSearch } from "lucide-react";
 import type { SearchVisibilityReport } from "@/lib/seo/search-visibility";
 import { readJson } from "@/lib/read-json";
 
@@ -17,6 +17,12 @@ const dimensions = [
   { key: "aeo", label: "AEO", title: "Answer experiences", description: "Question-led headings, FAQ signals and concise answer patterns." },
   { key: "llmo", label: "LLMO", title: "LLM accessibility", description: "Page structure, attribution, structured context and page-level directives." },
 ] as const;
+
+/** A self-contained request for the agent: the weakest signals from this report, so it does not have to guess what "fix" means. */
+function fixPrompt(report: VisibilitySnapshot) {
+  const weak = Object.values(report.dimensions).flatMap((item) => item.signals).filter((signal) => signal.status !== "supported").sort((a, b) => a.score - b.score).slice(0, 5).map((signal) => `${signal.label} (${signal.score}%)`);
+  return `Improve my GEO, AEO and LLMO readiness (GEO ${report.scores.geo}, AEO ${report.scores.aeo}, LLMO ${report.scores.llmo}). Weakest signals: ${weak.join("; ")}. Propose specific fixes for me to approve.`.slice(0, 580);
+}
 
 export function SearchVisibilityReportCard({ domain, initialReports, hasCrawl, canRun }: { domain: string; initialReports: VisibilitySnapshot[]; hasCrawl: boolean; canRun: boolean }) {
   const [reports, setReports] = useState(initialReports);
@@ -81,7 +87,9 @@ export function SearchVisibilityReportCard({ domain, initialReports, hasCrawl, c
             </li>)}</ul>
           </section>)}
         </div>
-        {latest.recommendations.length > 0 && <div className="visibility-recommendations"><h3>Review these opportunities</h3><ul>{latest.recommendations.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+        {latest.recommendations.length > 0 && <div className="visibility-recommendations"><h3>Review these opportunities</h3>
+          <Link className="workspace-outline-link" href={`/dashboard/agent?domain=${encodeURIComponent(domain)}&prompt=${encodeURIComponent(fixPrompt(latest))}`}><Bot size={15} /> Fix these with the AI agent</Link>
+          <ul>{latest.recommendations.map((item) => <li key={item}>{item}</li>)}</ul></div>}
         <div className="visibility-limitations"><strong>How to read this report</strong><ul>{latest.limitations.map((item) => <li key={item}>{item}</li>)}</ul></div>
         {reports.length > 1 && <div className="visibility-history"><h3>Previous analyses</h3><ol>{reports.slice(1, 7).map((report, index) => <li key={`${report.calculatedAt}-${index}`}><time>{new Date(report.calculatedAt).toLocaleDateString()}</time><span>GEO {report.scores.geo}</span><span>AEO {report.scores.aeo}</span><span>LLMO {report.scores.llmo}</span><small>{report.pageCount} pages</small></li>)}</ol></div>}
       </> : <div className="visibility-empty"><Radar size={19} /><div><strong>No analysis has been saved yet</strong><p>Generate a readiness report from the latest completed crawl. The analysis uses first-party heuristics and makes no provider calls.</p>{canRun && <button type="button" onClick={analyze} disabled={busy}>{busy ? "Analyzing…" : "Analyze latest crawl"}</button>}</div></div>}

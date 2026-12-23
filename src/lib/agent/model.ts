@@ -21,5 +21,6 @@ export function agentModel(requested?: unknown) {
   const id = agentModelId(requested);
   if (groqConfigured()) return { provider: "groq" as const, id, model: createGroq({ apiKey: process.env.GROQ_API_KEY!.trim() })(id) };
   if (aiProvider()) return { provider: aiProvider()!, id: "gemini-2.5-flash", model: languageModel("gemini-2.5-flash") };
-  throw new Error("No AI provider is configured. Set GROQ_API_KEY.");
+  console.warn("AI agent unavailable: no model provider is configured (set GROQ_API_KEY).");
+  throw new Error("The AI agent is temporarily unavailable. Please try again later.");
 }

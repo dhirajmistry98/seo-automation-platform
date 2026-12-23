@@ -23,6 +23,8 @@ interface Props {
   initialTask?: string;
 }
 
+type SiteDefaults = { keywords: string[]; pages: Array<{ url: string; title: string; description: string }>; hasAudit: boolean; hasSearchConsole: boolean };
+
 type Tab = "tools" | "chat" | "config" | "usage";
 
 const TASKS: Array<{ id: AiTask; label: string; description: string; fields: string[] }> = [
@@ -57,6 +59,18 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
   const [taskResult, setTaskResult] = useState("");
   const [taskError, setTaskError] = useState("");
   const [taskMeta, setTaskMeta] = useState<{ model: string; mode: string; tokens: number; costUsd: number; durationMs: number } | null>(null);
+
+  const [defaults, setDefaults] = useState<SiteDefaults | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let active = true;
+    if (!taskDomain) return;
+    fetch(`/api/ai/site-defaults?domain=${encodeURIComponent(taskDomain)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: SiteDefaults | null) => { if (active) setDefaults(d); })
+      .catch(() => { if (active) setDefaults(null); });
+    return () => { active = false; };
+  }, [taskDomain]);
 
   // Knowledge Base (config tab)
   const [kbDomains, setKbDomains] = useState<string[]>([]);
@@ -207,7 +221,7 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
     <div className="workspace-section">
       {!hasApiKey && (
         <div className="workspace-alert" role="alert">
-          <strong>No AI key is set.</strong> Add OPENROUTER_API_KEY or GEMINI_API_KEY to your <code>.env</code> file, then restart the server.
+          <strong>AI is temporarily unavailable.</strong> Please try again later.
         </div>
       )}
 
@@ -228,18 +242,22 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
         <div className="ai-panel">
           <div className="ai-task-grid">
             {TASKS.map((t) => (
-              <button key={t.id} className={`ai-task-card${selectedTask === t.id ? " is-active" : ""}`} onClick={() => { setSelectedTask(t.id); setTaskResult(""); setTaskError(""); setTaskMeta(null); }}>
+              <button key={t.id} className={`ai-task-card${selectedTask === t.id ? " is-active" : ""}`} aria-pressed={selectedTask === t.id} onClick={() => { setSelectedTask(t.id); setTaskResult(""); setTaskError(""); setTaskMeta(null); window.setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 0); }}>
                 <strong>{t.label}</strong>
                 <span>{t.description}</span>
               </button>
             ))}
           </div>
 
-          <div className="ai-generate-form">
+          <div className="ai-generate-form" ref={formRef}>
+            <div className="ai-task-head" aria-live="polite">
+              <h3>{task.label}</h3>
+              <p>{task.description}</p>
+            </div>
             <div className="ai-form-row">
               <label>Website</label>
               <div className="ai-select-wrap">
-                <select value={taskDomain} onChange={(e) => setTaskDomain(e.target.value)} disabled={!websites.length}>
+                <select value={taskDomain} onChange={(e) => { setTaskDomain(e.target.value); setTaskFields({}); setDefaults(null); setTaskResult(""); setTaskError(""); }} disabled={!websites.length}>
                   {!websites.length && <option value="">No websites added</option>}
                   {websites.map((w) => <option key={w.domain} value={w.domain}>{w.name}</option>)}
                 </select>
@@ -247,10 +265,23 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
               </div>
             </div>
 
+            {(task.fields.includes("url") || task.fields.includes("title")) && !!defaults?.pages.length && (
+              <div className="ai-form-row">
+                <label>Start from a crawled page</label>
+                <div className="ai-select-wrap">
+                  <select value="" onChange={(e) => { const page = defaults.pages.find((p) => p.url === e.target.value); if (page) setTaskFields((p) => ({ ...p, url: page.url, title: page.title, description: page.description })); }}>
+                    <option value="">Choose a page to fill the fields…</option>
+                    {defaults.pages.map((p) => <option key={p.url} value={p.url}>{p.title ? `${p.title.slice(0, 60)} — ` : ""}{p.url.replace(/^https?:\/\//, "").slice(0, 60)}</option>)}
+                  </select>
+                  <ChevronDown size={14} />
+                </div>
+              </div>
+            )}
             {task.fields.includes("keyword") && (
               <div className="ai-form-row">
                 <label>Target keyword</label>
                 <input type="text" placeholder="e.g. handcrafted wooden furniture" value={taskFields.keyword ?? ""} onChange={(e) => setTaskFields((p) => ({ ...p, keyword: e.target.value }))} />
+                {!!defaults?.keywords.length && <div className="ai-chips" aria-label="Keywords from your saved data">{defaults.keywords.map((k) => <button type="button" key={k} className={taskFields.keyword === k ? "is-active" : ""} onClick={() => setTaskFields((p) => ({ ...p, keyword: k }))}>{k}</button>)}</div>}
               </div>
             )}
             {task.fields.includes("title") && (
@@ -302,6 +333,15 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
                 <textarea placeholder="One URL per line (optional)" rows={2} value={taskFields.competitors ?? ""} onChange={(e) => setTaskFields((p) => ({ ...p, competitors: e.target.value }))} />
               </div>
             )}
+
+            {(task.id === "audit-summary" || task.id === "report-narrative") && (
+              <p className="ai-data-note">
+                {task.id === "audit-summary"
+                  ? (defaults ? (defaults.hasAudit ? "Uses this website’s latest completed site audit and its open issues." : "No completed site audit yet for this website. Run a site audit first.") : "Checking saved data…")
+                  : (defaults ? (defaults.hasAudit || defaults.hasSearchConsole ? `Uses this website’s ${[defaults.hasAudit && "latest audit", defaults.hasSearchConsole && "Search Console queries"].filter(Boolean).join(" and ")}.` : "No saved audit or Search Console data yet for this website.") : "Checking saved data…")}
+              </p>
+            )}
+            {task.id !== "audit-summary" && task.id !== "report-narrative" && defaults && (defaults.hasAudit || defaults.hasSearchConsole) && config.mode === "langchain" && <p className="ai-data-note">The answer is also grounded in this website’s saved audit and search data.</p>}
 
             <div className="ai-form-actions">
               <span className="ai-mode-badge">
@@ -396,7 +436,7 @@ export function AiStudio({ initialConfig, initialStats, models, websites, hasApi
             <p>AI calls go through the Vercel AI SDK: OpenRouter when its key is set, otherwise Google Gemini.</p>
             <div className="ai-status-row">
               <span className={`ai-status-dot ${hasApiKey ? "is-green" : "is-red"}`} />
-              <span>{hasApiKey ? "AI provider key configured" : "Add OPENROUTER_API_KEY or GEMINI_API_KEY to .env"}</span>
+              <span>{hasApiKey ? "AI is available" : "AI is temporarily unavailable"}</span>
             </div>
           </div>
 

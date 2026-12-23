@@ -257,3 +257,11 @@
   .schema-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .schema-type-btn { min-width: 0; overflow-wrap: anywhere; }
 }
+.ai-task-head { padding-bottom:10px; border-bottom:1px solid #eee7df; }
+.ai-task-head h3 { margin:0 0 2px; font-size:16px; color:#171310; }
+.ai-task-head p { margin:0; font-size:13px; color:#70675e; }
+.ai-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.ai-chips button { border:1px solid #e4ddd5; background:#fffdfa; color:#4a423a; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
+.ai-chips button:hover, .ai-chips button.is-active { border-color:#e8702a; background:#fdeee3; color:#a14412; }
+.ai-data-note { margin:0; font-size:12px; color:#70675e; background:#f6f1ea; border-radius:8px; padding:8px 10px; }
+.ai-task-card[aria-pressed="true"] strong { color:#a14412; }

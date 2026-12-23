@@ -12,7 +12,7 @@ export const maxDuration = 60;
 type Context = { params: Promise<{ domain: string }> };
 const noStore = { "Cache-Control": "no-store" };
 const fail = (error: string, status: number, extra?: Record<string, unknown>, headers?: Record<string, string>) => NextResponse.json({ error, ...extra }, { status, headers: { ...noStore, ...headers } });
-const engineStatus = () => ENGINES.map((engine) => ({ id: engine.id, label: engine.label, provider: engine.provider, connected: engineConnected(engine), setup: `Add ${engine.envKey} to the server environment` }));
+const engineStatus = () => ENGINES.map((engine) => ({ id: engine.id, label: engine.label, provider: engine.provider, connected: engineConnected(engine), setup: `${engine.label} is not available right now.` }));
 
 function cleanQuestions(value: unknown) {
   return Array.isArray(value)

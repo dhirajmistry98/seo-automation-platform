@@ -91,7 +91,7 @@ export function AiVisibilityPanel({ domain }: { domain: string }) {
         </label>
       </li>)}
     </ul>
-    {!loading && connected.length === 0 && <p className="aiv-note" role="status"><CircleAlert size={15} aria-hidden="true" /> No AI engine is connected yet. Each engine needs its own API key added to the server settings; you only need the ones you want. Hover an engine to see which key it uses.</p>}
+    {!loading && connected.length === 0 && <p className="aiv-note" role="status"><CircleAlert size={15} aria-hidden="true" /> No AI answer engines are available right now, so live answer checks are paused. The readiness report above does not need them.</p>}
 
     <form onSubmit={submit}>
       <textarea value={questions} onChange={(e) => setQuestions(e.target.value)} rows={4} maxLength={1200} placeholder={"One question per line (up to 5), for example:\nWhat is the best SEO audit tool for small businesses?\nLeave empty to use your saved prompts or keywords."} aria-label="Questions to ask the AI engines" />

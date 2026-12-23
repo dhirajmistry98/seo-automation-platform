@@ -6,6 +6,7 @@ import { isValidModel } from "@/lib/ai/models";
 import { geminiGenerate } from "@/lib/ai/gemini";
 import { siteDataGenerate } from "@/lib/ai/site-data-generate";
 import { findAccessibleWebsite } from "@/lib/organizations";
+import { summaryData } from "@/lib/ai/site-defaults";
 import { retrieveWorkspaceContext } from "@/lib/ai/workspace-context";
 import { isSameOriginRequest, readJsonLimited, sameOriginError } from "@/lib/security/request";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
@@ -46,6 +47,12 @@ export async function POST(request: Request) {
     const { website } = await findAccessibleWebsite(db, session.user.id, domain, "reports.read");
     if (!website) return fail("Website not found or this account does not have report access.", 404);
     const query = context.keyword || context.title || context.description || task;
+    if (task === "audit-summary" || task === "report-narrative") {
+      // These two write about real saved figures. Without any, say so instead of letting the model guess.
+      const data = await summaryData(db, website).catch(() => null);
+      if (!data || (task === "audit-summary" && !data.audit)) return fail(task === "audit-summary" ? "There is no completed site audit for this website yet. Run a site audit first, then generate the summary." : "There is no saved audit or Search Console data for this website yet. Run a site audit or connect Search Console first.", 409);
+      if (task === "audit-summary") context.auditData = data.audit; else context.reportData = data;
+    }
     context.siteData = await retrieveWorkspaceContext(db, session.user.id, website, query).catch(() => "");
   }
 

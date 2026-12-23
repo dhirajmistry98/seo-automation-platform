@@ -8,6 +8,7 @@ import type { Db, Document } from "mongodb";
 import { codeInstructions, isChangeKind, type ChangeKind } from "./guides";
 import { transitionFilter, agentChangeProposal as machine } from "@/lib/state-machines";
 import { wpRequest, wordpressReady, WordPressError, type WpSite } from "./wordpress";
+import { getConnection, ghRequest, readRepoFile, GithubError } from "./github";
 
 export type Site = Document & WpSite & { organizationId?: unknown; ownerId?: string };
 export type Edit = { find: string; replace: string };
@@ -32,6 +33,12 @@ export function applyEdits(content: string, edits: Edit[]): string {
     out = out.slice(0, first) + edit.replace + out.slice(first + edit.find.length);
   }
   return out;
+}
+
+/** Same as applyEdits, but a file saved with Windows line endings still matches edits written with plain newlines. */
+export function applyFileEdits(content: string, edits: Edit[]): string {
+  if (!content.includes("\r\n")) return applyEdits(content, edits);
+  return applyEdits(content, edits.map((edit) => ({ find: edit.find.replace(/\r?\n/g, "\r\n"), replace: edit.replace.replace(/\r?\n/g, "\r\n") })));
 }
 
 function cleanEdits(value: unknown): Edit[] {
@@ -80,6 +87,7 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
   let edits: Edit[] | undefined;
   let afterContent: string | undefined;
   let beforeHash: string | undefined;
+  let codeVia: "github" | undefined;
 
   if (method === "wordpress") {
     if (!wordpressReady(site)) throw new Error("This website has no connected WordPress plugin. Use method code, or connect the plugin first.");
@@ -112,14 +120,28 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
     }
   } else {
     before = typeof raw.before === "string" ? raw.before.slice(0, LIMITS.value) : null;
-    if (after === undefined && !raw.edits) throw new Error("Pass the intended new value in after.");
-    if (raw.edits) edits = cleanEdits(raw.edits);
+    const github = await getConnection(db, site);
+    if (github && target.file && raw.edits) {
+      // GitHub is connected: check the edit against the real file now, so the preview is exactly what the pull request will contain.
+      edits = cleanEdits(raw.edits);
+      let file;
+      try { file = await readRepoFile(db, site, { path: target.file }); } catch (error) { throw new Error(error instanceof GithubError ? error.message : "The file could not be read from GitHub."); }
+      applyFileEdits(file.content, edits);
+      before = edits.map((edit) => edit.find).join("\n…\n").slice(0, LIMITS.value);
+      after = edits.map((edit) => edit.replace).join("\n…\n").slice(0, LIMITS.value);
+      beforeHash = sha(file.content);
+      codeVia = "github";
+    } else {
+      if (github && (target.file || raw.edits)) throw new Error("To change code through GitHub, pass both target.file (from find_repo_files) and edits copied exactly from read_repo_file.");
+      if (after === undefined && !raw.edits) throw new Error("Pass the intended new value in after.");
+      if (raw.edits) edits = cleanEdits(raw.edits);
+    }
   }
 
   const now = new Date();
   const doc = {
     proposalId: randomUUID(), ...scope(site), organizationId: site.organizationId, ownerId: userId, createdBy: userId, source,
-    method, kind, target, before, after: afterContent ?? after, edits, beforeHash, rationale, issueRuleId: typeof raw.issueRuleId === "string" ? raw.issueRuleId.slice(0, 80) : undefined,
+    method, kind, target, before, after: afterContent ?? after, edits, beforeHash, codeVia, rationale, issueRuleId: typeof raw.issueRuleId === "string" ? raw.issueRuleId.slice(0, 80) : undefined,
     evidence: typeof raw.evidence === "string" ? raw.evidence.slice(0, 1000) : undefined,
     instructions: method === "code" ? codeInstructions(kind, target, edits ? edits : after, rationale) : undefined,
     status: "proposed", history: [{ status: "proposed", at: now, by: userId }], createdAt: now, updatedAt: now,
@@ -182,8 +204,8 @@ async function syncCache(db: Db, site: Site, doc: Document, fields: Record<strin
 export async function applyProposal(db: Db, site: Site, id: string, userId: string) {
   const doc = await getProposalDoc(db, site, id);
   if (!doc) throw new Error("Change not found.");
-  if (doc.method !== "wordpress") throw new Error("Code changes are applied by a coding agent and a pull request.");
   if (doc.status !== "approved") throw new Error("Approve this change before applying it.");
+  if (doc.method === "code") return openPullRequest(db, site, doc, id, userId);
   const kind = doc.kind as ChangeKind;
   try {
     let wordpress: Document = {};
@@ -213,6 +235,56 @@ export async function applyProposal(db: Db, site: Site, id: string, userId: stri
     await move(db, site, id, "failed", userId, { failure: message }).catch(() => undefined);
     throw new Error(message);
   }
+}
+
+/** Applies an approved code change: a new branch, one commit, and a pull request. Nothing reaches the live site until the user merges it. */
+async function openPullRequest(db: Db, site: Site, doc: Document, id: string, userId: string) {
+  try {
+    const conn = await getConnection(db, site);
+    if (!conn) throw new GithubError("GitHub is not connected. Open Dashboard > AI agent > Connections to connect the repository, then try again.");
+    if (doc.codeVia !== "github" || !doc.target?.file || !Array.isArray(doc.edits)) throw new GithubError("This change has no file edits, so SEO Studio cannot open a pull request for it. Ask the agent to propose it again.");
+    const file = await readRepoFile(db, site, { path: doc.target.file });
+    if (sha(file.content) !== doc.beforeHash) throw new GithubError("The file changed on GitHub after this preview was made. Ask the agent to propose the change again.");
+    const updated = applyFileEdits(file.content, doc.edits as Edit[]);
+    const base = await ghRequest(conn, "GET", `/repos/${conn.repo}/git/ref/heads/${encodeURIComponent(conn.branch)}`) as { object?: { sha?: string } };
+    if (!base.object?.sha) throw new GithubError("The base branch could not be read from GitHub.");
+    const branch = `seo-studio/${String(doc.kind).replace(/_/g, "-")}-${String(doc.proposalId).slice(0, 8)}-${Date.now().toString(36)}`;
+    await ghRequest(conn, "POST", `/repos/${conn.repo}/git/refs`, { ref: `refs/heads/${branch}`, sha: base.object.sha });
+    try {
+      await ghRequest(conn, "PUT", `/repos/${conn.repo}/contents/${String(doc.target.file).split("/").map(encodeURIComponent).join("/")}`, { message: `SEO: ${String(doc.kind).replace(/_/g, " ")} (${doc.target.file})`, content: Buffer.from(updated, "utf8").toString("base64"), branch, sha: file.sha });
+      const pr = await ghRequest(conn, "POST", `/repos/${conn.repo}/pulls`, {
+        title: `SEO: ${String(doc.kind).replace(/_/g, " ")} on ${doc.target.url ?? doc.target.file}`.slice(0, 200), head: branch, base: conn.branch,
+        body: [`**Why:** ${doc.rationale}`, doc.evidence ? `**Evidence:** ${doc.evidence}` : "", `**File:** \`${doc.target.file}\``, "", "Opened by SEO Studio after the change was approved in the dashboard. Review it, run your checks, and merge it to publish. Nothing changes on the live site until you merge.", `Change id: ${doc.proposalId}`].filter(Boolean).join("\n\n"),
+      }) as { html_url?: string; number?: number };
+      if (!pr.html_url) throw new GithubError("GitHub did not return the pull request.");
+      await move(db, site, id, "pr_open", userId, { pullRequestUrl: pr.html_url, github: { branch, number: pr.number ?? null, file: doc.target.file }, appliedAt: new Date() });
+      return { applied: false, pullRequestUrl: pr.html_url };
+    } catch (error) {
+      await ghRequest(conn, "DELETE", `/repos/${conn.repo}/git/refs/heads/${branch}`).catch(() => undefined);
+      throw error;
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 300) : "The pull request could not be opened.";
+    await move(db, site, id, "failed", userId, { failure: message }).catch(() => undefined);
+    throw new Error(message);
+  }
+}
+
+/** Looks at open pull requests: a merged one means the change is in the code (applied); one closed without merging is marked failed. */
+export async function syncPullRequests(db: Db, site: Site, userId: string) {
+  const open = await db.collection(COLLECTION).find({ ...scope(site), status: "pr_open", "github.number": { $type: "number" } }, { projection: { proposalId: 1, github: 1 } }).limit(10).toArray();
+  if (!open.length) return 0;
+  const conn = await getConnection(db, site);
+  if (!conn) return 0;
+  let changed = 0;
+  for (const doc of open) {
+    try {
+      const pr = await ghRequest(conn, "GET", `/repos/${conn.repo}/pulls/${doc.github.number}`) as { state?: string; merged?: boolean };
+      if (pr.merged) { await move(db, site, String(doc.proposalId), "applied", userId, { mergedAt: new Date() }); changed++; }
+      else if (pr.state === "closed") { await move(db, site, String(doc.proposalId), "failed", userId, { failure: "The pull request was closed without being merged." }); changed++; }
+    } catch { /* GitHub unreachable: leave it as it is */ }
+  }
+  return changed;
 }
 
 export async function rollbackProposal(db: Db, site: Site, id: string, userId: string) {

@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Search, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench, Zap } from "lucide-react";
+import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Plug, Search, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench, Zap } from "lucide-react";
 
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
-type Card = { proposalId: string; kind: string; method: string; status: string; url?: string; before?: string; after?: string; rationale?: string; issueRuleId?: string; state?: "working" | "approved" | "applied" | "verified" | "error"; message?: string };
+type Card = { proposalId: string; kind: string; method: string; status: string; url?: string; before?: string; after?: string; rationale?: string; issueRuleId?: string; state?: "working" | "approved" | "applied" | "verified" | "pr" | "error"; message?: string; link?: string };
 type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean; proposals?: Card[] };
 type Skill = { name: string; description: string; origin: "builtin" | "user"; enabled: boolean; license?: string; scripts: string[] };
-type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
+type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; codeVia?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
 type RuleRow = { ruleId: string; title: string; severity: string; pages: number };
 type Resolution = {
-  openIssues: number; wordpressConnected: boolean; proposals: Record<string, number>;
+  openIssues: number; wordpressConnected: boolean; githubConnected?: boolean; proposals: Record<string, number>;
   rules: (RuleRow & { fix: string; automatable: boolean; note?: string })[];
   lastRun?: { phase: "running" | "completed" | "failed"; startedAt: string; error?: string; result?: { openBefore: number; openAfter: number; resolvedIssues: number; resolved: { ruleId: string; title: string; before: number; after: number }[]; stillOpen: RuleRow[]; newIssues: RuleRow[] } };
 };
@@ -21,7 +21,7 @@ type Config = { available: boolean; provider: string; models: { id: string; labe
 
 const post = (url: string, body: unknown, method = "POST") => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const show = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value, null, 1));
-const TABS = [["chat", "Agent", MessageSquare], ["skills", "Skills", Layers], ["changes", "Changes", GitPullRequest], ["tests", "Site tests", FlaskConical]] as const;
+const TABS = [["chat", "Agent", MessageSquare], ["skills", "Skills", Layers], ["changes", "Changes", GitPullRequest], ["tests", "Site tests", FlaskConical], ["connections", "Connections", Plug]] as const;
 const SUGGESTIONS = [
   { icon: Wrench, text: "Resolve all my open SEO issues" },
   { icon: ShieldAlert, text: "Review my open SEO issues and propose fixes" },
@@ -30,7 +30,7 @@ const SUGGESTIONS = [
   { icon: Wand2, text: "Write a technical SEO plan for this site" },
 ];
 
-export function AgentWorkbench({ websites, initialDomain, initialTab, scope }: { websites: Site[]; initialDomain: string; initialTab: string; scope: string }) {
+export function AgentWorkbench({ websites, initialDomain, initialTab, scope, initialPrompt = "" }: { websites: Site[]; initialDomain: string; initialTab: string; scope: string; initialPrompt?: string }) {
   const [tab, setTab] = useState(initialTab);
   const [domain, setDomain] = useState(initialDomain);
   const [config, setConfig] = useState<Config | null>(null);
@@ -42,11 +42,12 @@ export function AgentWorkbench({ websites, initialDomain, initialTab, scope }: {
       </div>
       <label className="ag-site"><Globe size={15} aria-hidden="true" /><select aria-label="Website" value={domain} onChange={(e) => setDomain(e.target.value)}>{websites.length ? websites.map((s) => <option key={s.domain} value={s.domain}>{s.name}</option>) : <option value="">No websites yet</option>}</select></label>
     </div>
-    {config && !config.available && <p role="alert" className="ag-alert is-error"><TriangleAlert size={16} aria-hidden="true" />The AI agent is not configured on this deployment (GROQ_API_KEY).</p>}
-    <div hidden={tab !== "chat"}><Chat key={domain} scope={scope} domain={domain} config={config} openChanges={() => setTab("changes")} /></div>
+    {config && !config.available && <p role="alert" className="ag-alert is-error"><TriangleAlert size={16} aria-hidden="true" />The AI agent is temporarily unavailable. Please try again later.</p>}
+    <div hidden={tab !== "chat"}><Chat key={domain} scope={scope} domain={domain} initialPrompt={initialPrompt} config={config} openChanges={() => setTab("changes")} openConnections={() => setTab("connections")} /></div>
     {tab === "skills" && <Skills />}
     {tab === "changes" && <Changes domain={domain} />}
     {tab === "tests" && <Tests domain={domain} config={config} />}
+    {tab === "connections" && <Connections domain={domain} />}
   </section>;
 }
 
@@ -82,42 +83,50 @@ function loadChat(key: string): Msg[] {
   } catch { return []; }
 }
 
-const CARD_TONE: Record<string, string> = { verified: "is-ok", applied: "is-ok", approved: "is-accent", error: "is-bad" };
-const CARD_LABEL: Record<string, string> = { verified: "Live and verified", applied: "Applied", approved: "Approved", error: "Needs attention", working: "Working…" };
+const CARD_TONE: Record<string, string> = { verified: "is-ok", applied: "is-ok", pr: "is-accent", approved: "is-accent", error: "is-bad" };
+const CARD_LABEL: Record<string, string> = { verified: "Live and verified", applied: "Applied", pr: "Pull request opened", approved: "Approved", error: "Needs attention", working: "Working…" };
 const pathOf = (url?: string) => { try { const u = new URL(url ?? ""); return `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`; } catch { return url ?? "site-wide"; } };
 
 /** The fixes the agent just recorded. One click applies them to the live WordPress site and checks the page; code fixes are approved for the coding agent. */
-function ProposalBatch({ cards, busy, note, onApply, onApprove, onReaudit, onOpenChanges }: { cards: Card[]; busy: boolean; note: string; onApply: (ids: string[]) => void; onApprove: (ids: string[]) => void; onReaudit: () => void; onOpenChanges: () => void }) {
+function ProposalBatch({ cards, busy, note, githubConnected, onConnect, onApply, onApprove, onReaudit, onOpenChanges }: { cards: Card[]; busy: boolean; note: string; githubConnected: boolean; onConnect: () => void; onApply: (ids: string[]) => void; onApprove: (ids: string[]) => void; onReaudit: () => void; onOpenChanges: () => void }) {
   const idle = (card: Card) => !card.state || card.state === "error";
   const wp = cards.filter((card) => card.method === "wordpress" && idle(card) && card.status === "proposed");
   const code = cards.filter((card) => card.method !== "wordpress" && idle(card) && card.status === "proposed");
+  const prs = githubConnected ? code : [];
+  const manual = githubConnected ? [] : code;
   const done = cards.filter((card) => card.state === "verified" || card.state === "applied").length;
   return <div className="ag-batch ag-stack">
     <div className="ag-batch-head"><strong>{cards.length} fix{cards.length === 1 ? "" : "es"} ready for your approval</strong>
       <div className="ag-row">
         {wp.length > 0 && <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply(wp.map((card) => card.proposalId))}><Zap size={14} aria-hidden="true" />Apply all live ({wp.length})</button>}
-        {code.length > 0 && <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => onApprove(code.map((card) => card.proposalId))}>Approve code fixes ({code.length})</button>}
+        {prs.length > 0 && <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply(prs.map((card) => card.proposalId))}><GitPullRequest size={14} aria-hidden="true" />Open pull requests ({prs.length})</button>}
+        {manual.length > 0 && <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={onConnect}><Plug size={14} aria-hidden="true" />Connect GitHub to apply code fixes</button>}
+        {manual.length > 0 && <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => onApprove(manual.map((card) => card.proposalId))}>Approve for my coding agent ({manual.length})</button>}
         <button type="button" className="ag-btn is-small" onClick={onOpenChanges}>Review in Changes</button>
       </div></div>
     {cards.map((card) => <div key={card.proposalId} className="ag-fix">
       <div className="ag-fix-top"><span className="ag-chip">{card.kind}</span><span className="ag-fix-url">{pathOf(card.url)}</span>
-        {card.state ? <span className={`ag-chip ${CARD_TONE[card.state] ?? ""}`}>{CARD_LABEL[card.state]}</span> : <span className="ag-chip is-accent">{card.method === "wordpress" ? "WordPress · live" : "Code change"}</span>}</div>
+        {card.state ? <span className={`ag-chip ${CARD_TONE[card.state] ?? ""}`}>{CARD_LABEL[card.state]}</span> : <span className="ag-chip is-accent">{card.method === "wordpress" ? "WordPress · live" : githubConnected ? "Code · pull request" : "Code change"}</span>}</div>
       <div className="ag-fix-diff">{card.before ? <div><small>Before</small><span>{card.before}</span></div> : null}<div><small>After</small><span>{card.after}</span></div></div>
       {card.rationale && <p className="ag-muted" style={{ margin: 0 }}>{card.rationale}</p>}
-      {card.message && <p className={card.state === "error" ? "ag-alert is-error" : "ag-note"} role={card.state === "error" ? "alert" : undefined} style={{ margin: 0 }}>{card.message}</p>}
+      {card.message && <p className={card.state === "error" ? "ag-alert is-error" : "ag-note"} role={card.state === "error" ? "alert" : undefined} style={{ margin: 0 }}>{card.message}{card.link && <> <a href={card.link} target="_blank" rel="noreferrer noopener">View pull request</a></>}</p>}
       {idle(card) && card.status === "proposed" && <div className="ag-actions" style={{ marginTop: 0 }}>{card.method === "wordpress"
         ? <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply([card.proposalId])}><Zap size={14} aria-hidden="true" />Apply live</button>
-        : <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => onApprove([card.proposalId])}>Approve</button>}</div>}
+        : githubConnected
+          ? <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply([card.proposalId])}><GitPullRequest size={14} aria-hidden="true" />Open pull request</button>
+          : <button type="button" className="ag-btn is-small" disabled={busy} onClick={onConnect}><Plug size={14} aria-hidden="true" />Connect GitHub to apply</button>}</div>}
     </div>)}
-    {done > 0 && <div className="ag-actions" style={{ marginTop: 0 }}><button type="button" className="ag-btn is-small" onClick={onReaudit}><RefreshCw size={14} aria-hidden="true" />Re-audit to confirm</button>{note && <span className="ag-muted">{note}</span>}</div>}
+    {(done > 0 || cards.some((card) => card.state === "pr")) && <div className="ag-actions" style={{ marginTop: 0 }}><button type="button" className="ag-btn is-small" onClick={onReaudit}><RefreshCw size={14} aria-hidden="true" />Re-audit to confirm</button>{note && <span className="ag-muted">{note}</span>}</div>}
   </div>;
 }
 
-function Chat({ scope, domain, config, openChanges }: { scope: string; domain: string; config: Config | null; openChanges: () => void }) {
+function Chat({ scope, domain, config, openChanges, openConnections, initialPrompt = "" }: { scope: string; domain: string; config: Config | null; openChanges: () => void; openConnections: () => void; initialPrompt?: string }) {
+  const [githubConnected, setGithubConnected] = useState(false);
+  useEffect(() => { if (domain) fetch(`/api/agent/github?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setGithubConnected(Boolean(d?.github?.connected))).catch(() => undefined); }, [domain]);
   const storeKey = `seo-agent-chat:${scope}:${domain}`;
   const [messages, setMessages] = useState<Msg[]>([]);
   const [restored, setRestored] = useState(false);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialPrompt);
   const [busy, setBusy] = useState(false);
   const [model, setModel] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -175,8 +184,9 @@ function Chat({ scope, domain, config, openChanges }: { scope: string; domain: s
     if (!okIds.length) return;
     const applied = await post("/api/agent/resolution", { domain, action: "apply", ids: okIds }).then((r) => r.json()).catch(() => ({ error: "The connection was interrupted." }));
     if (applied.error) { patchCards(mi, okIds, { state: "approved", message: applied.error }); return; }
-    for (const r of applied.results as { id: string; ok: boolean; verified?: boolean; error?: string }[]) {
+    for (const r of applied.results as { id: string; ok: boolean; verified?: boolean; error?: string; pullRequestUrl?: string }[]) {
       if (!r.ok) patchCards(mi, [r.id], { state: "error", message: r.error });
+      else if (r.pullRequestUrl) patchCards(mi, [r.id], { state: "pr", message: "Pull request opened. It goes live when you merge it.", link: r.pullRequestUrl });
       else patchCards(mi, [r.id], r.verified ? { state: "verified", message: "Applied and confirmed on the live page." } : { state: "applied", message: "Applied. The live page does not show it yet (a cache may need clearing). Re-audit to confirm." });
     }
   }
@@ -218,7 +228,7 @@ function Chat({ scope, domain, config, openChanges }: { scope: string; domain: s
             {m.tools?.includes("propose_change") && <button type="button" className="ag-btn is-primary is-small" onClick={openChanges}><GitPullRequest size={14} aria-hidden="true" />Review changes</button>}
             {FOLLOW_UPS.map(({ icon: Icon, label, prompt }) => <button key={label} type="button" className="ag-btn is-small" disabled={!domain} onClick={() => void send(prompt)}><Icon size={14} aria-hidden="true" />{label}</button>)}
           </div>}
-          {m.proposals?.length ? <ProposalBatch cards={m.proposals} busy={busy} note={reaudit} onApply={(ids) => void applyLive(i, ids)} onApprove={(ids) => void approveOnly(i, ids)} onReaudit={() => void startReaudit()} onOpenChanges={openChanges} /> : null}
+          {m.proposals?.length ? <ProposalBatch cards={m.proposals} busy={busy} note={reaudit} githubConnected={githubConnected} onConnect={openConnections} onApply={(ids) => void applyLive(i, ids)} onApprove={(ids) => void approveOnly(i, ids)} onReaudit={() => void startReaudit()} onOpenChanges={openChanges} /> : null}
           {m.approvals?.map((a) => <div key={a.id} className="workspace-card ag-card ag-approval">
             <strong>Approval needed: {a.tool}</strong>
             <pre className="ag-pre">{show(a.args)}</pre>
@@ -316,7 +326,7 @@ function ResolutionPanel({ domain, selected, approvedCount, onChanged }: { domai
     const res = await post("/api/agent/resolution", { domain, action, ids }); const d = await res.json().catch(() => ({}));
     if (!res.ok) setNote(d.error ?? "The action failed.");
     else if (action === "approve") { const ok = d.results.filter((r: { ok: boolean }) => r.ok).length; setNote(`Approved ${ok} of ${d.results.length}.${d.results.some((r: { ok: boolean }) => !r.ok) ? ` ${d.results.find((r: { ok: boolean; error?: string }) => !r.ok)?.error ?? ""}` : ""}`); }
-    else if (action === "apply") { const applied = d.results.filter((r: { ok: boolean }) => r.ok); const failed = d.results.filter((r: { ok: boolean }) => !r.ok); setNote(`Applied ${applied.length}, verified on the live page ${applied.filter((r: { verified?: boolean }) => r.verified).length}.${failed.length ? ` ${failed.length} failed: ${failed[0].error}` : ""}${applied.length ? " Run a re-audit to confirm the issues are gone." : ""}`); }
+    else if (action === "apply") { const applied = d.results.filter((r: { ok: boolean }) => r.ok); const failed = d.results.filter((r: { ok: boolean }) => !r.ok); const prs = applied.filter((r: { pullRequestUrl?: string }) => r.pullRequestUrl).length; setNote(`${applied.length - prs ? `Applied ${applied.length - prs}, verified on the live page ${applied.filter((r: { verified?: boolean }) => r.verified).length}.` : ""}${prs ? ` Opened ${prs} pull request${prs === 1 ? "" : "s"}: merge ${prs === 1 ? "it" : "them"} to publish.` : ""}${failed.length ? ` ${failed.length} failed: ${failed[0].error}` : ""}${applied.length ? " Run a re-audit to confirm the issues are gone." : ""}`); }
     else setNote(d.started ? "Re-audit started. Results appear here when it finishes." : "A re-audit is already running.");
     setWorking(""); await load(); onChanged();
   }
@@ -337,10 +347,11 @@ function ResolutionPanel({ domain, selected, approvedCount, onChanged }: { domai
     {fixes > 0 && <div className="ag-progress" role="progressbar" aria-label="Fixes applied" aria-valuemin={0} aria-valuemax={fixes} aria-valuenow={done}><span style={{ width: `${Math.round((done / fixes) * 100)}%` }} /></div>}
     <div className="ag-actions" style={{ marginTop: 0 }}>
       <button type="button" className="ag-btn is-primary" disabled={!selected.length || !!working} onClick={() => run("approve", selected)}>Approve selected ({selected.length})</button>
-      <button type="button" className="ag-btn is-primary" disabled={!approvedCount || !!working || !data.wordpressConnected} onClick={() => run("apply")} title={data.wordpressConnected ? undefined : "Connect the WordPress plugin to apply changes from SEO Studio."}>Apply approved ({approvedCount})</button>
+      <button type="button" className="ag-btn is-primary" disabled={!approvedCount || !!working || !(data.wordpressConnected || data.githubConnected)} onClick={() => run("apply")} title={data.wordpressConnected || data.githubConnected ? undefined : "Connect WordPress or GitHub (Connections tab) to apply changes from SEO Studio."}>Apply approved ({approvedCount})</button>
       <button type="button" className="ag-btn" disabled={!!working || running} onClick={() => run("reaudit")}><RefreshCw size={14} aria-hidden="true" />{running ? "Re-audit running…" : "Re-audit now"}</button>
     </div>
-    {!data.wordpressConnected && <p className="ag-muted" style={{ margin: 0 }}>WordPress is not connected, so fixes are code changes: approve them, then your coding agent implements them. Re-audit after your deploy.</p>}
+    {!data.wordpressConnected && !data.githubConnected && <p className="ag-muted" style={{ margin: 0 }}>Nothing is connected for applying fixes yet. Open the <strong>Connections</strong> tab to connect WordPress (fixes go live after you approve them) or GitHub (SEO Studio opens a pull request you merge). Until then, approved fixes wait for your coding agent.</p>}
+    {!data.wordpressConnected && data.githubConnected && <p className="ag-muted" style={{ margin: 0 }}>GitHub is connected: approved code fixes open pull requests. They go live when you merge them; re-audit after your deploy.</p>}
     {note && <p role="status" className="ag-note">{note}</p>}
     {data.lastRun?.phase === "failed" && <p role="alert" className="ag-alert is-error">The last re-audit failed: {data.lastRun.error}</p>}
     {result && <div className="ag-result" aria-live="polite">
@@ -373,8 +384,8 @@ function Changes({ domain }: { domain: string }) {
   const toggleSelected = (id: string) => setSkipped((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]));
   const tone = (status: string) => (["applied", "verified"].includes(status) ? "is-ok" : ["failed", "rejected"].includes(status) ? "is-bad" : "is-accent");
   return <div className="ag-stack" style={{ gap: 14 }}>
-    <p className="ag-lead">Every change the agent or an AI app suggests waits here. Review the before and after, then approve. WordPress changes are applied by SEO Studio and can be rolled back; code changes are implemented by your coding agent in a pull request.</p>
-    <ResolutionPanel domain={domain} selected={selected} approvedCount={items.filter((p) => p.status === "approved" && p.method === "wordpress").length} onChanged={() => void load()} />
+    <p className="ag-lead">Every change the agent or an AI app suggests waits here. Review the before and after, then approve. WordPress changes are applied by SEO Studio and can be rolled back. Code changes open a pull request in your GitHub repository, and go live when you merge it.</p>
+    <ResolutionPanel domain={domain} selected={selected} approvedCount={items.filter((p) => p.status === "approved" && (p.method === "wordpress" || p.codeVia === "github")).length} onChanged={() => void load()} />
     {note && <p role="status" className="ag-note">{note}</p>}
     {!items.length && <div className="ag-empty-card"><GitPullRequest size={26} aria-hidden="true" /><strong>No changes yet.</strong><span>Ask the agent to propose a fix and it will appear here for your approval.</span></div>}
     {items.map((p) => <div key={p.proposalId} className="workspace-card ag-card ag-change ag-stack">
@@ -384,7 +395,9 @@ function Changes({ domain }: { domain: string }) {
       <div className="ag-actions">
         {p.status === "proposed" && <><button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "approve")}>Approve</button><button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "reject")}>Reject</button></>}
         {p.status === "approved" && p.method === "wordpress" && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}>Apply to WordPress</button>}
-        {p.status === "approved" && p.method === "code" && <span className="ag-muted">Approved. Ask your coding agent (Claude Code, Cursor…) to implement it with the SEO Studio connection.</span>}
+        {p.status === "approved" && p.method === "code" && p.codeVia === "github" && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}><GitPullRequest size={14} aria-hidden="true" />Open pull request</button>}
+        {p.status === "approved" && p.method === "code" && p.codeVia !== "github" && <span className="ag-muted">Approved. SEO Studio can open a pull request for this once GitHub is connected (Connections tab) and the agent proposes it with the file and edits. Or have your coding agent implement it.</span>}
+        {p.status === "pr_open" && <span className="ag-muted">Pull request open. Merge it to publish; this page updates after the merge.</span>}
         {["applied", "verified"].includes(p.status) && p.method === "wordpress" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "rollback")}>Roll back</button>}
         {p.status === "failed" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "approve")}>Approve again</button>}
       </div>
@@ -418,11 +431,11 @@ function Tests({ domain, config }: { domain: string; config: Config | null }) {
   }
   return <div className="ag-stack" style={{ gap: 14 }}>
     <p className="ag-lead">Run automated browser tests on one page: SEO checks, responsive layout, broken links, accessibility, JavaScript errors, performance and regression against the last run.</p>
-    {config && !config.worker && <p role="alert" className="ag-alert"><TriangleAlert size={16} aria-hidden="true" />Browser tests need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET). See docs/AI-AGENT.md.</p>}
+    {config && !config.worker && <p role="alert" className="ag-alert"><TriangleAlert size={16} aria-hidden="true" />Browser tests are temporarily unavailable. Please try again later.</p>}
     <div className="ag-card ag-stack">
       <input className="ag-input" aria-label="Page URL" placeholder={`https://${domain || "your-site.com"}/ (blank = home page)`} value={url} onChange={(e) => setUrl(e.target.value)} />
       <div className="ag-suites">{(config?.siteTestSuites ?? []).map((s) => <label key={s}><input type="checkbox" checked={suites.includes(s)} onChange={(e) => setSuites(e.target.checked ? [...suites, s] : suites.filter((x) => x !== s))} />{s}</label>)}</div>
-      <div><button type="button" className="ag-btn is-primary" onClick={run} disabled={!domain || !suites.length}>Run tests</button></div>
+      <div><button type="button" className="ag-btn is-primary" onClick={run} disabled={!domain || !suites.length || (config !== null && !config.worker)}>Run tests</button></div>
     </div>
     {note && <p role="alert" className="ag-alert is-error">{note}</p>}
     {job && <div className="workspace-card ag-card ag-results">
@@ -431,5 +444,54 @@ function Tests({ domain, config }: { domain: string; config: Config | null }) {
       {Object.entries(job.result?.suites ?? {}).map(([name, s]) => <details key={name} open={s.findings.some((f) => f.severity !== "info")}><summary><strong>{name}</strong> — {job.result?.summary?.[name]?.errors ?? 0} errors, {job.result?.summary?.[name]?.warnings ?? 0} warnings</summary><ul>{s.findings.map((f, i) => <li key={i}>{f.severity}: {f.message}{f.detail ? ` (${show(f.detail)})` : ""}</li>)}{!s.findings.length && <li>No problems found.</li>}</ul></details>)}
       {job.files?.map((f) => <div key={f.name}><a href={`/api/agent/jobs/${jobId}/files/${encodeURIComponent(f.name)}`}>{f.name}</a></div>)}
     </div>}
+  </div>;
+}
+
+
+
+type ConnState = { github: { connected: boolean; repo?: string; branch?: string; login?: string | null }; wordpress: { connected: boolean } } | null;
+/** Where the user gives the agent access: WordPress for live edits, GitHub for pull requests. Tokens are only ever sent, never shown again. */
+function Connections({ domain }: { domain: string }) {
+  const [state, setState] = useState<ConnState>(null);
+  const [repo, setRepo] = useState(""); const [token, setToken] = useState(""); const [branch, setBranch] = useState("");
+  const [busy, setBusy] = useState(false); const [note, setNote] = useState(""); const [error, setError] = useState("");
+  const load = useCallback(() => { if (domain) fetch(`/api/agent/github?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then(setState).catch(() => undefined); }, [domain]);
+  useEffect(() => { load(); }, [load]);
+  async function connect(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError(""); setNote("");
+    const res = await post("/api/agent/github", { domain, repo, token, branch: branch || undefined }); const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setError(d.error ?? "GitHub could not be connected."); return; }
+    setToken(""); setNote(`Connected to ${d.github.repo}.`); load();
+  }
+  async function disconnect() {
+    setBusy(true); setError("");
+    const res = await post("/api/agent/github", { domain }, "DELETE");
+    setBusy(false);
+    if (res.ok) { setNote("GitHub disconnected."); load(); } else setError("Could not disconnect.");
+  }
+  return <div className="ag-stack" style={{ gap: 14 }}>
+    <p className="ag-lead">Give the agent access once, and it can apply approved fixes itself. You still approve every change, and nothing is published without you.</p>
+    <div className="workspace-card ag-card ag-stack">
+      <header><h3>WordPress</h3><span className={`ag-chip ${state?.wordpress.connected ? "is-ok" : ""}`}>{state ? (state.wordpress.connected ? "Connected" : "Not connected") : "Checking…"}</span></header>
+      <p className="ag-muted" style={{ margin: 0 }}>For WordPress sites. After you approve a fix, SEO Studio applies it through the plugin (titles, descriptions, headings, schema, redirects) and checks the live page. Every change can be rolled back.</p>
+      {!state?.wordpress.connected && <div className="ag-actions"><a className="ag-btn is-small" href="/dashboard/wordpress">Connect the WordPress plugin</a></div>}
+    </div>
+    <div className="workspace-card ag-card ag-stack">
+      <header><h3>GitHub (any code site)</h3><span className={`ag-chip ${state?.github.connected ? "is-ok" : ""}`}>{state ? (state.github.connected ? "Connected" : "Not connected") : "Checking…"}</span></header>
+      <p className="ag-muted" style={{ margin: 0 }}>For Next.js, React, static and any other code. The agent finds the right file, proposes an exact edit with a before and after, and after your approval opens a pull request. It never pushes to your main branch: the change goes live only when you merge.</p>
+      {state?.github.connected ? <div className="ag-stack" style={{ gap: 8 }}>
+        <div><strong>{state.github.repo}</strong> <span className="ag-muted">branch {state.github.branch}{state.github.login ? ` · connected as ${state.github.login}` : ""}</span></div>
+        <div className="ag-actions"><button type="button" className="ag-btn is-small" disabled={busy} onClick={() => void disconnect()}>Disconnect</button></div>
+      </div> : <form className="ag-stack" style={{ gap: 8 }} onSubmit={connect}>
+        <label className="ag-field">Repository<input className="ag-input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name, for example acme/website" required maxLength={200} /></label>
+        <label className="ag-field">Access token<input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" required maxLength={255} /></label>
+        <label className="ag-field">Branch (optional)<input className="ag-input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Default branch" maxLength={100} /></label>
+        <details className="ag-more"><summary>How to create the token</summary><ol className="ag-muted" style={{ margin: "6px 0 0", paddingLeft: 18 }}><li>On GitHub open Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens &gt; Generate new token.</li><li>Under Repository access choose Only select repositories and pick this site&apos;s repository.</li><li>Set <strong>Contents</strong> and <strong>Pull requests</strong> to Read and write. Nothing else is needed.</li><li>Paste the token here. It is checked, stored encrypted and never shown again; you can disconnect at any time.</li></ol></details>
+        <div className="ag-actions"><button className="ag-btn is-primary" disabled={busy || !repo || !token}>{busy ? "Checking…" : "Connect GitHub"}</button></div>
+      </form>}
+    </div>
+    {note && <p role="status" className="ag-note">{note}</p>}
+    {error && <p role="alert" className="ag-alert is-error">{error}</p>}
   </div>;
 }

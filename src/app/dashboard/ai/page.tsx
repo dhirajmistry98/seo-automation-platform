@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import clientPromise from "@/lib/mongodb";
 import { getAiConfig, getUsageStats } from "@/lib/ai/config";
+import { aiProvider } from "@/lib/ai/provider";
 import { GEMINI_MODELS } from "@/lib/ai/models";
 import { getWorkspaceData } from "@/lib/workspace-data";
 import { AiStudio } from "@/components/workspace/ai-studio";
@@ -24,7 +25,7 @@ export default async function AiStudioPage({ searchParams }: { searchParams: Pro
     getWorkspaceData(session.user.id),
   ]);
 
-  const hasApiKey = Boolean(process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY);
+  const hasApiKey = aiProvider() !== null;
 
   return <>
     <header className="workspace-page-heading">

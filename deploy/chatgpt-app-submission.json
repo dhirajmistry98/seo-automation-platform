@@ -829,7 +829,7 @@
     },
     "get_wordpress_status": {
       "annotations": {
-        "title": "Get WordPress connection status",
+        "title": "Get WordPress and GitHub connection status",
         "readOnlyHint": true,
         "destructiveHint": false,
         "openWorldHint": false
@@ -838,6 +838,32 @@
         "read_only_justification": "Reads only the signed-in account data allowed for this website.",
         "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
         "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "find_repo_files": {
+      "annotations": {
+        "title": "Find files in the connected GitHub repository",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads files from the repository the signed-in user connected for this website, and never changes it; a change only happens after the user approves it in SEO Studio and then merges the pull request.",
+        "open_world_justification": "Contacts GitHub using the access token the signed-in user connected for this website. Secrets and build folders are never read.",
+        "destructive_justification": "Does not delete anything or change website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
+    "read_repo_file": {
+      "annotations": {
+        "title": "Read a file from the connected GitHub repository",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Reads files from the repository the signed-in user connected for this website, and never changes it; a change only happens after the user approves it in SEO Studio and then merges the pull request.",
+        "open_world_justification": "Contacts GitHub using the access token the signed-in user connected for this website. Secrets and build folders are never read.",
+        "destructive_justification": "Does not delete anything or change website content; website changes need separate approval by the signed-in user in SEO Studio."
       }
     },
     "propose_change": {

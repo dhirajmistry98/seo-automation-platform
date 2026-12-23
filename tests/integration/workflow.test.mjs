@@ -174,7 +174,7 @@ test("code/GitHub flow: coding agent reads instructions only after approval, rec
   await assert.rejects(call("record_pull_request", { domain: "example.com", proposalId: proposal.proposalId, url: "https://evil.example/o/r/pull/3" }), /GitHub, GitLab or Bitbucket/);
   await call("record_pull_request", { domain: "example.com", proposalId: proposal.proposalId, url: "https://github.com/o/r/pull/3" });
   assert.equal((await getProposalDoc(env.db, s, proposal.proposalId)).status, "pr_open");
-  await assert.rejects(applyProposal(env.db, s, proposal.proposalId, "user-1"), /coding agent/);
+  await assert.rejects(applyProposal(env.db, s, proposal.proposalId, "user-1"), /Approve this change/, "a recorded pull request is not applied a second time");
   await recordVerification(env.db, s, proposal.proposalId, "user-1", { passed: false, checks: [{ name: "title matches", passed: false }] });
   assert.equal((await getProposalDoc(env.db, s, proposal.proposalId)).status, "pr_open", "failed verification leaves it open");
   await recordVerification(env.db, s, proposal.proposalId, "user-1", { passed: true, checks: [] });
@@ -483,4 +483,21 @@ test("agent: batch proposals are checked, limited, private and need the write sc
   const bad = await call("propose_changes", { domain: "example.com", changes: [{ method: "code", kind: "nope", rationale: "long enough reason" }, { method: "code", kind: "meta_title", after: "ok", rationale: "long enough reason" }] });
   assert.deepEqual([bad.recorded, bad.failed], [1, 1]);
   assert.match(bad.results[0].error, /Unsupported/);
+});
+
+test("users never see setup details: an unavailable worker or model gives a plain message and the detail goes to the server log", async () => {
+  const saved = { secret: process.env.WORKER_SECRET, groq: process.env.GROQ_API_KEY, router: process.env.OPENROUTER_API_KEY, gemini: process.env.GEMINI_API_KEY };
+  const warn = console.warn; const logged = []; console.warn = (...a) => { logged.push(a.join(" ")); };
+  try {
+    delete process.env.WORKER_SECRET;
+    for (const [name, args] of [["run_site_tests", { domain: "example.com" }], ["run_skill_script", { name: "schema-markup", script: "scripts/validate_jsonld.mjs" }]]) {
+      await assert.rejects(call(name, args), (error) => { assert.match(error.message, /temporarily unavailable/); assert.doesNotMatch(error.message, /WORKER_SECRET|deployment|docs\//); return true; });
+    }
+    assert.ok(logged.some((line) => line.includes("WORKER_SECRET")), "the operator still gets the detail in the log");
+    delete process.env.GROQ_API_KEY; delete process.env.OPENROUTER_API_KEY; delete process.env.GEMINI_API_KEY;
+    await assert.rejects(runAgent({ db: env.db, userId: "user-1", domain: "example.com", message: "hello", history: [], emit: () => {} }), (error) => { assert.match(error.message, /temporarily unavailable/); assert.doesNotMatch(error.message, /GROQ_API_KEY/); return true; });
+  } finally {
+    console.warn = warn;
+    for (const [key, value] of [["WORKER_SECRET", saved.secret], ["GROQ_API_KEY", saved.groq], ["OPENROUTER_API_KEY", saved.router], ["GEMINI_API_KEY", saved.gemini]]) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
 });

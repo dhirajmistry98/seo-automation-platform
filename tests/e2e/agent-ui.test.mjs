@@ -47,7 +47,7 @@ test.before(async () => {
   await context.addCookies([{ name: "authjs.session-token", value: token, url: ORIGIN, httpOnly: true, sameSite: "Lax" }]);
   // Next compiles routes on first use in dev mode, and a late compile can reload the page under a running test: compile everything first.
   const headers = { origin: ORIGIN, "content-type": "application/json" };
-  for (const path of ["/dashboard/agent", "/dashboard/agent?tab=skills", "/dashboard/agent?tab=changes", "/api/agent/config", "/api/agent/skills", "/api/agent/skills/none", "/api/agent/proposals?domain=example.com", "/api/agent/resolution?domain=example.com", "/api/agent/jobs/none"]) await context.request.get(`${ORIGIN}${path}`, { timeout: 180_000 });
+  for (const path of ["/dashboard/agent", "/dashboard/agent?tab=skills", "/dashboard/agent?tab=changes", "/api/agent/config", "/api/agent/skills", "/api/agent/skills/none", "/api/agent/proposals?domain=example.com", "/api/agent/resolution?domain=example.com", "/api/agent/jobs/none", "/dashboard/ai", "/api/ai/site-defaults?domain=example.com", "/dashboard/visibility", "/dashboard/visibility/example.com", "/api/sites/example.com/visibility", "/api/agent/github?domain=example.com"]) await context.request.get(`${ORIGIN}${path}`, { timeout: 180_000 });
   await context.request.post(`${ORIGIN}/api/agent/skills`, { headers, data: {}, timeout: 180_000 });
   await context.request.patch(`${ORIGIN}/api/agent/skills/none`, { headers, data: { enabled: true }, timeout: 180_000 });
   await context.request.delete(`${ORIGIN}/api/agent/skills/none`, { headers, timeout: 180_000 });
@@ -89,9 +89,10 @@ test("agent page loads for the signed-in user with their site and the four tabs"
 });
 
 test("chat without a model key shows a clear error instead of failing silently", async () => {
+  await ownedByReact('textarea[aria-label="Message"]');
   await page.getByLabel("Message").fill("What are my top SEO issues?");
   await page.getByRole("button", { name: "Send" }).click();
-  await page.getByText(/GROQ|not configured|unavailable|API key/i).first().waitFor({ timeout: 30_000 });
+  await page.getByText("The AI agent is temporarily unavailable. Please try again later.").first().waitFor({ timeout: 30_000 });
 });
 
 test("agent replies render as Markdown (tables, bold, lists, code) and never as raw symbols or HTML", async () => {
@@ -104,7 +105,8 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
   const events = [{ type: "start", skills: ["competitor-analysis"] }, { type: "tool", name: "propose_change" }, { type: "text", text: markdown }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
   await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: events }));
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByText(/not configured/i).first().waitFor({ timeout: 60_000 }); // the previous test's reply is restored, so the page is hydrated
+  await page.getByText(/temporarily unavailable/i).first().waitFor({ timeout: 60_000 }); // the previous test's reply is restored, so the page is hydrated
+  await ownedByReact('textarea[aria-label="Message"]');
   await page.getByLabel("Message").fill("give me competitor");
   await page.getByRole("button", { name: "Send" }).click();
   const bubble = page.locator(".ag-md").last();
@@ -149,8 +151,32 @@ test("agent replies render as Markdown (tables, bold, lists, code) and never as 
   await page.unroute("**/api/agent/chat");
 });
 
+/**
+ * Server-rendered text (and buttons) appear before React has attached its handlers, and a dev server compiling cold can take a long
+ * time to do that. A click in that window is silently lost, so wait until React owns the buttons before clicking.
+ */
+async function hydrated() {
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => Object.keys(b).some((k) => k.startsWith("__reactProps"))), null, { timeout: 120_000 });
+}
+/** Typing into a controlled field before React owns it is lost (the field is reset when React takes over), so wait for the field itself. */
+async function ownedByReact(selector) {
+  await page.waitForFunction((sel) => { const el = document.querySelector(sel); return Boolean(el) && Object.keys(el).some((k) => k.startsWith("__reactProps")); }, selector, { timeout: 120_000 });
+}
+async function openTab(name) {
+  await hydrated();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+/** On a failure, say what the page looked like and what the server logged, so a flaky first run can be explained. */
+async function diagnose(error) {
+  const body = (await page.locator("body").innerText().catch(() => "(no body)")).slice(0, 1200);
+  // A new Error: Node prints the stack captured at construction, so editing error.message would not show.
+  throw new Error(`${error.message}\n--- page ${page.url()}\n${body}\n--- server log tail\n${logs.slice(-2500)}`, { cause: error });
+}
+
 test("skills tab lists the 14 built-in SEO skills and manages a custom skill (create, disable, enable, delete)", async () => {
-  await page.getByRole("button", { name: "Skills", exact: true }).click();
+  await openTab("Skills");
+  await page.getByText("technical-seo", { exact: true }).first().waitFor({ timeout: 45_000 }).catch(diagnose);
   for (const name of ["technical-seo", "schema-markup", "geo-aeo-llmo", "seo-reporting-strategy"]) await page.getByText(name, { exact: true }).first().waitFor({ timeout: 90_000 });
   const builtIn = await page.locator(".workspace-card", { hasText: "built-in" }).count();
   assert.ok(builtIn >= 14, `expected at least 14 built-in skill cards, saw ${builtIn}`);
@@ -185,11 +211,19 @@ test("skills tab: one-click import of the Anthropic PDF skill from GitHub (real 
 });
 
 test("changes and site-tests tabs render for the selected website", async () => {
-  await page.getByRole("button", { name: "Changes", exact: true }).click();
+  await openTab("Changes");
   await page.getByText("No changes yet.").waitFor({ timeout: 30_000 });
   await shot("3-changes");
   await page.getByRole("button", { name: "Site tests", exact: true }).click();
   await page.getByText(/responsive|accessibility|regression/i).first().waitFor({ timeout: 30_000 });
+  // no worker here: users see a plain notice and a disabled button, never an environment variable or a docs path
+  await page.getByText("Browser tests are temporarily unavailable. Please try again later.").waitFor();
+  assert.ok(await page.getByRole("button", { name: "Run tests" }).isDisabled());
+  for (const tab of ["Agent", "Skills", "Changes", "Site tests"]) {
+    await page.getByRole("button", { name: tab, exact: true }).click();
+    const visible = await page.locator("main, section").first().innerText();
+    assert.doesNotMatch(visible, /GROQ_API_KEY|WORKER_SECRET|OPENROUTER|GEMINI_API_KEY|AI-AGENT\.md|MONGODB|\.env\b/, `${tab} tab leaks setup details`);
+  }
   await shot("4-tests");
 });
 
@@ -205,7 +239,7 @@ test("resolve all: progress panel, selective bulk approve, WordPress-not-connect
   await panel.getByText("Missing title").waitFor();
   await panel.getByRole("button", { name: "Approve selected (2)" }).waitFor();
   assert.ok(await panel.getByRole("button", { name: /Apply approved/ }).isDisabled(), "no WordPress: nothing to apply from SEO Studio");
-  await panel.getByText(/WordPress is not connected/).waitFor();
+  await panel.getByText(/Nothing is connected for applying fixes/).waitFor();
   // untick one fix, approve only the other
   await page.getByLabel("Select schema change").uncheck();
   await panel.getByRole("button", { name: "Approve selected (1)" }).click();
@@ -237,10 +271,10 @@ test("resolve all: progress panel, selective bulk approve, WordPress-not-connect
 
 const chatStream = (items) => [{ type: "start", skills: ["technical-seo"] }, { type: "tool", name: "propose_changes" }, { type: "proposals", items }, { type: "text", text: "I recorded **3 fixes**." }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
 async function freshChat() {
+  await page.evaluate(() => window.sessionStorage.clear()); // the saved conversation is restored after load, so clear it before navigating
   await page.goto(`${ORIGIN}/dashboard/agent`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Message").waitFor({ timeout: 60_000 });
-  const clear = page.getByRole("button", { name: "New chat" });
-  if (await clear.count()) await clear.click();
+  await page.getByText("Ask your SEO agent").waitFor({ timeout: 60_000 });
+  await ownedByReact('textarea[aria-label="Message"]');
 }
 
 test("chat: fix cards show before/after and one click applies live, verifies the page and offers a re-audit (resolution API mocked)", async () => {
@@ -265,13 +299,14 @@ test("chat: fix cards show before/after and one click applies live, verifies the
   await batch.getByText("A better title").waitFor();
   assert.equal(await page.locator(".ag-md strong", { hasText: "3 fixes" }).count(), 1);
   await batch.getByRole("button", { name: "Apply all live (2)" }).waitFor();
-  await batch.getByRole("button", { name: "Approve code fixes (1)" }).waitFor();
+  await batch.getByRole("button", { name: "Connect GitHub to apply code fixes" }).waitFor();
+  await batch.getByRole("button", { name: "Approve for my coding agent (1)" }).waitFor();
   await shot("8-chat-fixes");
   await batch.getByRole("button", { name: "Apply all live (2)" }).click();
   await batch.getByText("Live and verified").waitFor();
   await batch.getByText(/does not show it yet/).waitFor();
   assert.deepEqual(calls.map((c) => [c.action, c.ids]), [["approve", ["a", "b"]], ["apply", ["a", "b"]]]);
-  await batch.getByRole("button", { name: "Approve", exact: true }).click();
+  await batch.getByRole("button", { name: "Approve for my coding agent (1)" }).click();
   await batch.getByText(/Your coding agent can now implement it/).waitFor();
   await batch.getByRole("button", { name: "Re-audit to confirm" }).click();
   await batch.getByText(/Re-audit started/).waitFor();
@@ -290,6 +325,7 @@ test("chat: applying a fix the site cannot take shows the real error and marks t
   try {
     await freshChat();
     await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: chatStream([{ proposalId: "wp-fail", kind: "meta_title", method: "wordpress", status: "proposed", url: "https://example.com/hello/", before: "Old title", after: "New title", rationale: "The audit found a weak title." }]) }));
+    await ownedByReact('textarea[aria-label="Message"]');
     await page.getByLabel("Message").fill("fix my title");
     await page.getByRole("button", { name: "Send" }).click();
     const batch = page.locator(".ag-batch");
@@ -302,4 +338,160 @@ test("chat: applying a fix the site cannot take shows the real error and marks t
     await page.unroute("**/api/agent/chat");
     await env.db.collection("websites").updateOne({ _id: site._id }, { $unset: { pluginTokenEncrypted: "" } });
   }
+});
+
+const VISIBLE_RICH = `<html lang="en"><head><title>How our verified service helps local businesses</title><meta name="description" content="A clear summary that explains the service, the people responsible, and the evidence customers can review."><script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": [{ "@type": "Organization", name: "Example" }, { "@type": "FAQPage", mainEntity: [] }] })}</script></head><body><h1>Our service</h1><h2>How does this service work?</h2><p>This explanation provides a concise answer with useful context and verifiable steps for readers who need to understand the service.</p></body></html>`;
+
+test("AI Studio: each tool changes the form, and keywords, pages and notes come from the website's saved data", async () => {
+  const { auditHtml } = await import("../../src/lib/seo/audit.ts");
+  const { persistCrawlResult } = await import("../../src/lib/seo/persist-crawl.ts");
+  const site = await env.db.collection("websites").findOne({ domain: "example.com" });
+  const pages = [["/", VISIBLE_RICH], ["/about", "<html><head><title>About us page</title></head><body><p>Hi</p></body></html>"]].map(([path, html]) => auditHtml(`https://example.com${path}`, `https://example.com${path}`, 200, html, new Headers()));
+  await persistCrawlResult({ db: env.db, site, ownerId: USER, auditId: "e2e-audit", pages, skippedByRobots: 0, failedPages: 0, searchAccess: { robotsTxt: { available: true, statusCode: 200 }, bots: { GPTBot: "allowed_on_root", "OAI-SearchBot": "not_specified", ClaudeBot: "blocked_on_root", PerplexityBot: "unknown", "Google-Extended": "not_specified" }, llmsTxt: { status: "not_found", statusCode: 404, bytes: null } }, startedAt: new Date() });
+  await env.db.collection("google_search_console_reports").insertOne({ organizationId: site.organizationId, websiteDomain: "example.com", dimension: "query", generatedAt: new Date(), rows: [{ keys: ["oak dining tables"], clicks: 2, impressions: 300, position: 9 }] });
+
+  await page.goto(`${ORIGIN}/dashboard/ai`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "AI Studio", exact: true }).waitFor({ timeout: 90_000 });
+  // no env-var names or setup instructions for end users
+  assert.doesNotMatch(await page.locator("body").innerText(), /GROQ_API_KEY|OPENROUTER|GEMINI_API_KEY|\.env\b/);
+  const form = page.locator(".ai-generate-form");
+  await form.getByRole("heading", { name: "SEO Titles" }).waitFor();
+  // keyword chips come from the saved primary keywords and Search Console queries
+  await form.getByRole("button", { name: "oak dining tables" }).waitFor({ timeout: 30_000 });
+  await form.getByRole("button", { name: "seo audit" }).click();
+  assert.equal(await form.getByPlaceholder("e.g. handcrafted wooden furniture").inputValue(), "seo audit");
+  // the crawled pages fill url, title and description
+  await form.locator("select").nth(1).selectOption({ label: /About us page/ }).catch(async () => { const value = await form.locator("select").nth(1).locator("option", { hasText: "About us page" }).getAttribute("value"); await form.locator("select").nth(1).selectOption(value); });
+  assert.equal(await form.getByPlaceholder("https://example.com/page").inputValue(), "https://example.com/about");
+  assert.equal(await form.getByPlaceholder("Current or draft title").inputValue(), "About us page");
+  // another tool: different heading and different fields
+  await page.getByRole("button", { name: /Content Brief/ }).click();
+  await form.getByRole("heading", { name: "Content Brief" }).waitFor();
+  await form.getByText("Target audience").waitFor();
+  assert.equal(await form.getByText("Page URL").count(), 0);
+  // data-driven tools say which saved data they use
+  await page.getByRole("button", { name: /Audit Summary/ }).click();
+  await form.getByText(/Uses this website.s latest completed site audit/).waitFor();
+  await page.getByRole("button", { name: /Report Narrative/ }).click();
+  await form.getByText(/latest audit and Search Console queries/).waitFor();
+  await shot("8-ai-studio");
+
+  // GEO / AEO / LLMO: run the analysis from the saved crawl in the browser
+  await page.goto(`${ORIGIN}/dashboard/visibility/example.com`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "GEO, AEO & LLMO" }).waitFor({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  await page.getByText("Analysis saved from the latest website crawl.").waitFor({ timeout: 60_000 });
+  const cards = page.locator(".visibility-score-card");
+  assert.equal(await cards.count(), 3);
+  const scores = await cards.locator("strong").allInnerTexts();
+  assert.ok(scores.every((t) => /^\d+\/100$/.test(t.replace(/\s/g, ""))), scores.join());
+  await page.getByText("ClaudeBot").waitFor();
+  await page.getByText("Homepage blocked by fetched rules").waitFor();
+  await page.getByText("llms.txt").first().waitFor();
+  const saved = await env.db.collection("seo_visibility_reports").findOne({ websiteDomain: "example.com" });
+  assert.equal(saved.pageCount, 2);
+  assert.ok(saved.scores.geo > 0 && saved.scores.geo < 100, `half of the pages carry entity markup: ${JSON.stringify(saved.scores)}`);
+  // no engine key in the browser: the answer-engine section does not show setup instructions
+  assert.doesNotMatch(await page.locator("body").innerText(), /_API_KEY|\.env\b/);
+  await shot("9-visibility");
+  // the report hands its weakest signals to the agent as a ready prompt, which is only sent when the user presses Send
+  await page.getByRole("link", { name: "Fix these with the AI agent" }).click();
+  await page.getByRole("heading", { name: "AI agent", exact: true }).waitFor({ timeout: 90_000 });
+  const prompt = await page.getByLabel("Message").inputValue();
+  assert.match(prompt, /Improve my GEO, AEO and LLMO readiness \(GEO \d+, AEO \d+, LLMO \d+\)\. Weakest signals: .*Author attribution/);
+});
+
+test("agent tables with many columns keep words whole and scroll sideways instead of breaking letters", async () => {
+  const table = ["| Priority | Issue / action | Why it's first | Evidence (saved audit) | Expected SEO impact | Verification steps |", "| :-- | :-- | :-- | :-- | :-- | :-- |",
+    "| 1 | **Fix long H1 tags** (code change) – 3 pages | High-impact, low-effort: H1 length over 60 chars dilutes keyword relevance. | `headings.h1_long` – 3 URLs flagged | ↑ keyword-to-content relevance | 1. Approve the three proposals. 2. Run **Verify change** on each URL. |"].join("\n");
+  const events = [{ type: "start", skills: [] }, { type: "text", text: table }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
+  await page.goto(`${ORIGIN}/dashboard/agent`, { waitUntil: "domcontentloaded" });
+  await hydrated();
+  await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: events }));
+  await ownedByReact('textarea[aria-label="Message"]');
+  await page.getByLabel("Message").fill("plan");
+  await page.getByRole("button", { name: "Send" }).click();
+  const wrap = page.locator(".ag-table-wrap").last();
+  await wrap.waitFor({ timeout: 30_000 });
+  const priority = wrap.locator("th", { hasText: "Priority" });
+  assert.ok((await priority.boundingBox()).height < 50, "the Priority heading must stay on one line");
+  const cell = wrap.locator("td").nth(4);
+  assert.ok((await cell.boundingBox()).width >= 100, "cells must not be squeezed to a sliver");
+  assert.ok(!/keyword-to-c\nontent/.test(await cell.innerText()));
+  await shot("10-table");
+  await page.unroute("**/api/agent/chat");
+});
+
+test("connections: the agent asks for access, GitHub is connected from the page, and code fixes become pull requests", async () => {
+  // real backend: signed in, same origin, the token is never echoed back, and bad input is refused before any network call
+  const headers = { origin: ORIGIN, "content-type": "application/json" };
+  const state = await (await page.request.get(`${ORIGIN}/api/agent/github?domain=example.com`)).json();
+  assert.deepEqual(state, { github: { connected: false }, wordpress: { connected: false } });
+  assert.equal((await page.request.post(`${ORIGIN}/api/agent/github`, { data: { domain: "example.com", repo: "a/b", token: "x".repeat(30) } })).status(), 403, "needs the same origin");
+  const bad = await page.request.post(`${ORIGIN}/api/agent/github`, { headers, data: { domain: "example.com", repo: "not a repo", token: "ghp_" + "x".repeat(30) } });
+  assert.equal(bad.status(), 400);
+  const badText = await bad.text();
+  assert.match(badText, /owner\/name/);
+  assert.ok(!badText.includes("xxxx"), "the token is never echoed");
+  assert.equal((await (await browser.newContext()).request.get(`${ORIGIN}/api/agent/github?domain=example.com`)).status(), 401);
+
+  await page.goto(`${ORIGIN}/dashboard/agent?tab=connections`, { waitUntil: "domcontentloaded" });
+  await hydrated();
+  await page.getByRole("heading", { name: "GitHub (any code site)" }).waitFor({ timeout: 60_000 });
+  await page.getByRole("heading", { name: "WordPress" }).waitFor();
+  await page.getByText("Not connected").first().waitFor();
+  await page.getByText("How to create the token").click();
+  await page.getByText(/Pull requests to Read and write|Contents.*and.*Pull requests.*Read and write/s).first().waitFor();
+  assert.doesNotMatch(await page.locator(".ag").innerText(), /WORDPRESS_TOKEN_ENCRYPTION_KEY|GROQ_API_KEY|\.env\b/);
+  // a refused token shows GitHub's reason, and the password field keeps no copy of it on the page
+  let linked = false;
+  await page.route("**/api/agent/github**", async (route) => {
+    const method = route.request().method();
+    if (method === "GET") return linked ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ github: { connected: true, repo: "acme/site", branch: "main", login: "dev-user" }, wordpress: { connected: false } }) }) : route.continue();
+    if (method === "POST") {
+      const body = JSON.parse(route.request().postData());
+      if (body.token.startsWith("ghp_bad")) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "GitHub rejected the access token. Reconnect GitHub with a new token." }) });
+      linked = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ github: { connected: true, repo: "acme/site", branch: "main", login: "dev-user" } }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ github: { connected: false } }) });
+  });
+  await page.getByLabel("Repository").fill("acme/site");
+  await page.getByLabel("Access token").fill("ghp_bad" + "x".repeat(30));
+  await page.getByRole("button", { name: "Connect GitHub" }).click();
+  await page.getByRole("alert").filter({ hasText: "GitHub rejected the access token" }).waitFor();
+  await page.getByLabel("Access token").fill("ghp_good" + "x".repeat(30));
+  await page.getByRole("button", { name: "Connect GitHub" }).click();
+  await page.getByText("Connected to acme/site.").waitFor();
+  assert.equal(await page.getByLabel("Access token").count(), 0, "the form (and the token in it) is gone once connected");
+  await shot("11-connections");
+
+  // with GitHub connected, code fixes in the chat are pull requests, applied with one click after approval
+  await page.unroute("**/api/agent/github**");
+  await page.route("**/api/agent/github?*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ github: { connected: true, repo: "acme/site", branch: "main" }, wordpress: { connected: false } }) }));
+  await page.goto(`${ORIGIN}/dashboard/agent`, { waitUntil: "domcontentloaded" });
+  await hydrated();
+  await freshChat();
+  const card = (id) => ({ proposalId: id, kind: "heading", method: "code", status: "proposed", url: `https://example.com/${id}/`, before: "<h1>A very long heading that goes past sixty characters easily</h1>", after: "<h1>Short heading</h1>", rationale: "The H1 is too long.", issueRuleId: "headings.h1_long" });
+  const calls = [];
+  await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: chatStream([card("x"), card("y")]) }));
+  await page.route("**/api/agent/resolution", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = JSON.parse(route.request().postData()); calls.push(body.action);
+    const json = body.action === "approve" ? { results: body.ids.map((id) => ({ id, ok: true })) } : { results: body.ids.map((id) => id === "y" ? { id, ok: false, error: "The file changed on GitHub after this preview was made. Ask the agent to propose the change again." } : { id, ok: true, pullRequestUrl: "https://github.com/acme/site/pull/7" }) };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(json) });
+  });
+  await page.getByLabel("Message").fill("Resolve all my open SEO issues");
+  await page.getByRole("button", { name: "Send" }).click();
+  const batch = page.locator(".ag-batch");
+  await batch.getByRole("button", { name: "Open pull requests (2)" }).waitFor({ timeout: 30_000 });
+  assert.equal(await batch.getByRole("button", { name: /Connect GitHub/ }).count(), 0, "nothing asks to connect once it is connected");
+  assert.equal(await batch.getByText("Code · pull request").count(), 2);
+  await batch.getByRole("button", { name: "Open pull requests (2)" }).click();
+  await batch.getByText("Pull request opened. It goes live when you merge it.").waitFor();
+  assert.equal(await batch.getByRole("link", { name: "View pull request" }).getAttribute("href"), "https://github.com/acme/site/pull/7");
+  await batch.getByText(/file changed on GitHub/).waitFor();
+  assert.deepEqual(calls, ["approve", "apply"]);
+  await shot("12-chat-pr");
+  await page.unroute("**/api/agent/chat"); await page.unroute("**/api/agent/resolution"); await page.unroute("**/api/agent/github?*");
 });

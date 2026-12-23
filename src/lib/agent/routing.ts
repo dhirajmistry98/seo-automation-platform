@@ -14,7 +14,7 @@ const TOPICS: [RegExp, string[]][] = [
   [/local|maps|business profile|gbp|google reviews|customer reviews|business reviews/i, ["get_business_profile", "get_business_reviews", "get_business_updates", "get_local_rank_grid", "search_local_businesses"]],
   [/speed|performance|core web|lcp|cls|responsive|accessib|browser|regression|javascript error|broken link|test/i, ["run_site_tests", "get_job_status"]],
   [/script|pdf|docx|excel|xlsx|spreadsheet|powerpoint|pptx|file|generate|report/i, ["run_skill_script", "get_job_status", "get_live_seo_data"]],
-  [/pull request|github|code|source|implement|deploy/i, ["get_change_proposal", "record_pull_request"]],
+  [/pull request|github|code|source|implement|deploy|repo/i, ["get_change_proposal", "record_pull_request", "find_repo_files", "read_repo_file"]],
   [/ai visibility|geo|aeo|llmo|ai search|citation|chatgpt/i, ["get_live_seo_data", "search_site_knowledge", "run_graded_report"]],
   [/context|competitors saved|goals|audience/i, ["get_project_context", "update_project_context"]],
   [/content|rewrite|optimi|meta|title|description|heading|schema|markup|alt text|redirect/i, ["get_change_proposal", "search_site_knowledge", "get_audit_pages"]],
@@ -26,8 +26,10 @@ export const FIX_AGENT_TOOLS = ["get_seo_recommendations", "propose_changes", "v
 export const FIX_PREFETCHED_TOOLS = ["propose_changes", "verify_change", "get_seo_skill"];
 export const isFixIntent = (message: string) => /\b(fix|fixes|resolve|resolving|repair|solve|propose)\b/i.test(message) || /\b(open|my|all)\s+(seo\s+)?(issues|problems|errors)\b/i.test(message);
 
-export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean } = {}): Def[] {
-  if (isFixIntent(message)) { const names = options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS; return defs.filter((def) => names.includes(def.name)); }
+export const REPO_TOOLS = ["find_repo_files", "read_repo_file"];
+
+export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean; github?: boolean } = {}): Def[] {
+  if (isFixIntent(message)) { const names = [...(options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS), ...(options.github ? REPO_TOOLS : [])]; return defs.filter((def) => names.includes(def.name)); }
   const wanted = new Set(CORE_AGENT_TOOLS);
   for (const [pattern, names] of TOPICS) if (pattern.test(message)) names.forEach((name) => wanted.add(name));
   const chosen = defs.filter((def) => wanted.has(def.name));

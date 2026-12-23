@@ -6,7 +6,8 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Document } from "mongodb";
 import { guideFor } from "./guides";
-import { applyProposal, approveProposal, getProposalDoc, recordVerification, type Site } from "./proposals";
+import { applyProposal, approveProposal, getProposalDoc, recordVerification, syncPullRequests, type Site } from "./proposals";
+import { getConnection } from "./github";
 import { verifyLivePage, hostMatches } from "./verify";
 import { wordpressReady } from "./wordpress";
 
@@ -65,6 +66,7 @@ async function settleRun(db: Db, site: Site) {
 
 export async function resolutionStatus(db: Db, site: Site) {
   await settleRun(db, site);
+  await syncPullRequests(db, site, String(site.ownerId ?? "system")).catch(() => 0);
   const rules = await openIssuesByRule(db, site);
   const proposals = await db.collection(PROPOSALS).find({ ...scope(site), status: { $nin: ["rejected", "rolled_back"] } }, { projection: { proposalId: 1, issueRuleId: 1, status: 1, method: 1 } }).limit(500).toArray();
   const best = new Map<string, FixState>();
@@ -80,6 +82,7 @@ export async function resolutionStatus(db: Db, site: Site) {
     domain: site.domain,
     openIssues: rules.reduce((sum, row) => sum + row.pages, 0),
     wordpressConnected: wordpressReady(site),
+    githubConnected: Boolean(await getConnection(db, site)),
     rules: rules.map((row) => {
       const fix = best.get(row.ruleId) ?? "none";
       return { ...row, fix, automatable: Boolean(guideFor(row.ruleId).kind), note: fix === "none" ? (guideFor(row.ruleId).kind ? "No fix proposed yet." : "Needs a manual fix: no automatic change exists for this rule.") : undefined };
@@ -91,7 +94,7 @@ export async function resolutionStatus(db: Db, site: Site) {
 }
 
 const cleanIds = (ids: unknown) => (Array.isArray(ids) ? [...new Set(ids.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 64))].slice(0, MAX_BULK) : []);
-export type BulkResult = { id: string; ok: boolean; error?: string; verified?: boolean };
+export type BulkResult = { id: string; ok: boolean; error?: string; verified?: boolean; pullRequestUrl?: string };
 
 export async function approveMany(db: Db, site: Site, ids: unknown, userId: string): Promise<BulkResult[]> {
   const out: BulkResult[] = [];
@@ -102,14 +105,19 @@ export async function approveMany(db: Db, site: Site, ids: unknown, userId: stri
   return out;
 }
 
-/** Applies approved WordPress changes one by one (a failure never stops the rest) and checks each live page afterwards. */
+/**
+ * Applies approved changes one by one (a failure never stops the rest). WordPress changes go live and each live page is checked;
+ * code changes open a pull request, which is only live once the user merges it.
+ */
 export async function applyMany(db: Db, site: Site, ids: unknown, userId: string, check: typeof verifyLivePage = verifyLivePage): Promise<BulkResult[]> {
   let list = cleanIds(ids);
-  if (!list.length) list = (await db.collection(PROPOSALS).find({ ...scope(site), method: "wordpress", status: "approved" }, { projection: { proposalId: 1 } }).limit(MAX_BULK).toArray()).map((row) => String(row.proposalId));
+  if (!list.length) list = (await db.collection(PROPOSALS).find({ ...scope(site), status: "approved", $or: [{ method: "wordpress" }, { codeVia: "github" }] }, { projection: { proposalId: 1 } }).limit(MAX_BULK).toArray()).map((row) => String(row.proposalId));
   const out: BulkResult[] = [];
   for (const id of list) {
-    try { await applyProposal(db, site, id, userId); }
+    let applied: { applied?: boolean; pullRequestUrl?: string };
+    try { applied = await applyProposal(db, site, id, userId); }
     catch (error) { out.push({ id, ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "Could not apply." }); continue; }
+    if (applied.pullRequestUrl) { out.push({ id, ok: true, pullRequestUrl: applied.pullRequestUrl }); continue; }
     out.push({ id, ok: true, verified: await verifyOne(db, site, id, userId, check) });
   }
   return out;

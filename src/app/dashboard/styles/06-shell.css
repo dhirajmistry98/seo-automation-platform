@@ -211,3 +211,4 @@
 .workspace-tool-card.is-blocked { opacity: .72; }
 .workspace-tool-card.is-blocked > small { color: #a1371c; font-weight: 700; }
 [data-ws-theme="dark"] .workspace-tool-card.is-blocked > small { color: #ea9a85; }
+.ws2-kw-count { margin:8px 0 0; font-size:12px; color:#8a8178; }

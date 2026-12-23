@@ -88,9 +88,9 @@ export async function runApproval(db: Db, userId: string, approvalId: string) {
   return { tool: doc.tool as string, result };
 }
 
-function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false): ToolSet {
+function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false, github = false): ToolSet {
   const tools: ToolSet = {};
-  for (const def of routeTools(message, TOOLS, 22, { prefetched })) {
+  for (const def of routeTools(message, TOOLS, 22, { prefetched, github })) {
     tools[def.name] = tool({
       description: brief(def.description),
       inputSchema: jsonSchema<Json>(slimSchema(modelSchema(def.inputSchema as Json)) as never),
@@ -133,7 +133,7 @@ export async function runAgent({ db, userId, domain, message, history, model: re
   emit({ type: "start", model: chosen.id, provider: chosen.provider, skills: skillsUsed });
   const messages: ModelMessage[] = [...trimHistory(history).map((turn) => ({ role: turn.role, content: turn.content }) as ModelMessage), { role: "user", content: message }];
   let answer = "";
-  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations)), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
+  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site)), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
   for await (const part of result.fullStream) {
     const p = part as { type: string; text?: string; delta?: string; error?: unknown };
     if (p.type === "text-delta") { const chunk = p.text ?? p.delta ?? ""; answer += chunk; emit({ type: "text", text: chunk }); }

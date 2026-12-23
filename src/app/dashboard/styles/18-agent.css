@@ -66,7 +66,10 @@ textarea.ag-input { resize:vertical; line-height:1.55; }
 .ag-md pre { margin:0 0 10px; overflow:auto; border:1px solid var(--ag-line); border-radius:9px; background:var(--ag-surface); padding:10px 12px; } .ag-md pre code { border:0; background:none; padding:0; }
 .ag-md blockquote { margin:0 0 10px; border-left:3px solid var(--ag-accent); padding-left:12px; color:var(--ag-muted); }
 .ag-table-wrap { margin:0 0 12px; overflow-x:auto; border:1px solid var(--ag-line); border-radius:10px; background:var(--ag-surface); }
-.ag-md table { width:100%; border-collapse:collapse; font-size:12.5px; line-height:1.5; }
+.ag-md table { width:100%; min-width:min(100%,720px); border-collapse:collapse; font-size:12.5px; line-height:1.5; }
+.ag-md table { white-space:normal; overflow-wrap:normal; } /* the bubble wraps "anywhere", which would break every word in a narrow cell */
+.ag-md th { white-space:nowrap; overflow-wrap:normal; } .ag-md td { min-width:110px; word-break:normal; overflow-wrap:break-word; hyphens:none; } .ag-md td:first-child,.ag-md th:first-child { min-width:0; }
+.ag-md td code { white-space:normal; overflow-wrap:anywhere; }
 .ag-md th { background:var(--ag-soft); color:var(--ag-muted); font-size:11px; text-align:left; text-transform:uppercase; letter-spacing:.04em; }
 .ag-md th,.ag-md td { border-bottom:1px solid var(--ag-line); padding:8px 12px; vertical-align:top; } .ag-md tr:last-child td { border-bottom:0; }
 .ag-meta { display:flex; flex-wrap:wrap; gap:6px; }
@@ -147,3 +150,5 @@ textarea.ag-input { resize:vertical; line-height:1.55; }
 .workspace-shell[data-ws-theme="dark"] .ag-chip.is-accent, .workspace-shell[data-ws-theme="dark"] .ag-suites label:has(input:checked) { border-color:#7a3d0f; background:#33200f; color:#ffab6b; }
 .workspace-shell[data-ws-theme="dark"] .ag-msg.is-user .ag-avatar { background:#3a3631; color:#d8cfc5; }
 .workspace-shell[data-ws-theme="dark"] .ag-btn:hover:not(:disabled) { border-color:#5a534b; }
+.ag-field { display:grid; gap:4px; font-size:12.5px; font-weight:600; color:var(--ag-text); }
+.ag-field .ag-input { font-weight:400; }

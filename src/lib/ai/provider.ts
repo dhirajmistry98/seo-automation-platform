@@ -6,13 +6,15 @@
 import { APICallError, Output, RetryError, generateText, type ModelMessage } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { createGroq } from "@ai-sdk/groq";
 
-export type AiProviderName = "openrouter" | "google";
+export type AiProviderName = "openrouter" | "google" | "groq";
 export type AiMessage = { role: "user" | "assistant"; content: string };
 
 export function aiProvider(): AiProviderName | null {
   if (process.env.OPENROUTER_API_KEY?.trim()) return "openrouter";
   if (process.env.GEMINI_API_KEY?.trim()) return "google";
+  if (process.env.GROQ_API_KEY?.trim()) return "groq";
   return null;
 }
 
@@ -25,6 +27,11 @@ export function openRouterModelId(modelId: string) {
   return process.env.OPENROUTER_MODEL?.trim() || (REPLACED_ON_OPENROUTER[id] ?? id);
 }
 
+/** The Gemini names this app lists mean nothing to Groq, so it always uses its own open-weight model. */
+export function groqModelId() {
+  return process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
+}
+
 export function languageModel(modelId: string) {
   const provider = aiProvider();
   if (provider === "openrouter") {
@@ -34,7 +41,9 @@ export function languageModel(modelId: string) {
     return createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY!.trim(), appName: "SEO Studio" }).chat(id, settings);
   }
   if (provider === "google") return createGoogle({ apiKey: process.env.GEMINI_API_KEY!.trim() })(modelId);
-  throw new Error("No AI provider is configured. Set OPENROUTER_API_KEY or GEMINI_API_KEY.");
+  if (provider === "groq") return createGroq({ apiKey: process.env.GROQ_API_KEY!.trim() })(groqModelId());
+  console.warn("No AI provider is configured. Set GROQ_API_KEY, OPENROUTER_API_KEY or GEMINI_API_KEY.");
+  throw new Error("No AI provider is configured.");
 }
 
 /** The HTTP status behind an AI SDK error, if the provider answered at all. */
@@ -55,11 +64,14 @@ type Options = {
 };
 
 function request({ model, instructions, prompt, messages, maxOutputTokens, temperature, timeoutMs = 60_000, maxRetries = 1 }: Options) {
+  // Groq's open-weight models count their reasoning against the output limit, so leave room for it.
+  const groq = aiProvider() === "groq";
   return {
+    ...(groq && groqModelId().startsWith("openai/gpt-oss") ? { providerOptions: { groq: { reasoningEffort: "low" as const } } } : {}),
     model: languageModel(model),
     ...(instructions ? { instructions } : {}),
     messages: [...(messages ?? []), ...(prompt ? [{ role: "user" as const, content: prompt }] : [])] satisfies ModelMessage[],
-    maxOutputTokens,
+    maxOutputTokens: groq ? maxOutputTokens + 1024 : maxOutputTokens,
     temperature,
     maxRetries,
     abortSignal: AbortSignal.timeout(timeoutMs),

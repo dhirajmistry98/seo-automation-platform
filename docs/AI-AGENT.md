@@ -29,6 +29,22 @@ A fix request ("review my open issues and propose fixes") costs about 2,300 toke
 ## Live fixes from the chat
 After the agent records fixes, the chat shows each one with its page, before/after and reason. **Apply live** (or **Apply all live**) approves, sends the change to the WordPress plugin, and re-checks the live page; the card says "Live and verified" only if the page shows it. **Re-audit to confirm** then confirms the issue is gone. Sites without the WordPress plugin get **Approve** for code changes: SEO Studio cannot edit your source code, so your coding agent makes that change.
 
+## Connections: how fixes are applied without a coding agent
+
+Dashboard > AI agent > **Connections** is where the user gives the agent access. The agent asks for it by name when it is missing.
+
+| Site type | Connection | What happens after the user approves a fix |
+|---|---|---|
+| WordPress | SEO Studio plugin | SEO Studio applies it through the plugin, checks the live page, and the change can be rolled back. |
+| Any code site (Next.js, React, static, PHP…) | GitHub repository + fine-grained token | SEO Studio edits the file on a **new branch** and opens a **pull request**. It never writes to the default branch. The change is live only when the user merges it. |
+
+GitHub flow: the agent calls `find_repo_files` (path words, or exact text such as an H1 from the audit evidence) and `read_repo_file` (numbered lines around a match), then proposes edits with `target.file` and exact `find`/`replace` text. The edit is checked against the real file when it is proposed, so the Changes preview is exactly what the pull request contains; a stale or ambiguous edit is refused. On apply the file is re-read and must be unchanged since the preview. A merged pull request marks the change *applied*; one closed without merging marks it *failed*. Verify and re-audit afterwards, as for WordPress.
+
+- **Token:** a fine-grained personal access token limited to the one repository, with **Contents** and **Pull requests** set to Read and write. It is checked against GitHub on connect, stored encrypted in `github_connections` (same `WORDPRESS_TOKEN_ENCRYPTION_KEY` as the WordPress token), never returned by any API, and removed on disconnect, website deletion or account deletion.
+- **Never readable by the agent:** `.env*`, keys, certificates, credentials files, lock files, `node_modules`, build folders, and any path with `..`.
+- **Approval:** only the signed-in dashboard can approve and apply. MCP clients and the in-app model can propose, never apply. `find_repo_files` and `read_repo_file` need the `seo:write` scope.
+- Without a connection, code proposals still work as before: the user approves them and their own coding agent implements them with the MCP connection.
+
 ## Security model
 - Agents and MCP clients can only **propose**. Approve, reject, apply and roll back exist only as signed-in, same-origin dashboard routes (`/api/agent/proposals/[id]`).
 - The model never sees `confirmed`; paid/write catalog tools return an estimate and create a single-use approval the user clicks (`/api/agent/approvals/[id]`).
@@ -42,6 +58,8 @@ After the agent records fixes, the chat shows each one with its page, before/aft
 |---|---|---|
 | `GROQ_API_KEY` | app | Agent model provider (required for the agent) |
 | `GROQ_MODEL` | app | Optional default model. Built-in choices: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
+
+AI Studio (SEO Tools, Chat) uses `OPENROUTER_API_KEY`, then `GEMINI_API_KEY`, and falls back to `GROQ_API_KEY` (model `GROQ_MODEL`) when neither is set. Audit Summary and Report Narrative are written from the website's real saved audit and Search Console data, and refuse to run when there is none. End users never see these variable names; missing configuration appears only in server logs.
 | `AGENT_MAX_OUTPUT_TOKENS` | app | Optional cap on the answer length per model call (default 1500). Groq counts it against the per-minute token limit |
 | `WORKER_SECRET` | app + worker | 32+ char shared secret |
 | `APP_URL` | worker | Origin of the deployed app |

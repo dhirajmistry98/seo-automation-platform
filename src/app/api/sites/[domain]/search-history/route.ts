@@ -36,7 +36,7 @@ export async function GET(request: Request, context: Context) {
 }
 
 export async function POST(request: Request, context: Context) {
-  const guard = await guardSitePost(request, context.params, { permission: "reports.read", bucket: "search-history", limit: 10 });
+  const guard = await guardSitePost(request, context.params, { permission: "reports.read", bucket: "search-history", limit: 10, allowEmptyBody: true });
   if (guard.response) return guard.response;
   try {
     const result = await syncSearchHistory(guard.db, guard.website, guard.domain);

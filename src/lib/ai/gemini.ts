@@ -14,10 +14,10 @@ function friendlyError(err: unknown): string {
   const status = aiErrorStatus(err);
   if (status === 503 || isOverloaded(msg)) return "The AI model is very busy right now. Please try again in a moment, or pick another model in AI Studio settings.";
   if (status === 404 || msg.includes("no longer available")) return "The selected AI model is no longer available. Go to AI Studio → Config and choose a different model.";
-  if (status === 401 || status === 403 || msg.includes("API key") || msg.includes("API_KEY")) return "Invalid API key. Check OPENROUTER_API_KEY or GEMINI_API_KEY in settings.";
-  if (status === 402) return "The OpenRouter account has no credit left. Add credit and try again.";
+  if (status === 401 || status === 403 || msg.includes("API key") || msg.includes("API_KEY")) return "The AI service rejected this request. Please try again later.";
+  if (status === 402) return "The AI service is temporarily out of capacity. Please try again later.";
   if (status === 429 || msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED")) return "AI quota exceeded. Please wait a moment and try again, or check your provider usage limits.";
-  if (msg.includes("No AI provider")) return msg;
+  if (msg.includes("No AI provider")) return "AI is temporarily unavailable. Please try again later.";
   if (msg.includes("network") || msg.includes("fetch") || msg.includes("ECONNREFUSED")) return "Could not reach the AI service. Check your internet connection and try again.";
   if (msg.includes("safety") || msg.includes("SAFETY")) return "The request was blocked by the AI safety filter. Try rephrasing your input.";
   return "AI generation failed. Please try again or switch to a different model in AI Studio settings.";
@@ -53,7 +53,7 @@ export async function geminiGenerate(req: AiGenRequest): Promise<AiGenResponse> 
 
 export async function geminiTestConnection(modelId = DEFAULT_MODEL): Promise<{ ok: boolean; error?: string }> {
   try {
-    if (!aiProvider()) throw new Error("No AI provider is configured. Set OPENROUTER_API_KEY or GEMINI_API_KEY.");
+    if (!aiProvider()) throw new Error("No AI provider is configured.");
     const { text } = await aiText({ model: modelId, prompt: "Reply with the single word: connected", maxOutputTokens: 1000, temperature: 0 });
     if (!text.toLowerCase().includes("connected")) throw new Error("Unexpected response.");
     return { ok: true };

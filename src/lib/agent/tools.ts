@@ -14,6 +14,7 @@ import { enqueueJob, ensureJobIndexes, getJob, siteTestPayload, skillScriptPaylo
 import { createProposal, getProposal, getProposalDoc, listProposals, pageKey, postsByUrl, recordPullRequest, recordVerification, type Site } from "./proposals";
 import { verifyLivePage, hostMatches } from "./verify";
 import { wordpressReady } from "./wordpress";
+import { excerpt, findRepoFiles, getConnection, readRepoFile, GithubError } from "./github";
 import { resolutionStatus } from "./resolution";
 import { normalizeUrl } from "@/lib/seo/page-check";
 
@@ -32,6 +33,14 @@ async function siteFor(ctx: ToolContext, args: Record<string, unknown>, permissi
   const { website } = await findAccessibleWebsite(ctx.db, ctx.userId, name, permission);
   if (!website || website.active === false) throw new Error("Website not found or this account does not have the required permission.");
   return website as unknown as Site & { url?: string };
+}
+
+/** For a code change: tells the model (and so the user) whether SEO Studio can open the pull request itself. */
+async function codeAccessNote(db: Db, site: Site, method: unknown) {
+  if (method !== "code") return {};
+  return (await getConnection(db, site))
+    ? { codeAccess: "github", codeAccessNote: "Approving opens a pull request in the connected GitHub repository; nothing is live until the user merges it." }
+      : { codeAccess: "not_connected", codeAccessNote: "GitHub is not connected, so SEO Studio cannot apply this itself. Tell the user to connect GitHub in Dashboard > AI agent > Connections (or connect WordPress), or implement it with their coding agent." };
 }
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -54,7 +63,7 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
     return { path, content: fileBytes(file).toString("utf8").slice(0, 60_000), truncated: file.size > 60_000 };
   }
   if (name === "run_skill_script") {
-    if (!workerConfigured()) throw new Error("Sandboxed scripts need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET).");
+    if (!workerConfigured()) { console.warn("Worker unavailable: WORKER_SECRET is not set."); throw new Error("Sandboxed scripts are temporarily unavailable. Please try again later."); }
     const limit = await consumeRateLimit(db, "agent-script", userId, 20, 60 * 60_000);
     if (!limit.allowed) throw new Error(`Script limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
     const skill = await getSkill(db, userId, text(args.name, 64));
@@ -73,8 +82,9 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
 
   if (name === "get_wordpress_status") {
     const site = await siteFor(ctx, args, "reports.read");
+    const github = await getConnection(db, site);
     const synced = await db.collection("wordpress_content").countDocuments({ organizationId: site.organizationId, websiteDomain: site.domain, status: "publish" });
-    return { domain: site.domain, pluginConnected: Boolean(site.pluginConnectedAt), canApplyChanges: wordpressReady(site), lastSyncAt: site.pluginLastSyncAt ?? null, pluginVersion: site.pluginVersion ?? null, syncedPublishedPosts: synced, recommendedMethod: wordpressReady(site) ? "wordpress" : "code" };
+    return { domain: site.domain, pluginConnected: Boolean(site.pluginConnectedAt), canApplyChanges: wordpressReady(site), lastSyncAt: site.pluginLastSyncAt ?? null, pluginVersion: site.pluginVersion ?? null, syncedPublishedPosts: synced, recommendedMethod: wordpressReady(site) ? "wordpress" : "code", github: github ? { connected: true, repo: github.repo, branch: github.branch } : { connected: false }, canApplyCodeChanges: Boolean(github), missingConnection: wordpressReady(site) || github ? null : "Neither WordPress nor GitHub is connected. Tell the user to open Dashboard > AI agent > Connections and connect the one that matches their site, so approved fixes can be applied without a coding agent." };
   }
 
   if (name === "get_seo_recommendations") {
@@ -127,12 +137,23 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
     return await resolutionStatus(db, site);
   }
 
+  if (name === "find_repo_files" || name === "read_repo_file") {
+    const site = await siteFor(ctx, args, "content.edit");
+    const limit = await consumeRateLimit(db, "agent-repo", userId, 120, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Repository read limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    try {
+      if (name === "find_repo_files") return await findRepoFiles(db, site, { query: args.query, text: args.text });
+      const file = await readRepoFile(db, site, { path: args.path });
+      return { path: file.path, repo: file.repo, branch: file.branch, ...excerpt(file.content, text(args.around, 200)) , note: "Copy find text exactly from these lines (without the line-number prefix). Each find must occur once in the file." };
+    } catch (error) { throw new Error(error instanceof GithubError ? error.message : "The repository could not be read."); }
+  }
+
   if (name === "propose_change") {
     const site = await siteFor(ctx, args, "content.edit");
     const limit = await consumeRateLimit(db, "agent-propose", userId, 60, 60 * 60_000);
     if (!limit.allowed) throw new Error(`Proposal limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
     const proposal = await createProposal(db, site, userId, ctx.origin ? "mcp" : "agent", args);
-    return { proposal: { proposalId: proposal.proposalId, status: proposal.status, kind: proposal.kind, method: proposal.method }, approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing has been changed. The user must approve this in SEO Studio." };
+    return { proposal: { proposalId: proposal.proposalId, status: proposal.status, kind: proposal.kind, method: proposal.method }, ...(await codeAccessNote(db, site, proposal.method)), approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing has been changed. The user must approve this in SEO Studio." };
   }
   if (name === "propose_changes") {
     const site = await siteFor(ctx, args, "content.edit");
@@ -147,7 +168,8 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
         results.push({ ok: true, proposalId: proposal.proposalId, kind: proposal.kind, method: proposal.method, url: (proposal.target as { url?: string } | undefined)?.url });
       } catch (error) { results.push({ ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "Could not record this change." }); }
     }
-    return { recorded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results, approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing is applied. The user approves each change in SEO Studio." };
+    const codeNote = results.some((r) => r.method === "code") ? await codeAccessNote(db, site, "code") : {};
+    return { recorded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results, approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing is applied. The user approves each change in SEO Studio.", ...codeNote };
   }
   if (name === "list_change_proposals") {
     const site = await siteFor(ctx, args, "reports.read");
@@ -187,7 +209,7 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
   }
 
   if (name === "run_site_tests") {
-    if (!workerConfigured()) throw new Error("Browser tests need the SEO Studio worker, which is not configured on this deployment (WORKER_SECRET).");
+    if (!workerConfigured()) { console.warn("Worker unavailable: WORKER_SECRET is not set."); throw new Error("Browser tests are temporarily unavailable. Please try again later."); }
     const site = await siteFor(ctx, args, "audit.run");
     if (!site.verifiedAt) throw new Error("Verify website ownership in SEO Studio before running tests.");
     const limit = await consumeRateLimit(db, "agent-site-tests", `${String(site.organizationId)}:${site.domain}`, 20, 60 * 60_000);

@@ -44,6 +44,9 @@ export function rejectedChanges(name: string, result: unknown, args: Json) {
   return results.flatMap((item, index) => (item.ok ? [] : [{ url: ((sent[index]?.target as Json | undefined)?.url as string | undefined), error: String(item.error ?? "Could not record this change.").slice(0, 200) }]));
 }
 
+/** "approved", "yes apply it": approval is a button, not a chat message, so these never go to the model. */
+export const isApprovalIntent = (message: string) => /^\s*(i\s+)?(approved?|approve all|yes|yep|ok(ay)?|apply( it| them| all)?|go ahead|do it|confirm(ed)?)\W*$/i.test(message);
+
 export type AgentEvent =
   | { type: "start"; model: string; provider: string; skills: string[] }
   | { type: "text"; text: string }
@@ -97,9 +100,9 @@ export async function runApproval(db: Db, userId: string, approvalId: string) {
   return { tool: doc.tool as string, result };
 }
 
-function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false, github = false, wordpress = false): ToolSet {
+function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false, github = false, wordpress = false, guide = false): ToolSet {
   const tools: ToolSet = {};
-  for (const def of routeTools(message, TOOLS, 22, { prefetched, github, wordpress })) {
+  for (const def of routeTools(message, TOOLS, 22, { prefetched, github, wordpress, guide })) {
     tools[def.name] = tool({
       description: brief(def.description),
       inputSchema: jsonSchema<Json>(slimSchema(modelSchema(def.inputSchema as Json)) as never),
@@ -130,6 +133,27 @@ export type AgentRunInput = { db: Db; userId: string; domain?: string; message: 
 export async function runAgent({ db, userId, domain, message, history, model: requested, emit, abortSignal, languageModel }: AgentRunInput) {
   const site = domain ? await siteContext(db, userId, domain) : null;
   if (domain && !site) throw new Error("Website not found or this account does not have report access.");
+  if (site && isApprovalIntent(message)) {
+    const waiting = await db.collection("agent_change_proposals").find({ ownerId: userId, websiteDomain: site.domain, status: "proposed" }, { projection: { proposalId: 1, method: 1 } }).sort({ createdAt: -1 }).limit(20).toArray();
+    if (waiting.length) {
+      const wp = waiting.filter((row) => row.method === "wordpress").length;
+      const script = waiting.filter((row) => row.method === "script").length;
+      const code = waiting.length - wp - script;
+      const github = site.integrations.github !== "not connected";
+      const parts = [
+        wp ? `- **${wp} WordPress change${wp === 1 ? "" : "s"}**: press **Apply all live**. SEO Studio edits the page through your plugin, re-checks it, and you can roll it back.` : "",
+        script ? `- **${script} script change${script === 1 ? "" : "s"}**: press **Apply all live**. They go live through the SEO Studio script on your site, are checked on the page, and can be rolled back.` : "",
+        code && github ? `- **${code} code change${code === 1 ? "" : "s"}**: press **Open pull requests**. SEO Studio edits a new branch of your connected GitHub repository; nothing is live until you merge.` : "",
+        code && !github ? `- **${code} code change${code === 1 ? "" : "s"}**: SEO Studio needs to know where your code lives. Choose **Connect GitHub to apply** (it opens pull requests for you), or **Approve for my coding agent** (Claude Code, Cursor or similar implements it through the MCP connection).` : "",
+      ].filter(Boolean).join("\n");
+      const text = `Approving is done with the buttons below, not by typing. You have ${waiting.length} fix${waiting.length === 1 ? "" : "es"} waiting:\n\n${parts}`;
+      emit({ type: "start", model: "none", provider: "none", skills: [] });
+      emit({ type: "text", text });
+      emit({ type: "proposals", items: await proposalCards(db, userId, waiting.map((row) => String(row.proposalId))) });
+      emit({ type: "done" });
+      return { answer: text, skills: [] as string[], model: "none" };
+    }
+  }
   // Fixing issues starts from the saved recommendations, fetched here once, so the model does not spend a round trip (and tokens) asking for them.
   let recommendations = "";
   if (site && isFixIntent(message)) {
@@ -145,7 +169,7 @@ export async function runAgent({ db, userId, domain, message, history, model: re
   emit({ type: "start", model: chosen.id, provider: chosen.provider, skills: skillsUsed });
   const messages: ModelMessage[] = [...trimHistory(history).map((turn) => ({ role: turn.role, content: turn.content }) as ModelMessage), { role: "user", content: message }];
   let answer = "";
-  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site), site?.integrations.wordpress === "connected" && (!recommendations || /"kind":"(heading|content|internal_link|alt_text)"/.test(recommendations))), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
+  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site), site?.integrations.wordpress === "connected" && (!recommendations || /"kind":"(heading|content|internal_link|alt_text)"/.test(recommendations)), site?.applyMode === "guide"), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
   for await (const part of result.fullStream) {
     const p = part as { type: string; text?: string; delta?: string; error?: unknown };
     if (p.type === "text-delta") { const chunk = p.text ?? p.delta ?? ""; answer += chunk; emit({ type: "text", text: chunk }); }

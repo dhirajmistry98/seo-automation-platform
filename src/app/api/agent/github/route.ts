@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guard, fail, noStore, siteOr404 } from "@/lib/agent/http";
 import { connectGithub, disconnectGithub, githubStatus, GithubError } from "@/lib/agent/github";
 import { wordpressReady } from "@/lib/agent/wordpress";
+import { platformById, platformForCms } from "@/lib/agent/platforms";
 import { readJsonLimited } from "@/lib/security/request";
 
 export const maxDuration = 30;
@@ -12,7 +13,9 @@ export async function GET(request: Request) {
   if ("response" in g) return g.response;
   const site = await siteOr404(g.db, g.userId, new URL(request.url).searchParams.get("domain"), "reports.read");
   if (!site) return fail("Website not found.", 404);
-  return NextResponse.json({ github: await githubStatus(g.db, site), wordpress: { connected: wordpressReady(site) } }, { headers: noStore });
+  const audit = await g.db.collection("seo_audits").findOne({ organizationId: site.organizationId, websiteDomain: site.domain, status: "completed" }, { sort: { completedAt: -1 }, projection: { detectedCms: 1 } });
+  const detected = platformForCms((audit?.detectedCms as { name?: string } | undefined)?.name);
+  return NextResponse.json({ github: await githubStatus(g.db, site), wordpress: { connected: wordpressReady(site), waiting: Boolean(site.pluginTokenHash && !site.pluginConnectedAt) }, platform: platformById(site.platform)?.id ?? null, detected: detected ? { id: detected.id, label: detected.label, confidence: (audit?.detectedCms as { confidence?: string }).confidence ?? "likely" } : null }, { headers: noStore });
 }
 
 /** Connect a repository. The token is checked against GitHub, then stored encrypted. Needs permission to manage integrations. */

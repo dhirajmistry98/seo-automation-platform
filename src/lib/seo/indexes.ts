@@ -6,6 +6,8 @@ export function ensureSeoIndexes(db: Db) {
   if (!globalForIndexes.seoIndexesPromise) {
     globalForIndexes.seoIndexesPromise = Promise.all([
       db.collection("websites").createIndex({ ownerId: 1, domain: 1 }, { unique: true, name: "owner_domain_unique" }),
+      db.collection("websites").createIndex({ snippetKey: 1 }, { unique: true, partialFilterExpression: { snippetKey: { $type: "string" } }, name: "snippet_key_unique" }),
+      db.collection("seo_snippet_overrides").createIndex({ organizationId: 1, websiteDomain: 1, pathKey: 1 }, { unique: true, name: "snippet_override_page_unique" }),
       db.collection("websites").createIndex({ pluginTokenHash: 1 }, { unique: true, partialFilterExpression: { pluginTokenHash: { $type: "string" } }, name: "plugin_token_hash_unique" }),
       db.collection("websites").createIndex({ active: 1, verifiedAt: 1, rankTrackingFrequency: 1, nextScheduledRankTrackingAt: 1 }, { name: "rank_tracking_due" }),
       db.collection("websites").createIndex({ active: 1, verifiedAt: 1, pageSpeedFrequency: 1, nextScheduledPageSpeedAt: 1 }, { name: "pagespeed_due" }),

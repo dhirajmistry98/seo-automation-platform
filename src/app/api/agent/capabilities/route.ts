@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guard, fail, noStore, siteOr404 } from "@/lib/agent/http";
 import { siteContext } from "@/lib/agent/context";
 import { guideFor } from "@/lib/agent/guides";
+import { applyModeFor, platformById } from "@/lib/agent/platforms";
 
 /** What the in-app agent can read and fix for one website, from saved data and connection status only. Read-only. */
 export async function GET(request: Request) {
@@ -23,8 +24,12 @@ export async function GET(request: Request) {
   const manual = rules.filter((rule) => !guideFor(String(rule._id)).kind);
   const sum = (list: { pages?: number }[]) => list.reduce((n, rule) => n + Number(rule.pages ?? 0), 0);
   const connected = ctx.integrations.google.filter((item) => /connected|active/i.test(item)).map((item) => item.split(":")[0].trim().toLowerCase());
+  const platform = platformById(site.platform);
+  const mode = applyModeFor(platform, { wordpress: ctx.integrations.wordpress === "connected", github: ctx.integrations.github !== "not connected", script: Boolean(site.snippetInstalledAt) });
   return NextResponse.json({
     domain: ctx.domain,
+    platform: platform ? { label: platform.label, apply: platform.apply } : null,
+    applyMode: mode,
     issues: { open: sum(rules), fixablePages: sum(fixable), fixableTypes: fixable.length, manualPages: sum(manual), manualTypes: manual.length, manual: manual.slice(0, 5).map((rule) => String(rule.title ?? rule._id)) },
     sources: {
       audit: { ready: Boolean(ctx.latestAudit), pages },
@@ -33,6 +38,7 @@ export async function GET(request: Request) {
       keywords: { ready: keywords > 0, count: keywords },
       wordpress: { ready: ctx.integrations.wordpress === "connected", posts },
       github: { ready: ctx.integrations.github !== "not connected" },
+      script: { ready: Boolean(site.snippetInstalledAt) },
     },
   }, { headers: noStore });
 }

@@ -32,10 +32,10 @@ function schemaTypes(blocks: string[]) {
 }
 
 /** Live single-page SEO and AI-search readiness check, shared by the signed-in and public checkers. */
-export async function runPageCheck(url: string): Promise<{ ok: true; result: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+export async function runPageCheck(url: string, options: { renderHtml?: (url: string, html: string) => string } = {}): Promise<{ ok: true; result: Record<string, unknown> } | { ok: false; status: number; error: string }> {
   try {
     const started = Date.now();
-    const crawl = await crawlAndAudit(url, 1);
+    const crawl = await crawlAndAudit(url, 1, options.renderHtml ? { renderHtml: options.renderHtml } : {});
     const elapsedMs = Date.now() - started;
     const page = crawl.pages[0];
     if (!page) return { ok: false, status: 422, error: "That page could not be read. Check that it is public, returns HTML and is not blocked by robots.txt." };

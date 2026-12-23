@@ -387,7 +387,7 @@ test("resolve all: status is private to the site's members and available to read
 // ---- AI agent: token budget, batch proposals by URL, and the real agent loop with a scripted model ----
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { APICallError } from "@ai-sdk/provider";
-import { runAgent, maxOutputTokens, proposalCards } from "../../src/lib/agent/runner.ts";
+import { runAgent, maxOutputTokens, proposalCards, isApprovalIntent } from "../../src/lib/agent/runner.ts";
 import { routeTools, isFixIntent } from "../../src/lib/agent/routing.ts";
 
 const FIX_MESSAGE = "Review my open SEO issues and propose fixes";
@@ -431,6 +431,23 @@ test("agent: rejected fixes are reported with their reason, and WordPress read t
   await seedIssues();
   const list = await call("list_wordpress_content", { domain: "example.com" });
   assert.ok(list.total >= 1 && list.items[0].postId, "synced posts are listed with their post id");
+});
+
+test("agent: typing 'approved' shows the waiting fixes with the right buttons for WordPress or code, and never calls the model", async () => {
+  await env.db.collection("agent_change_proposals").deleteMany({ websiteDomain: "example.com" });
+  const s = await site();
+  await env.db.collection("agent_change_proposals").insertMany([
+    { proposalId: "p-wp", ownerId: "user-1", organizationId: s.organizationId, websiteDomain: "example.com", kind: "meta_title", method: "wordpress", status: "proposed", target: { url: "https://example.com/hello/" }, after: "T", rationale: "reason here ok", createdAt: new Date() },
+    { proposalId: "p-code", ownerId: "user-1", organizationId: s.organizationId, websiteDomain: "example.com", kind: "meta_title", method: "code", status: "proposed", target: { url: "https://example.com/blog/x" }, after: "T", rationale: "reason here ok", createdAt: new Date() },
+  ]);
+  const { out, events, model } = await runScripted([textReply("should not be used")], "approved");
+  assert.equal(model.doStreamCalls.length, 0, "no model call, no tokens spent");
+  assert.match(out.answer, /buttons below/);
+  assert.match(out.answer, /WordPress change/);
+  assert.match(out.answer, /Connect GitHub|Open pull requests/, "code fixes explain how they get applied");
+  assert.equal(events.find((e) => e.type === "proposals").items.length, 2);
+  assert.ok(isApprovalIntent("Approved.") && isApprovalIntent("yes") && !isApprovalIntent("approve the fix for my homepage title"));
+  await env.db.collection("agent_change_proposals").deleteMany({ websiteDomain: "example.com" });
 });
 
 test("agent: pages that already have a proposal are skipped and the rest are reported, so big sites are fixed in batches", async () => {
@@ -480,13 +497,14 @@ test("agent loop: model proposes fixes in one batch, the chat gets before/after 
   ]);
   assert.equal(out.answer, "I recorded 2 fixes.");
   const cards = events.find((e) => e.type === "proposals").items;
-  assert.equal(cards.length, 2, "the page that is not in the WordPress sync is reported as an error, not recorded");
+  assert.equal(cards.length, 3, "the page that is not in the WordPress sync is recorded as a code change instead of failing");
+  assert.equal(cards.find((c) => c.kind === "meta_description").method, "code");
   const title = cards.find((c) => c.kind === "meta_title");
   assert.deepEqual([title.before, title.after, title.url, title.status, title.method], ["Old title", "Hello: SEO audit tips", "https://example.com/hello/", "proposed", "wordpress"]);
   assert.equal(wp.calls.length, 0, "the agent never changes the site");
   assert.deepEqual(events.map((e) => e.type).filter((t) => ["start", "proposals", "text", "done"].includes(t)), ["start", "proposals", "text", "done"]);
   const result = events.find((e) => e.type === "result" && e.name === "propose_changes");
-  assert.match(result.summary, /"recorded":2/);
+  assert.match(result.summary, /"recorded":3/);
   assert.equal((await proposalCards(env.db, "intruder", cards.map((c) => c.proposalId))).length, 0, "cards are private to their owner");
 });
 
@@ -525,4 +543,39 @@ test("users never see setup details: an unavailable worker or model gives a plai
     console.warn = warn;
     for (const [key, value] of [["WORKER_SECRET", saved.secret], ["GROQ_API_KEY", saved.groq], ["OPENROUTER_API_KEY", saved.router], ["GEMINI_API_KEY", saved.gemini]]) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
+});
+
+test("a created WordPress token is not a connection until the plugin has contacted SEO Studio", async () => {
+  const { wordpressReady } = await import("../../src/lib/agent/wordpress.ts");
+  const base = { domain: "example.com", url: "https://example.com/", verifiedAt: new Date(), pluginTokenEncrypted: "enc" };
+  assert.equal(wordpressReady(base), false, "token only: still not connected");
+  assert.equal(wordpressReady({ ...base, pluginConnectedAt: new Date() }), true);
+  assert.equal(wordpressReady({ ...base, pluginConnectedAt: null }), false, "rotating the token disconnects until the plugin syncs again");
+});
+
+test("platforms: a builder site gets exact values and click steps, not change proposals; WordPress and code keep their own paths", async () => {
+  const { applyModeFor, platformById, platformForCms, platformSteps, PLATFORMS } = await import("../../src/lib/agent/platforms.ts");
+  assert.equal(applyModeFor(platformById("shopify"), { wordpress: false, github: false }), "guide");
+  assert.equal(applyModeFor(platformById("shopify"), { wordpress: false, github: true }), "github", "a connected repository can always apply changes");
+  assert.equal(applyModeFor(platformById("wordpress"), { wordpress: false, github: false }), "unknown", "WordPress chosen but not connected yet: ask the user to connect it");
+  assert.equal(applyModeFor(platformById("wordpress"), { wordpress: true, github: false }), "plugin");
+  assert.equal(applyModeFor(null, { wordpress: false, github: false }), "unknown");
+  assert.equal(platformForCms("Shopify").id, "shopify");
+  assert.equal(platformForCms("WordPress").id, "wordpress");
+  assert.match(platformSteps(platformById("shopify"), "meta_description"), /Search engine listing/);
+  assert.ok(platformSteps(platformById("other"), "redirect").length > 20, "an unknown platform still gets a generic step");
+  assert.equal(new Set(PLATFORMS.map((p) => p.id)).size, PLATFORMS.length);
+
+  await seedIssues();
+  const before = await env.db.collection("websites").findOne({ domain: "example.com" });
+  await env.db.collection("websites").updateOne({ domain: "example.com" }, { $unset: { pluginTokenEncrypted: "" }, $set: { platform: "shopify" } });
+  const brief = await call("get_seo_recommendations", { domain: "example.com", detail: "brief" });
+  assert.equal(brief.applyMode, "guide");
+  assert.equal(brief.platform, "Shopify");
+  assert.match(brief.guideNote, /Do not call propose_changes/);
+  const title = brief.recommendations.find((r) => r.ruleId === "metadata.title_missing");
+  assert.equal(title.method, "guide");
+  assert.match(title.fix, /Online Store/);
+  assert.ok(!routeTools(FIX_MESSAGE, TOOLS, 22, { prefetched: true, guide: true }).some((t) => t.name === "propose_changes"), "the model cannot record proposals for a site SEO Studio cannot edit");
+  await env.db.collection("websites").updateOne({ domain: "example.com" }, { $set: { pluginTokenEncrypted: before.pluginTokenEncrypted }, $unset: { platform: "" } });
 });

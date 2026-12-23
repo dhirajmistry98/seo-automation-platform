@@ -13,7 +13,10 @@ import { SITE_TEST_SUITES, type SiteTestSuite } from "./tool-defs";
 import { enqueueJob, ensureJobIndexes, getJob, siteTestPayload, skillScriptPayload, workerConfigured } from "./jobs";
 import { createProposal, getProposal, getProposalDoc, listProposals, pageKey, postsByUrl, recordPullRequest, recordVerification, type Site } from "./proposals";
 import { verifyLivePage, hostMatches } from "./verify";
+import { verifyScriptPage } from "./verify-script";
 import { wordpressReady, wpRequest } from "./wordpress";
+import { applyModeFor, platformById, platformSteps } from "./platforms";
+import { scriptCan } from "./snippet";
 import { excerpt, findRepoFiles, getConnection, readRepoFile, GithubError } from "./github";
 import { resolutionStatus } from "./resolution";
 import { normalizeUrl } from "@/lib/seo/page-check";
@@ -119,6 +122,10 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
       sorted.splice(0, sorted.length, ...open.slice(0, Math.min(limit, 5)));
       // Look at up to 40 open pages per group and show the ones that exist in the WordPress sync first: those can be fixed live.
       const posts = wordpress ? await postsByUrl(db, site, sorted.flatMap((group) => (todo.get(group.ruleId) ?? []).slice(0, 40))) : new Map();
+      // A site SEO Studio cannot edit (Shopify, Wix, Squarespace...): the agent gives the new values and this platform's click path instead of proposing changes.
+      const platform = platformById((site as { platform?: unknown }).platform);
+      const mode = applyModeFor(platform, { wordpress, github: Boolean(await getConnection(db, site)), script: Boolean(site.snippetInstalledAt) });
+      const guideMode = mode === "guide", scriptMode = mode === "script";
       let budget = 10; // propose_changes takes at most 10 fixes, so never hand the model more pages than it can record.
       const compact = sorted.map((group) => {
         const guide = guideFor(group.ruleId);
@@ -132,11 +139,11 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
           return { url, ...(post ? { postId: post.wordpressPostId, postTitle: String(post.title ?? "").slice(0, 80), ...current } : {}), ...(evidence ? { evidence } : {}) };
         });
         budget -= examples.length;
-        const method = !guide.kind ? "manual" : wordpress && (!postLevel || examples.some((item) => "postId" in item)) ? "wordpress" : "code";
-        return { ruleId: group.ruleId, title: group.title, severity: group.severity, pages: group.urls.length, stillToDo: pending.length, kind: guide.kind ?? null, method, fix: (wordpress ? guide.wordpress : guide.code).slice(0, 120), examples };
+        const method = !guide.kind ? "manual" : scriptMode ? (scriptCan(guide.kind) ? "script" : "guide") : guideMode ? "guide" : wordpress && (!postLevel || examples.some((item) => "postId" in item)) ? "wordpress" : "code";
+        return { ruleId: group.ruleId, title: group.title, severity: group.severity, pages: group.urls.length, stillToDo: pending.length, kind: guide.kind ?? null, method, fix: (guideMode || (scriptMode && !scriptCan(guide.kind)) ? platformSteps(platform, guide.kind) : wordpress || scriptMode ? guide.wordpress : guide.code).slice(0, guideMode || scriptMode ? 260 : 120), examples };
       });
       const remaining = compact.reduce((sum, group) => sum + Math.max(0, group.stillToDo - group.examples.length), 0);
-      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact, ...(remaining > 0 ? { moreAfterThisBatch: remaining, note: `This batch covers up to 10 pages. ${remaining} more pages still need a fix: tell the user to ask "resolve more issues" after approving this batch.` } : {}) };
+      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact, ...(scriptMode ? { applyMode: "script", scriptNote: "The SEO Studio script is installed. For groups marked script, call propose_changes with method script and target.url (alt text: after {src, alt}). Groups marked guide cannot be applied by SEO Studio: give the exact new value and the steps in fix." } : {}), ...(guideMode ? { applyMode: "guide", platform: platform?.label ?? "your platform", guideNote: "SEO Studio cannot edit this site. Do not call propose_changes. For each page give the exact new value and the steps in fix." } : {}), ...(remaining > 0 ? { moreAfterThisBatch: remaining, note: `This batch covers up to 10 pages. ${remaining} more pages still need a fix: tell the user to ask "resolve more issues" after approving this batch.` } : {}) };
     }
     const items = sorted.map((group) => {
       const guide = guideFor(group.ruleId);
@@ -239,7 +246,8 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
     if (!["applied", "pr_open", "verified"].includes(proposal.status)) throw new Error("Only an applied change, or one with an open pull request, can be verified.");
     const url = normalizeUrl(args.url) ?? normalizeUrl(proposal.target?.url);
     if (!url || !hostMatches(url, site.domain)) throw new Error("Pass the live page url to check.");
-    const result = await verifyLivePage(site.domain, url, { kind: proposal.kind, value: proposal.kind === "content" || proposal.kind === "heading" || proposal.kind === "internal_link" || proposal.kind === "alt_text" ? undefined : proposal.after, ruleId: proposal.issueRuleId });
+    const expectation = { kind: proposal.kind, value: proposal.kind === "content" || proposal.kind === "heading" || proposal.kind === "internal_link" || proposal.kind === "alt_text" ? undefined : proposal.after, ruleId: proposal.issueRuleId };
+    const result = proposal.method === "script" ? await verifyScriptPage(db, site, url, expectation) : await verifyLivePage(site.domain, url, expectation);
     if (!result.ok) throw new Error(result.error);
     const stored = await recordVerification(db, site, proposalId, userId, { passed: result.passed, url: result.url, checks: result.checks });
     return { proposalId, passed: result.passed, checks: result.checks, checkedAt: result.checkedAt, status: result.passed ? "verified" : proposal.status, verification: stored };

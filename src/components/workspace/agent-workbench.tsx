@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import { PLATFORMS, PLATFORM_GROUPS, platformById, platformSteps } from "@/lib/agent/platforms";
 import remarkGfm from "remark-gfm";
 import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Plug, Search, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench, Zap } from "lucide-react";
 
@@ -13,7 +14,7 @@ type Skill = { name: string; description: string; origin: "builtin" | "user"; en
 type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; codeVia?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
 type RuleRow = { ruleId: string; title: string; severity: string; pages: number };
 type Resolution = {
-  openIssues: number; wordpressConnected: boolean; githubConnected?: boolean; proposals: Record<string, number>;
+  openIssues: number; wordpressConnected: boolean; githubConnected?: boolean; scriptConnected?: boolean; proposals: Record<string, number>;
   rules: (RuleRow & { fix: string; automatable: boolean; note?: string })[];
   lastRun?: { phase: "running" | "completed" | "failed"; startedAt: string; error?: string; result?: { openBefore: number; openAfter: number; resolvedIssues: number; resolved: { ruleId: string; title: string; before: number; after: number }[]; stillOpen: RuleRow[]; newIssues: RuleRow[] } };
 };
@@ -30,7 +31,7 @@ const SUGGESTIONS = [
   { icon: Wand2, text: "Write a technical SEO plan for this site" },
 ];
 
-type Caps = { issues: { open: number; fixablePages: number; fixableTypes: number; manualPages: number; manualTypes: number; manual: string[] }; sources: { audit: { ready: boolean; pages: number }; searchConsole: { ready: boolean }; analytics: { ready: boolean }; keywords: { ready: boolean; count: number }; wordpress: { ready: boolean; posts: number }; github: { ready: boolean } } };
+type Caps = { platform?: { label: string; apply: string } | null; applyMode?: string; issues: { open: number; fixablePages: number; fixableTypes: number; manualPages: number; manualTypes: number; manual: string[] }; sources: { audit: { ready: boolean; pages: number }; searchConsole: { ready: boolean }; analytics: { ready: boolean }; keywords: { ready: boolean; count: number }; wordpress: { ready: boolean; posts: number }; github: { ready: boolean }; script: { ready: boolean } } };
 
 /** What the agent can do for this website right now, from the user's real data and connections. */
 function Capabilities({ domain, busy, onAsk, onConnect }: { domain: string; busy: boolean; onAsk: (prompt: string) => void; onConnect: () => void }) {
@@ -44,12 +45,12 @@ function Capabilities({ domain, busy, onAsk, onConnect }: { domain: string; busy
     <div className="workspace-card ag-card ag-stack"><h3>Fix issues</h3>
       <p className="ag-muted">{issues.open ? `${issues.fixablePages} of ${issues.open} open issue pages (${issues.fixableTypes} issue types) can be fixed by the agent. ${issues.manualTypes ? `${issues.manualTypes} types need a person: ${issues.manual.slice(0, 3).join(", ")}.` : ""}` : "No open issues are saved. Run an audit first."}</p>
       {issues.open > 0 && ask("Resolve all my open SEO issues")}
-      <p className="ag-muted">{src.wordpress.ready ? "Approved changes go live through your WordPress plugin." : src.github.ready ? "Approved changes open a pull request on GitHub." : "To apply fixes without a coding agent, connect WordPress or GitHub."}{!src.wordpress.ready && !src.github.ready && <> <button type="button" className="ag-btn is-small" onClick={onConnect}><Plug size={14} aria-hidden="true" />Connect</button></>}</p></div>
+      <p className="ag-muted">{src.wordpress.ready ? "Approved changes go live through your WordPress plugin." : src.github.ready ? "Approved changes open a pull request on GitHub." : src.script.ready ? "Approved titles, descriptions, canonicals, structured data and image alt text go live through the SEO Studio script on your site." : caps.applyMode === "guide" ? `On ${caps.platform?.label}, the agent gives you the exact values and the steps to paste them.` : "To apply fixes without a coding agent, connect WordPress or GitHub, or tell the agent what your site is built with."}{!src.wordpress.ready && !src.github.ready && caps.applyMode !== "guide" && !src.script.ready && <> <button type="button" className="ag-btn is-small" onClick={onConnect}><Plug size={14} aria-hidden="true" />Connect</button></>}</p></div>
     <div className="workspace-card ag-card ag-stack"><h3>Rank for keywords</h3>
       <p className="ag-muted">{src.searchConsole.ready ? "Uses your real Search Console queries, positions and clicks." : "Connect Search Console so it can use your real queries and positions."}{src.keywords.ready ? ` ${src.keywords.count} saved keywords.` : ""}</p>
       <div className="ag-row">{ask("Find quick-win keywords I can rank for")}{ask("Which pages should I improve to rank for my main keywords?")}{ask("Write titles and descriptions for my top keyword pages")}</div></div>
     <div className="workspace-card ag-card ag-stack"><h3>Data the agent can read</h3>
-      <ul className="ag-sources">{source("Site audit", src.audit.ready, `${src.audit.pages} pages crawled`)}{source("Search Console", src.searchConsole.ready, "queries, clicks, positions")}{source("Analytics", src.analytics.ready, "traffic, landing pages")}{source("Saved keywords", src.keywords.ready, `${src.keywords.count} keywords`)}{source("WordPress content", src.wordpress.ready, `${src.wordpress.posts} synced pages and posts`)}{source("Code (GitHub)", src.github.ready, "files in your repository")}</ul>
+      <ul className="ag-sources">{source("Site audit", src.audit.ready, `${src.audit.pages} pages crawled`)}{source("Search Console", src.searchConsole.ready, "queries, clicks, positions")}{source("Analytics", src.analytics.ready, "traffic, landing pages")}{source("Saved keywords", src.keywords.ready, `${src.keywords.count} keywords`)}{source("WordPress content", src.wordpress.ready, `${src.wordpress.posts} synced pages and posts`)}{source("Code (GitHub)", src.github.ready, "files in your repository")}{source("SEO Studio script", src.script.ready, "installed on your site")}</ul>
       {(!src.searchConsole.ready || !src.wordpress.ready && !src.github.ready) && <button type="button" className="ag-btn is-small" onClick={onConnect}><Plug size={14} aria-hidden="true" />Open Connections</button>}</div>
   </div>;
 }
@@ -75,7 +76,12 @@ export function AgentWorkbench({ websites, initialDomain, initialTab, scope, ini
   </section>;
 }
 
+/** Plain-language names for what the agent did and what a fix changes, so internal identifiers are never shown. Tools without a label are not shown. */
+const TOOL_LABEL: Record<string, string> = { get_seo_recommendations: "Read your SEO issues", get_audit_issues: "Read your SEO issues", get_full_seo_review: "Reviewed your saved SEO data", get_site_data: "Read your saved site data", list_websites: "Checked your websites", propose_changes: "Prepared fixes", propose_change: "Prepared a fix", verify_change: "Checked the live page", list_change_proposals: "Checked pending fixes", get_resolution_status: "Checked fix progress", get_wordpress_status: "Checked your connections", list_wordpress_content: "Looked up your WordPress pages", read_wordpress_post: "Read a WordPress page", find_repo_files: "Searched your code", read_repo_file: "Read a code file", get_search_console_performance: "Read Search Console data", get_search_opportunities: "Looked for ranking opportunities", get_keyword_opportunities: "Looked for keyword opportunities", get_rank_tracker: "Read your rankings", run_site_tests: "Started browser tests", get_seo_skill: "Used an SEO guide" };
+const KIND_LABEL: Record<string, string> = { meta_title: "Page title", meta_description: "Meta description", canonical: "Canonical link", robots: "Robots rule", schema: "Structured data", alt_text: "Image alt text", redirect: "Redirect", content: "Page content", heading: "Heading", internal_link: "Internal link", robots_txt: "robots.txt", sitemap: "Sitemap" };
+
 /** Models often put <br> in table cells, which Markdown cannot express: keep a table row on one line and use a newline elsewhere. */
+const stripEmoji = (text: string) => text.replace(/(?![©®™])[\p{Extended_Pictographic}\u{FE0F}\u{200D}]+ ?/gu, "");
 const cleanBreaks = (text: string) => text.split("\n").map((line) => line.replace(/<br\s*\/?>/gi, line.trimStart().startsWith("|") ? " · " : "\n")).join("\n");
 
 /** Renders the agent's Markdown (tables, lists, code). Raw HTML is never rendered; links open in a new tab. */
@@ -83,7 +89,7 @@ function Markdown({ children }: { children: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
     a: ({ href, children: label }) => (href && /^https?:\/\//i.test(href) ? <a href={href} target="_blank" rel="noreferrer noopener">{label}</a> : <span>{label}</span>),
     table: ({ children: rows }) => <div className="ag-table-wrap"><table>{rows}</table></div>,
-  }}>{cleanBreaks(children)}</ReactMarkdown>;
+  }}>{cleanBreaks(stripEmoji(children))}</ReactMarkdown>;
 }
 
 const RULES_SHOWN = 6;
@@ -114,8 +120,9 @@ const pathOf = (url?: string) => { try { const u = new URL(url ?? ""); return `$
 /** The fixes the agent just recorded. One click applies them to the live WordPress site and checks the page; code fixes are approved for the coding agent. */
 function ProposalBatch({ cards, busy, note, githubConnected, onConnect, onApply, onApprove, onReaudit, onOpenChanges }: { cards: Card[]; busy: boolean; note: string; githubConnected: boolean; onConnect: () => void; onApply: (ids: string[]) => void; onApprove: (ids: string[]) => void; onReaudit: () => void; onOpenChanges: () => void }) {
   const idle = (card: Card) => !card.state || card.state === "error";
-  const wp = cards.filter((card) => card.method === "wordpress" && idle(card) && card.status === "proposed");
-  const code = cards.filter((card) => card.method !== "wordpress" && idle(card) && card.status === "proposed");
+  const live = (card: Card) => card.method === "wordpress" || card.method === "script";
+  const wp = cards.filter((card) => live(card) && idle(card) && card.status === "proposed");
+  const code = cards.filter((card) => !live(card) && idle(card) && card.status === "proposed");
   const prs = githubConnected ? code : [];
   const manual = githubConnected ? [] : code;
   const done = cards.filter((card) => card.state === "verified" || card.state === "applied").length;
@@ -129,12 +136,12 @@ function ProposalBatch({ cards, busy, note, githubConnected, onConnect, onApply,
         <button type="button" className="ag-btn is-small" onClick={onOpenChanges}>Review in Changes</button>
       </div></div>
     {cards.map((card) => <div key={card.proposalId} className="ag-fix">
-      <div className="ag-fix-top"><span className="ag-chip">{card.kind}</span><span className="ag-fix-url">{pathOf(card.url)}</span>
-        {card.state ? <span className={`ag-chip ${CARD_TONE[card.state] ?? ""}`}>{CARD_LABEL[card.state]}</span> : <span className="ag-chip is-accent">{card.method === "wordpress" ? "WordPress · live" : githubConnected ? "Code · pull request" : "Code change"}</span>}</div>
+      <div className="ag-fix-top"><span className="ag-chip">{KIND_LABEL[card.kind] ?? "Change"}</span><span className="ag-fix-url">{pathOf(card.url)}</span>
+        {card.state ? <span className={`ag-chip ${CARD_TONE[card.state] ?? ""}`}>{CARD_LABEL[card.state]}</span> : <span className="ag-chip is-accent">{card.method === "wordpress" ? "WordPress · live" : card.method === "script" ? "SEO Studio script · live" : githubConnected ? "Code · pull request" : "Code change"}</span>}</div>
       <div className="ag-fix-diff">{card.before ? <div><small>Before</small><span>{card.before}</span></div> : null}<div><small>After</small><span>{card.after}</span></div></div>
       {card.rationale && <p className="ag-muted" style={{ margin: 0 }}>{card.rationale}</p>}
       {card.message && <p className={card.state === "error" ? "ag-alert is-error" : "ag-note"} role={card.state === "error" ? "alert" : undefined} style={{ margin: 0 }}>{card.message}{card.link && <> <a href={card.link} target="_blank" rel="noreferrer noopener">View pull request</a></>}</p>}
-      {idle(card) && card.status === "proposed" && <div className="ag-actions" style={{ marginTop: 0 }}>{card.method === "wordpress"
+      {idle(card) && card.status === "proposed" && <div className="ag-actions" style={{ marginTop: 0 }}>{live(card)
         ? <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply([card.proposalId])}><Zap size={14} aria-hidden="true" />Apply live</button>
         : githubConnected
           ? <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply([card.proposalId])}><GitPullRequest size={14} aria-hidden="true" />Open pull request</button>
@@ -249,7 +256,7 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
           <span className="sr-only">{m.role === "user" ? "You" : "Agent"}</span>
           {m.skills?.length ? <div className="ag-meta">{m.skills.map((name) => <span key={name} className="ag-chip is-accent"><Layers size={11} aria-hidden="true" />{name}</span>)}</div> : null}
           {(m.content || (busy && i === messages.length - 1)) && <div className={`ag-bubble${m.role === "assistant" && m.content ? " ag-md" : ""}`}>{!m.content ? <span className="ag-typing" role="status">Working<i /><i /><i /></span> : m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}</div>}
-          {m.tools?.length ? <div className="ag-meta" aria-label="Tools used">{[...new Set(m.tools)].map((name) => <span key={name} className="ag-chip"><Cpu size={11} aria-hidden="true" />{name}</span>)}</div> : null}
+          {m.tools?.some((name) => TOOL_LABEL[name]) ? <div className="ag-meta" aria-label="Tools used">{[...new Set(m.tools.map((name) => TOOL_LABEL[name]).filter(Boolean))].map((label) => <span key={label} className="ag-chip"><Cpu size={11} aria-hidden="true" />{label}</span>)}</div> : null}
           {i === messages.length - 1 && m.role === "assistant" && m.content && !m.failed && !busy && <div className="ag-follow" aria-label="Next steps">
             {m.tools?.includes("propose_change") && <button type="button" className="ag-btn is-primary is-small" onClick={openChanges}><GitPullRequest size={14} aria-hidden="true" />Review changes</button>}
             {FOLLOW_UPS.map(({ icon: Icon, label, prompt }) => <button key={label} type="button" className="ag-btn is-small" disabled={!domain} onClick={() => void send(prompt)}><Icon size={14} aria-hidden="true" />{label}</button>)}
@@ -377,10 +384,10 @@ function ResolutionPanel({ domain, selected, approvedCount, onChanged }: { domai
     {fixes > 0 && <div className="ag-progress" role="progressbar" aria-label="Fixes applied" aria-valuemin={0} aria-valuemax={fixes} aria-valuenow={done}><span style={{ width: `${Math.round((done / fixes) * 100)}%` }} /></div>}
     <div className="ag-actions" style={{ marginTop: 0 }}>
       <button type="button" className="ag-btn is-primary" disabled={!selected.length || !!working} onClick={() => run("approve", selected)}>Approve selected ({selected.length})</button>
-      <button type="button" className="ag-btn is-primary" disabled={!approvedCount || !!working || !(data.wordpressConnected || data.githubConnected)} onClick={() => run("apply")} title={data.wordpressConnected || data.githubConnected ? undefined : "Connect WordPress or GitHub (Connections tab) to apply changes from SEO Studio."}>Apply approved ({approvedCount})</button>
+      <button type="button" className="ag-btn is-primary" disabled={!approvedCount || !!working || !(data.wordpressConnected || data.githubConnected || data.scriptConnected)} onClick={() => run("apply")} title={data.wordpressConnected || data.githubConnected || data.scriptConnected ? undefined : "Connect WordPress or GitHub, or add the SEO Studio script (Connections tab), to apply changes from SEO Studio."}>Apply approved ({approvedCount})</button>
       <button type="button" className="ag-btn" disabled={!!working || running} onClick={() => run("reaudit")}><RefreshCw size={14} aria-hidden="true" />{running ? "Re-audit running…" : "Re-audit now"}</button>
     </div>
-    {!data.wordpressConnected && !data.githubConnected && <p className="ag-muted" style={{ margin: 0 }}>Nothing is connected for applying fixes yet. Open the <strong>Connections</strong> tab to connect WordPress (fixes go live after you approve them) or GitHub (SEO Studio opens a pull request you merge). Until then, approved fixes wait for your coding agent.</p>}
+    {!data.wordpressConnected && !data.githubConnected && !data.scriptConnected && <p className="ag-muted" style={{ margin: 0 }}>Nothing is connected for applying fixes yet. Open the <strong>Connections</strong> tab to connect WordPress (fixes go live after you approve them), GitHub (SEO Studio opens a pull request you merge), or add the SEO Studio script, which works on any website. Until then, approved fixes wait for your coding agent.</p>}
     {!data.wordpressConnected && data.githubConnected && <p className="ag-muted" style={{ margin: 0 }}>GitHub is connected: approved code fixes open pull requests. They go live when you merge them; re-audit after your deploy.</p>}
     {note && <p role="status" className="ag-note">{note}</p>}
     {data.lastRun?.phase === "failed" && <p role="alert" className="ag-alert is-error">The last re-audit failed: {data.lastRun.error}</p>}
@@ -415,25 +422,25 @@ function Changes({ domain }: { domain: string }) {
   const tone = (status: string) => (["applied", "verified"].includes(status) ? "is-ok" : ["failed", "rejected"].includes(status) ? "is-bad" : "is-accent");
   return <div className="ag-stack" style={{ gap: 14 }}>
     <p className="ag-lead">Every change the agent or an AI app suggests waits here. Review the before and after, then approve. WordPress changes are applied by SEO Studio and can be rolled back. Code changes open a pull request in your GitHub repository, and go live when you merge it.</p>
-    <ResolutionPanel domain={domain} selected={selected} approvedCount={items.filter((p) => p.status === "approved" && (p.method === "wordpress" || p.codeVia === "github")).length} onChanged={() => void load()} />
+    <ResolutionPanel domain={domain} selected={selected} approvedCount={items.filter((p) => p.status === "approved" && (p.method === "wordpress" || p.method === "script" || p.codeVia === "github")).length} onChanged={() => void load()} />
     {note && <p role="status" className="ag-note">{note}</p>}
     {!items.length && <div className="ag-empty-card"><GitPullRequest size={26} aria-hidden="true" /><strong>No changes yet.</strong><span>Ask the agent to propose a fix and it will appear here for your approval.</span></div>}
     {items.map((p) => <div key={p.proposalId} className="workspace-card ag-card ag-change ag-stack">
-      <header>{p.status === "proposed" && <input type="checkbox" className="ag-check" aria-label={`Select ${p.kind} change`} checked={!skipped.includes(p.proposalId)} onChange={() => toggleSelected(p.proposalId)} />}<h3>{p.kind}</h3><span className={`ag-chip ${tone(p.status)}`}>{p.status}</span><span className="ag-chip">{p.method}</span>{p.verification ? <span className={`ag-chip ${p.verification.passed ? "is-ok" : "is-bad"}`}>{p.verification.passed ? "verified" : "check failed"}</span> : null}
+      <header>{p.status === "proposed" && <input type="checkbox" className="ag-check" aria-label={`Select ${KIND_LABEL[p.kind] ?? "this"} change`} checked={!skipped.includes(p.proposalId)} onChange={() => toggleSelected(p.proposalId)} />}<h3>{KIND_LABEL[p.kind] ?? "Change"}</h3><span className={`ag-chip ${tone(p.status)}`}>{FIX_LABEL[p.status] ?? p.status}</span><span className="ag-chip">{p.method === "wordpress" ? "WordPress" : p.method === "script" ? "Script" : "Code"}</span>{p.verification ? <span className={`ag-chip ${p.verification.passed ? "is-ok" : "is-bad"}`}>{p.verification.passed ? "verified" : "check failed"}</span> : null}
         <button type="button" className="ag-btn is-small" onClick={() => view(p.proposalId)} style={{ marginLeft: "auto" }}>Preview</button></header>
       <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>{p.rationale}</div>{p.failure && <div role="alert" className="ag-alert is-error">{p.failure}</div>}{p.pullRequestUrl && <a href={p.pullRequestUrl} target="_blank" rel="noreferrer" className="ag-chip is-accent" style={{ justifySelf: "start" }}>Pull request</a>}
       <div className="ag-actions">
         {p.status === "proposed" && <><button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "approve")}>Approve</button><button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "reject")}>Reject</button></>}
-        {p.status === "approved" && p.method === "wordpress" && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}>Apply to WordPress</button>}
+        {p.status === "approved" && (p.method === "wordpress" || p.method === "script") && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}>{p.method === "script" ? "Apply with the script" : "Apply to WordPress"}</button>}
         {p.status === "approved" && p.method === "code" && p.codeVia === "github" && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}><GitPullRequest size={14} aria-hidden="true" />Open pull request</button>}
         {p.status === "approved" && p.method === "code" && p.codeVia !== "github" && <span className="ag-muted">Approved. SEO Studio can open a pull request for this once GitHub is connected (Connections tab) and the agent proposes it with the file and edits. Or have your coding agent implement it.</span>}
         {p.status === "pr_open" && <span className="ag-muted">Pull request open. Merge it to publish; this page updates after the merge.</span>}
-        {["applied", "verified"].includes(p.status) && p.method === "wordpress" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "rollback")}>Roll back</button>}
+        {["applied", "verified"].includes(p.status) && (p.method === "wordpress" || p.method === "script") && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "rollback")}>Roll back</button>}
         {p.status === "failed" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "approve")}>Approve again</button>}
       </div>
     </div>)}
     {open && <div className="workspace-card ag-card">
-      <h3>Preview: {open.kind}</h3>{open.target?.url && <div className="ag-muted">{open.target.url}</div>}
+      <h3>Preview: {KIND_LABEL[open.kind] ?? "Change"}</h3>{open.target?.url && <div className="ag-muted">{open.target.url}</div>}
       <div className="ag-compare">
         <div><h4>Before</h4><pre className="ag-pre">{show(open.before ?? "(not captured)")}</pre></div>
         <div><h4>After</h4><pre className="ag-pre">{show(open.after)}</pre></div>
@@ -479,7 +486,73 @@ function Tests({ domain, config }: { domain: string; config: Config | null }) {
 
 
 
-type ConnState = { github: { connected: boolean; repo?: string; branch?: string; login?: string | null }; wordpress: { connected: boolean } } | null;
+type ConnState = { github: { connected: boolean; repo?: string; branch?: string; login?: string | null }; wordpress: { connected: boolean; waiting?: boolean }; platform?: string | null; detected?: { id: string; label: string; confidence: string } | null } | null;
+const GUIDE_KINDS: [string, string][] = [["meta_title", "Page title and description"], ["alt_text", "Image alt text"], ["redirect", "Redirects"], ["schema", "Structured data"], ["robots_txt", "robots.txt"], ["sitemap", "Sitemap"]];
+
+/** What the website is built with. It decides how fixes reach the site, and the agent is taught the matching steps. */
+function PlatformPicker({ domain, state, onSaved }: { domain: string; state: ConnState; onSaved: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const chosen = platformById(state?.platform);
+  async function choose(id: string | null) {
+    setSaving(true); setError("");
+    const res = await post("/api/agent/platform", { domain, platform: id }, "PUT");
+    setSaving(false);
+    if (res.ok) onSaved(); else setError((await res.json().catch(() => ({}))).error ?? "Could not save.");
+  }
+  return <div className="workspace-card ag-card ag-stack">
+    <header><h3>What is your website built with?</h3>{chosen && <span className="ag-chip is-ok">{chosen.label}</span>}</header>
+    <p className="ag-muted" style={{ margin: 0 }}>Pick one so the agent knows how fixes reach your site. WordPress is applied through the plugin and code through GitHub. For website builders and stores the agent gives you the exact new values and the steps for that platform.</p>
+    {state?.detected && !chosen && <p className="ag-note" style={{ margin: 0 }}>Your last audit looks like <strong>{state.detected.label}</strong> ({state.detected.confidence}). <button type="button" className="ag-btn is-small" disabled={saving} onClick={() => void choose(state.detected!.id)}>Use {state.detected.label}</button></p>}
+    {PLATFORM_GROUPS.map((group) => <div key={group} className="ag-stack" style={{ gap: 6 }}><small className="ag-muted">{group}</small>
+      <div className="ag-row" style={{ flexWrap: "wrap" }}>{PLATFORMS.filter((item) => item.group === group).map((item) => <button key={item.id} type="button" className={`ag-btn is-small${chosen?.id === item.id ? " is-primary" : ""}`} aria-pressed={chosen?.id === item.id} disabled={saving} onClick={() => void choose(item.id)}>{item.label}</button>)}</div></div>)}
+    {error && <p role="alert" className="ag-alert is-error" style={{ margin: 0 }}>{error}</p>}
+    {chosen && <details className="ag-more" open><summary>How the agent fixes things on {chosen.label}</summary>
+      {chosen.apply === "plugin" && <p className="ag-muted">After you approve, SEO Studio applies titles, descriptions, headings, schema and redirects through the WordPress plugin, checks the live page, and every change can be rolled back. Connect the plugin below.</p>}
+      {chosen.apply === "github" && <p className="ag-muted">The agent finds the file ({chosen.codeHint}), proposes an exact edit, and after you approve it opens a pull request on a new branch. Nothing goes live until you merge. Connect GitHub below.</p>}
+      {chosen.apply === "guide" && <><p className="ag-muted">SEO Studio cannot edit {chosen.label} directly, so there is nothing to connect. The agent writes the exact new titles, descriptions and other values for each page and tells you where to paste them:</p>
+        <ul className="ag-muted" style={{ margin: "6px 0 0", paddingLeft: 18, display: "grid", gap: 6 }}>{GUIDE_KINDS.map(([kind, label]) => <li key={kind}><strong>{label}:</strong> {platformSteps(chosen, kind)}</li>)}</ul>
+        <p className="ag-muted" style={{ margin: "8px 0 0" }}>Menu names can differ by plan and version. After you apply fixes, run a re-audit to confirm.</p></>}
+    </details>}
+    {chosen && <div className="ag-actions"><button type="button" className="ag-btn is-small" disabled={saving} onClick={() => void choose(null)}>Clear choice</button></div>}
+  </div>;
+}
+
+type ScriptState = { created: boolean; installed: boolean; checkedAt: string | null; tag: string | null; error?: string | null } | null;
+
+/** The SEO Studio script: one line for the head of any website, so approved fixes can go live without a plugin or a repository. */
+function ScriptCard({ domain, platformId, onChanged }: { domain: string; platformId?: string | null; onChanged: () => void }) {
+  const [state, setState] = useState<ScriptState>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const chosen = platformById(platformId);
+  const load = useCallback(() => { if (domain) fetch(`/api/agent/snippet?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then(setState).catch(() => undefined); }, [domain]);
+  useEffect(() => { load(); }, [load]);
+  async function act(action: "create" | "check" | "remove") {
+    setBusy(true);
+    const res = await post("/api/agent/snippet", { domain, action });
+    setBusy(false);
+    if (res.ok) { setState(await res.json()); onChanged(); }
+  }
+  return <div className="workspace-card ag-card ag-stack">
+    <header><h3>SEO Studio script (works on any website)</h3><span className={`ag-chip ${state?.installed ? "is-ok" : ""}`}>{state ? (state.installed ? "Installed" : state.created ? "Not found on your site yet" : "Not created") : "Checking…"}</span></header>
+    <p className="ag-muted" style={{ margin: 0 }}>For sites with no plugin and no code access, such as Shopify, Wix, Squarespace, Webflow or a site built by someone else. Paste one line into the head of your site, and approved fixes go live through it: page titles, meta descriptions, canonical links, robots tags, structured data and image alt text. Remove the line, or roll a change back, to undo it.</p>
+    <p className="ag-note" style={{ margin: 0 }}>The script runs in the visitor&apos;s browser. Google runs JavaScript and reads these changes, but other crawlers (certain AI and social-preview bots) may read only the raw page. It cannot change redirects, robots.txt, the sitemap or the body text. WordPress and GitHub are more reliable when you have them.</p>
+    {!state?.created && <div className="ag-actions"><button type="button" className="ag-btn is-primary" disabled={busy} onClick={() => void act("create")}>Create my script line</button></div>}
+    {state?.tag && <div className="ag-stack" style={{ gap: 8 }}>
+      <code className="ag-code" style={{ display: "block", overflowX: "auto", whiteSpace: "pre", padding: "10px 12px", border: "1px solid var(--ag-line)", borderRadius: 9, background: "var(--ag-soft)", fontSize: 12.5 }}>{state.tag}</code>
+      <p className="ag-muted" style={{ margin: 0 }}>{platformSteps(chosen, "snippet")}</p>
+      <div className="ag-actions">
+        <button type="button" className="ag-btn is-small" onClick={() => { void navigator.clipboard?.writeText(state.tag!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }); }}>{copied ? "Copied" : "Copy the line"}</button>
+        <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => void act("check")}>{busy ? "Checking…" : "Check that it is installed"}</button>
+        <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => void act("remove")}>Remove</button>
+      </div>
+      {state.installed && <p role="status" className="ag-note" style={{ margin: 0 }}>Found on your home page. Approved fixes now go live through it.</p>}
+      {!state.installed && state.checkedAt && <p className="ag-muted" style={{ margin: 0 }}>The line was not found on your home page. Publish your site after pasting it, then check again.{state.error ? ` (${state.error})` : ""}</p>}
+    </div>}
+  </div>;
+}
+
 /** Where the user gives the agent access: WordPress for live edits, GitHub for pull requests. Tokens are only ever sent, never shown again. */
 function Connections({ domain }: { domain: string }) {
   const [state, setState] = useState<ConnState>(null);
@@ -502,9 +575,12 @@ function Connections({ domain }: { domain: string }) {
   }
   return <div className="ag-stack" style={{ gap: 14 }}>
     <p className="ag-lead">Give the agent access once, and it can apply approved fixes itself. You still approve every change, and nothing is published without you.</p>
+    <PlatformPicker domain={domain} state={state} onSaved={load} />
+    <ScriptCard domain={domain} platformId={state?.platform} onChanged={load} />
     <div className="workspace-card ag-card ag-stack">
-      <header><h3>WordPress</h3><span className={`ag-chip ${state?.wordpress.connected ? "is-ok" : ""}`}>{state ? (state.wordpress.connected ? "Connected" : "Not connected") : "Checking…"}</span></header>
+      <header><h3>WordPress</h3><span className={`ag-chip ${state?.wordpress.connected ? "is-ok" : ""}`}>{state ? (state.wordpress.connected ? "Connected" : state.wordpress.waiting ? "Waiting for the plugin" : "Not connected") : "Checking…"}</span></header>
       <p className="ag-muted" style={{ margin: 0 }}>For WordPress sites. After you approve a fix, SEO Studio applies it through the plugin (titles, descriptions, headings, schema, redirects) and checks the live page. Every change can be rolled back.</p>
+      {state?.wordpress.waiting && !state.wordpress.connected && <p className="ag-note" style={{ margin: 0 }}>A connection token was created, but the plugin has not contacted SEO Studio yet. Install the plugin on your WordPress site, paste the token, and run a sync.</p>}
       {!state?.wordpress.connected && <div className="ag-actions"><a className="ag-btn is-small" href="/dashboard/wordpress">Connect the WordPress plugin</a></div>}
     </div>
     <div className="workspace-card ag-card ag-stack">

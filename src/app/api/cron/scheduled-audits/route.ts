@@ -1,4 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { scriptRenderer } from "@/lib/agent/snippet";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { countIssues, getHealthScoreDetails, SCORE_VERSION } from "@/lib/seo/audit";
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
   }
   const startedAt = now; const auditId = randomUUID(); const ownerId = typeof site.ownerId === "string" ? site.ownerId : "system";
   try {
-    const { pages, skippedByRobots, failedPages } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || 10, 10), { sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords });
+    const { pages, skippedByRobots, failedPages } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || 10, 10), { renderHtml: await scriptRenderer(db, site as never), sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords });
     if (!pages.length) throw new Error("No crawlable HTML pages were found.");
     const scoreDetails = getHealthScoreDetails(pages, { failedPages, skippedByRobots });
     if (!scoreDetails) throw new Error("No score could be calculated.");

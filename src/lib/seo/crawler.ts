@@ -20,7 +20,7 @@ export class CrawlCancelledError extends Error {
   constructor() { super("The crawl was cancelled."); this.name = "CrawlCancelledError"; }
 }
 export type CrawlProgress = { pagesScanned: number; pagesAttempted: number; pagesQueued: number; failedPages: number; skippedByRobots: number; maxPages: number };
-type CrawlOptions = { sitemapUrl?: string; robotsUrl?: string; primaryKeywords?: string[]; excludedChecks?: string[]; checkExternalLinks?: boolean; shouldCancel?: () => boolean | Promise<boolean>; onProgress?: (progress: CrawlProgress) => void | Promise<void> };
+type CrawlOptions = { /** Applies approved script changes to a fetched page, so the audit sees what a browser running the SEO Studio script sees. */ renderHtml?: (url: string, html: string) => string; sitemapUrl?: string; robotsUrl?: string; primaryKeywords?: string[]; excludedChecks?: string[]; checkExternalLinks?: boolean; shouldCancel?: () => boolean | Promise<boolean>; onProgress?: (progress: CrawlProgress) => void | Promise<void> };
 
 /** Links that add to a cart or wishlist are actions, not pages. */
 const ACTION_URL = /[?&](add-to-cart|add-to-wishlist|add_to_wishlist|remove_item|add-to-compare|action=yith)/i;
@@ -230,7 +230,7 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
       }
       // Error responses are kept whatever their type, or broken URLs never appear as errors.
       if (status < 400 && !/text\/html|application\/xhtml\+xml/i.test(result.response.headers.get("content-type") ?? "")) continue;
-      const page = auditHtml(canonicalUrl, result.finalUrl, result.response.status, result.body, result.response.headers, { primaryKeywords: config.primaryKeywords });
+      const page = auditHtml(canonicalUrl, result.finalUrl, result.response.status, config.renderHtml && status < 400 ? config.renderHtml(result.finalUrl, result.body) : result.body, result.response.headers, { primaryKeywords: config.primaryKeywords });
       page.redirectChain = result.hops;
       // A redirect to a page already audited is recorded as a redirect only, so its problems are not counted twice.
       const finalKey = canonicalCrawlUrl(result.finalUrl);

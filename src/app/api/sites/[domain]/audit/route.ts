@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { scriptRenderer } from "@/lib/agent/snippet";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
@@ -36,7 +37,7 @@ export async function POST(request: Request, context: Context) {
   if (!throttle.matchedCount) return NextResponse.json({ error: "Please wait one minute between site crawls." }, { status: 429 });
   const auditId = randomUUID();
   try {
-    const { pages, skippedByRobots, failedPages, searchAccess } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || seoCrawlPageLimit(), seoCrawlPageLimit()), { sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords, excludedChecks: cleanExcludedChecks(site.excludedChecks) });
+    const { pages, skippedByRobots, failedPages, searchAccess } = await crawlAndAudit(site.url, Math.min(Number(site.maxPages) || seoCrawlPageLimit(), seoCrawlPageLimit()), { renderHtml: await scriptRenderer(db, site as never), sitemapUrl: site.sitemapUrl, robotsUrl: site.robotsUrl, primaryKeywords: site.primaryKeywords, excludedChecks: cleanExcludedChecks(site.excludedChecks) });
     if (!pages.length) throw new Error("No crawlable HTML pages were found.");
     const scoreDetails = getHealthScoreDetails(pages, { failedPages, skippedByRobots });
     if (!scoreDetails) throw new Error("No score could be calculated.");

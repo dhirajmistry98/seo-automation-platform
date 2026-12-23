@@ -29,8 +29,8 @@ export const isFixIntent = (message: string) => /\b(fix|fixes|resolve|resolving|
 export const REPO_TOOLS = ["find_repo_files", "read_repo_file"];
 export const WP_READ_TOOLS = ["list_wordpress_content", "read_wordpress_post"];
 
-export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean; github?: boolean; wordpress?: boolean } = {}): Def[] {
-  if (isFixIntent(message)) { const names = [...(options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS), ...(options.github ? REPO_TOOLS : []), ...(options.wordpress ? WP_READ_TOOLS : [])]; return defs.filter((def) => names.includes(def.name)); }
+export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean; github?: boolean; wordpress?: boolean; guide?: boolean } = {}): Def[] {
+  if (isFixIntent(message)) { const names = [...(options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS), ...(options.github ? REPO_TOOLS : []), ...(options.wordpress ? WP_READ_TOOLS : [])]; return defs.filter((def) => names.includes(def.name) && !(options.guide && def.name === "propose_changes")); }
   const wanted = new Set(CORE_AGENT_TOOLS);
   for (const [pattern, names] of TOPICS) if (pattern.test(message)) names.forEach((name) => wanted.add(name));
   const chosen = defs.filter((def) => wanted.has(def.name));

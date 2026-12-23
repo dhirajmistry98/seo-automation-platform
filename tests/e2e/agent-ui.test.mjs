@@ -320,7 +320,7 @@ test("chat: applying a fix the site cannot take shows the real error and marks t
   const site = await env.db.collection("websites").findOne({ domain: "example.com" });
   const scope = { organizationId: site.organizationId, websiteDomain: "example.com" };
   await env.db.collection("wordpress_content").updateOne({ ...scope, wordpressPostId: 7 }, { $set: { url: "https://example.com/hello/" } });
-  await env.db.collection("websites").updateOne({ _id: site._id }, { $set: { pluginTokenEncrypted: "not-a-real-token", url: "https://example.com/" } });
+  await env.db.collection("websites").updateOne({ _id: site._id }, { $set: { pluginTokenEncrypted: "not-a-real-token", pluginConnectedAt: new Date(), url: "https://example.com/" } });
   await env.db.collection("agent_change_proposals").insertOne({ ...scope, ownerId: USER, proposalId: "wp-fail", method: "wordpress", kind: "meta_title", target: { url: "https://example.com/hello/", postId: 7 }, before: "Old title", after: "New title", rationale: "The audit found a weak title.", status: "proposed", history: [], createdAt: new Date(), updatedAt: new Date() });
   try {
     await freshChat();

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { scriptRenderer } from "@/lib/agent/snippet";
 import type { Db } from "mongodb";
 import { CrawlCancelledError, crawlAndAudit } from "@/lib/seo/crawler";
 import { ensureSeoIndexes } from "@/lib/seo/indexes";
@@ -69,6 +70,7 @@ export async function processNextCrawlJob(db: Db, options: { jobId?: string } = 
   const shouldCancel = async () => Boolean(await jobs.findOne({ jobId, leaseToken, status: { $in: ["cancel_requested", "cancelled"] } }, { projection: { _id: 1 } }));
   try {
     const result = await crawlAndAudit(String(site.url), Math.max(1, Math.min(Number(job.maxPages) || 25, Number(site.maxPages) || 25)), {
+      renderHtml: await scriptRenderer(db, site as never),
       sitemapUrl: typeof site.sitemapUrl === "string" ? site.sitemapUrl : undefined,
       robotsUrl: typeof site.robotsUrl === "string" ? site.robotsUrl : undefined,
       primaryKeywords: Array.isArray(site.primaryKeywords) ? site.primaryKeywords.filter((keyword): keyword is string => typeof keyword === "string") : undefined,

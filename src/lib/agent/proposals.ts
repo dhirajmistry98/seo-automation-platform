@@ -9,10 +9,11 @@ import { codeInstructions, isChangeKind, type ChangeKind } from "./guides";
 import { transitionFilter, agentChangeProposal as machine } from "@/lib/state-machines";
 import { wpRequest, wordpressReady, WordPressError, type WpSite } from "./wordpress";
 import { getConnection, ghRequest, readRepoFile, GithubError } from "./github";
+import { pathKey, revertOverride, scriptCan, setOverride } from "./snippet";
 
 export type Site = Document & WpSite & { organizationId?: unknown; ownerId?: string };
 export type Edit = { find: string; replace: string };
-export type ProposalInput = { method: "wordpress" | "code"; kind: ChangeKind; target: { url?: string; postId?: number; file?: string }; after?: unknown; edits?: Edit[]; rationale: string; issueRuleId?: string; evidence?: string };
+export type ProposalInput = { method: "wordpress" | "code" | "script"; kind: ChangeKind; target: { url?: string; postId?: number; file?: string }; after?: unknown; edits?: Edit[]; rationale: string; issueRuleId?: string; evidence?: string };
 
 const COLLECTION = "agent_change_proposals";
 const META_FIELD: Partial<Record<ChangeKind, string>> = { meta_title: "title", meta_description: "description", canonical: "canonical", robots: "robots", schema: "schema" };
@@ -75,8 +76,8 @@ export async function postsByUrl(db: Db, site: Site, urls: string[]) {
 export async function createProposal(db: Db, site: Site, userId: string, source: "agent" | "mcp", raw: Record<string, unknown>) {
   const kind = raw.kind;
   if (!isChangeKind(kind)) throw new Error("Unsupported change kind.");
-  const method = raw.method === "wordpress" ? "wordpress" : raw.method === "code" ? "code" : null;
-  if (!method) throw new Error("method must be wordpress or code.");
+  const method = raw.method === "wordpress" ? "wordpress" : raw.method === "code" ? "code" : raw.method === "script" ? "script" : null;
+  if (!method) throw new Error("method must be wordpress, code or script.");
   const rationale = typeof raw.rationale === "string" ? raw.rationale.trim().slice(0, 1000) : "";
   if (rationale.length < 10) throw new Error("Explain why this change is needed (at least 10 characters), citing the evidence.");
   const targetRaw = (raw.target && typeof raw.target === "object" ? raw.target : {}) as Record<string, unknown>;
@@ -89,11 +90,37 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
   let beforeHash: string | undefined;
   let codeVia: "github" | undefined;
 
-  if (method === "wordpress") {
+  if (method === "script") {
+    // The SEO Studio script applies this when the page loads, on any site where it is installed.
+    if (!site.snippetInstalledAt) throw new Error("The SEO Studio script is not installed on this website yet. Tell the user to open Connections, add the script to the site's head, and check the installation.");
+    if (!scriptCan(kind)) throw new Error("The SEO Studio script cannot apply this kind of change (it covers titles, descriptions, canonical, robots, structured data and image alt text). Give the user the exact steps instead.");
+    if (!target.url || !pathKey(target.url)) throw new Error("Pass target.url, the page this change is for.");
+    let host = "";
+    try { host = new URL(target.url).hostname.toLowerCase().replace(/^www\./, ""); } catch { /* handled below */ }
+    if (host !== site.domain && !host.endsWith(`.${site.domain}`)) throw new Error("target.url must be a page on this website.");
+    if (kind === "alt_text") {
+      const a = after as { src?: unknown; alt?: unknown } | undefined;
+      if (typeof a?.src !== "string" || typeof a?.alt !== "string" || !a.src.trim() || !a.alt.trim()) throw new Error("For image alt text pass after: { src, alt }, where src is part of the image address.");
+      after = { src: a.src.trim().slice(0, 500), alt: a.alt.trim().slice(0, 500) };
+    } else {
+      if (typeof after !== "string" || !after.trim()) throw new Error("after must be the new text for this change.");
+      if (kind === "schema") { try { JSON.parse(after); } catch { throw new Error("Schema must be valid JSON."); } }
+      if (kind === "meta_title" && after.length > 300) throw new Error("The title is too long.");
+      if (kind === "meta_description" && after.length > 600) throw new Error("The description is too long.");
+      after = after.trim();
+    }
+    // What the page says now, from the latest crawl, so the preview shows a real before and after.
+    const variants = [target.url, target.url.endsWith("/") ? target.url.slice(0, -1) : `${target.url}/`];
+    const seen = await db.collection("seo_pages").findOne({ ...scope(site), url: { $in: variants } }, { sort: { crawledAt: -1 }, projection: { title: 1, description: 1, canonical: 1, robots: 1 } });
+    const now = seen ? ({ meta_title: seen.title, meta_description: seen.description, canonical: seen.canonical, robots: seen.robots } as Record<string, unknown>)[kind] : undefined;
+    before = typeof now === "string" ? now : null;
+  } else if (method === "wordpress") {
     if (!wordpressReady(site)) throw new Error("This website has no connected WordPress plugin. Use method code, or connect the plugin first.");
     const needsPost = kind in META_FIELD || EDIT_KINDS.includes(kind);
     if (needsPost) {
       if (!target.postId && target.url) { const found = (await postsByUrl(db, site, [target.url])).get(pageKey(target.url)); if (found) { target.postId = Number(found.wordpressPostId); target.url = String(found.url); } }
+      // A page that is not a WordPress post (a Next.js route, a static file) lives in code: record it as a code change instead of refusing.
+      if (!target.postId && target.url && !raw.fromWordpress) return createProposal(db, site, userId, source, { ...raw, method: "code", fromWordpress: true });
       if (!target.postId) throw new Error("This page is not in the synced WordPress content. Pass target.postId, or use method code.");
       const post = await db.collection("wordpress_content").findOne({ ...scope(site), wordpressPostId: target.postId, status: "publish" });
       if (!post) throw new Error("Choose a published post from the latest WordPress sync.");
@@ -206,6 +233,7 @@ export async function applyProposal(db: Db, site: Site, id: string, userId: stri
   if (!doc) throw new Error("Change not found.");
   if (doc.status !== "approved") throw new Error("Approve this change before applying it.");
   if (doc.method === "code") return openPullRequest(db, site, doc, id, userId);
+  if (doc.method === "script") return applyScript(db, site, doc, id, userId);
   const kind = doc.kind as ChangeKind;
   try {
     let wordpress: Document = {};
@@ -229,6 +257,20 @@ export async function applyProposal(db: Db, site: Site, id: string, userId: stri
       wordpress = { previous: status.enabled ?? null };
     } else throw new WordPressError("This kind of change cannot be applied to WordPress.");
     await move(db, site, id, "applied", userId, { wordpress, appliedAt: new Date() });
+    return { applied: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 300) : "The change failed.";
+    await move(db, site, id, "failed", userId, { failure: message }).catch(() => undefined);
+    throw new Error(message);
+  }
+}
+
+/** Applies an approved change through the SEO Studio script: records it for the page, and the script serves it on the next page load. */
+async function applyScript(db: Db, site: Site, doc: Document, id: string, userId: string) {
+  try {
+    if (!site.snippetInstalledAt) throw new Error("The SEO Studio script is not installed on this website. Open Connections, add it to the site's head, and check the installation.");
+    const { previous } = await setOverride(db, site, String(doc.target?.url ?? ""), doc.kind as ChangeKind, doc.after);
+    await move(db, site, id, "applied", userId, { script: { previous }, appliedAt: new Date() });
     return { applied: true };
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 300) : "The change failed.";
@@ -290,7 +332,12 @@ export async function syncPullRequests(db: Db, site: Site, userId: string) {
 export async function rollbackProposal(db: Db, site: Site, id: string, userId: string) {
   const doc = await getProposalDoc(db, site, id);
   if (!doc) throw new Error("Change not found.");
-  if (doc.method !== "wordpress" || !["applied", "verified"].includes(doc.status)) throw new Error("Only applied WordPress changes can be rolled back.");
+  if (doc.method === "script" && ["applied", "verified"].includes(doc.status)) {
+    await revertOverride(db, site, String(doc.target?.url ?? ""), doc.kind as ChangeKind, doc.after, doc.script?.previous ?? null);
+    await move(db, site, id, "rolled_back", userId, { rolledBackAt: new Date() });
+    return { rolledBack: true };
+  }
+  if (doc.method !== "wordpress" || !["applied", "verified"].includes(doc.status)) throw new Error("Only applied WordPress or script changes can be rolled back.");
   const kind = doc.kind as ChangeKind, prior = doc.wordpress ?? {};
   if (kind in META_FIELD) await wpRequest(site, "POST", "/app/metadata", { postId: doc.target.postId, metadata: prior.previous ?? { [META_FIELD[kind]!]: "" } });
   else if (EDIT_KINDS.includes(kind)) { if (!prior.revisionId) throw new Error("WordPress did not return a revision to restore."); await wpRequest(site, "POST", "/app/content/restore", { postId: doc.target.postId, revisionId: prior.revisionId }); }

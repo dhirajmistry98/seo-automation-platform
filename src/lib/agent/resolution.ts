@@ -9,6 +9,7 @@ import { guideFor } from "./guides";
 import { applyProposal, approveProposal, getProposalDoc, recordVerification, syncPullRequests, type Site } from "./proposals";
 import { getConnection } from "./github";
 import { verifyLivePage, hostMatches } from "./verify";
+import { verifyScriptPage } from "./verify-script";
 import { wordpressReady } from "./wordpress";
 
 const RUNS = "agent_resolution_runs";
@@ -83,6 +84,7 @@ export async function resolutionStatus(db: Db, site: Site) {
     openIssues: rules.reduce((sum, row) => sum + row.pages, 0),
     wordpressConnected: wordpressReady(site),
     githubConnected: Boolean(await getConnection(db, site)),
+    scriptConnected: Boolean(site.snippetInstalledAt),
     rules: rules.map((row) => {
       const fix = best.get(row.ruleId) ?? "none";
       return { ...row, fix, automatable: Boolean(guideFor(row.ruleId).kind), note: fix === "none" ? (guideFor(row.ruleId).kind ? "No fix proposed yet." : "Needs a manual fix: no automatic change exists for this rule.") : undefined };
@@ -111,7 +113,7 @@ export async function approveMany(db: Db, site: Site, ids: unknown, userId: stri
  */
 export async function applyMany(db: Db, site: Site, ids: unknown, userId: string, check: typeof verifyLivePage = verifyLivePage): Promise<BulkResult[]> {
   let list = cleanIds(ids);
-  if (!list.length) list = (await db.collection(PROPOSALS).find({ ...scope(site), status: "approved", $or: [{ method: "wordpress" }, { codeVia: "github" }] }, { projection: { proposalId: 1 } }).limit(MAX_BULK).toArray()).map((row) => String(row.proposalId));
+  if (!list.length) list = (await db.collection(PROPOSALS).find({ ...scope(site), status: "approved", $or: [{ method: "wordpress" }, { method: "script" }, { codeVia: "github" }] }, { projection: { proposalId: 1 } }).limit(MAX_BULK).toArray()).map((row) => String(row.proposalId));
   const out: BulkResult[] = [];
   for (const id of list) {
     let applied: { applied?: boolean; pullRequestUrl?: string };
@@ -129,7 +131,8 @@ async function verifyOne(db: Db, site: Site, id: string, userId: string, check: 
     const url = typeof doc?.target?.url === "string" ? doc.target.url : "";
     if (!doc || !url || !hostMatches(url, site.domain)) return false;
     const plain = ["content", "heading", "internal_link", "alt_text"].includes(String(doc.kind));
-    const result = await check(site.domain, url, { kind: doc.kind, value: plain ? undefined : doc.after, ruleId: doc.issueRuleId });
+    const expectation = { kind: doc.kind, value: plain ? undefined : doc.after, ruleId: doc.issueRuleId };
+    const result = doc.method === "script" ? await verifyScriptPage(db, site, url, expectation) : await check(site.domain, url, expectation);
     if (!result.ok) return false;
     await recordVerification(db, site, id, userId, { passed: result.passed, url: result.url, checks: result.checks });
     return result.passed;

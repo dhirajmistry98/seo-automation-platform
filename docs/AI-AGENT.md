@@ -32,6 +32,26 @@ Each "resolve issues" request covers up to 10 pages (the `propose_changes` limit
 ## What the agent can do (start screen)
 On an empty chat the agent shows three cards built from the site's real data (`GET /api/agent/capabilities?domain=`, read-only): **Fix issues** (how many open issue pages have an automatic fix and which need a person, and whether approved fixes go live through WordPress or a GitHub pull request), **Rank for keywords** (uses Search Console and saved keywords, with one-click prompts) and **Data the agent can read** (audit, Search Console, Analytics, saved keywords, WordPress content, GitHub code, each marked *Can read* or *Not connected* with an Open Connections button). The agent reads WordPress through `list_wordpress_content` and `read_wordpress_post`, and code through `find_repo_files` and `read_repo_file`.
 
+## Website platforms (Connections tab)
+The first card in Connections asks what the site is built with (`src/lib/agent/platforms.ts`, saved as `websites.platform` through `PUT /api/agent/platform`; the last audit's detected CMS is offered as a one-click choice). The platform decides how approved fixes reach the site:
+
+| Platform type | How fixes are applied |
+|---|---|
+| WordPress | SEO Studio plugin (live, verified, reversible) |
+| Code (Next.js, React, Vue/Nuxt, Angular, Astro/Gatsby, static HTML, PHP/Laravel, Django/Rails) | GitHub pull request; the platform's `codeHint` tells the agent where titles and headings live |
+| Website builders, stores and other CMS (Wix, Squarespace, Webflow, Ghost, Framer, Shopify, BigCommerce, Magento, Drupal, Joomla, HubSpot, Blogger, others) | **Guide**: SEO Studio cannot edit these. The agent writes the exact new value per page and the platform's click path; `propose_changes` is not offered to the model |
+
+A connected WordPress plugin or GitHub repository always wins over the chosen platform. The click paths are written from the platforms' public menus and can differ by plan or version, so each guide says to look for the named setting. Add or correct a platform in `platforms.ts` (one entry, plain text). Users can also teach the agent more with imported Agent Skills (Skills tab).
+
+## The SEO Studio script (any website)
+Connections > **SEO Studio script** gives the user one line, `<script src="https://<app>/api/public/snippet/<key>" async></script>`, to paste into the head of any site (Shopify theme.liquid, Wix/Webflow/Squarespace custom code, a hand-built page). Once SEO Studio finds the line on the home page (`Check that it is installed`), approved fixes go live through it with `method: "script"`.
+
+- **What it can change:** page title, meta description, canonical, robots meta, JSON-LD structured data and image alt text, per page path. **What it cannot:** redirects, robots.txt, the sitemap, headings and body copy. For those the agent gives the platform's click-by-click steps (`platforms.ts`).
+- **How it works:** approved changes are stored in `seo_snippet_overrides` (one document per page). `GET /api/public/snippet/<key>` serves a short JavaScript file (cached 60 s) that sets the values with DOM methods only; values are never turned into HTML. The key only selects the site and grants nothing else.
+- **Same safety as WordPress:** the agent proposes, the signed-in user approves, SEO Studio applies, then checks the page, and every change can be rolled back (the earlier value is restored). Removing the script, or the Remove button, retires the key.
+- **Checking:** a script change is *verified* only when the page carries the script line **and** the page as the script renders it shows the change. The crawler and re-audit apply the same changes to each fetched page (`renderHtml`), so "resolved" means resolved for visitors and Google.
+- **Limit to tell users:** the script runs in the browser. Google renders JavaScript and reads these changes, but some other crawlers (certain AI and social-preview bots) read only the raw HTML. WordPress and GitHub remain the most reliable paths and always take priority: order is WordPress plugin, GitHub, script, then the platform guide.
+
 ## Live fixes from the chat
 After the agent records fixes, the chat shows each one with its page, before/after and reason. **Apply live** (or **Apply all live**) approves, sends the change to the WordPress plugin, and re-checks the live page; the card says "Live and verified" only if the page shows it. **Re-audit to confirm** then confirms the issue is gone. Sites without the WordPress plugin get **Approve** for code changes: SEO Studio cannot edit your source code, so your coding agent makes that change.
 

@@ -4,12 +4,13 @@ import { decryptWordPressToken } from "@/lib/integrations/wordpress";
 import { readTextLimited } from "@/lib/security/request";
 import { createPinnedLookup, resolvePublicUrl } from "@/lib/seo/url-security";
 
-export type WpSite = { url?: string; domain: string; pluginTokenEncrypted?: string; verifiedAt?: unknown };
+export type WpSite = { url?: string; domain: string; pluginTokenEncrypted?: string; verifiedAt?: unknown; pluginConnectedAt?: unknown };
 
 export class WordPressError extends Error {}
 
+/** Connected only once the plugin has actually called SEO Studio. A token that was created but never used is not a connection. */
 export function wordpressReady(site: WpSite) {
-  return Boolean(site.verifiedAt && site.pluginTokenEncrypted && site.url);
+  return Boolean(site.verifiedAt && site.pluginTokenEncrypted && site.url && site.pluginConnectedAt);
 }
 
 type Transport = (site: WpSite, method: "GET" | "POST", route: string, body?: unknown, query?: Record<string, string>) => Promise<unknown>;

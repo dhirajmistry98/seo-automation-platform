@@ -164,3 +164,12 @@ textarea.ag-input { resize:vertical; line-height:1.55; }
 /* In the workspace the page behind the shell matches it, so overscroll never shows the site's dark brand colour. */
 html:has(.workspace-shell), body:has(.workspace-shell) { background: #fdfaf7; overscroll-behavior-y: none; }
 html:has(.workspace-shell[data-ws-theme="dark"]), body:has(.workspace-shell[data-ws-theme="dark"]) { background: #1e1c1a; }
+
+/* Buttons keep their label on one line and their icon centred, also inside alert panels. */
+.ag-btn { white-space: nowrap; line-height: 1.2; flex-shrink: 0; }
+.ag-btn svg { flex: none; }
+.ag-alert .ag-actions { align-self: start; }
+
+/* The "could not be recorded" panel reads top to bottom: title, reasons, then the button. */
+.ag-alert.ag-stack { display:grid; align-items:start; }
+.ag-alert.ag-stack ul { display:grid; gap:6px; }

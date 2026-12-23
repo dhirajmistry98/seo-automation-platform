@@ -2,7 +2,7 @@
 type Def = { name: string; description: string; inputSchema: unknown };
 
 /** Always offered: reading saved data, skills, and the change workflow. */
-export const CORE_AGENT_TOOLS = ["list_websites", "get_full_seo_review", "get_site_data", "get_seo_recommendations", "get_audit_issues", "get_seo_skill", "list_seo_skills", "propose_change", "list_change_proposals", "verify_change", "get_wordpress_status", "get_resolution_status"];
+export const CORE_AGENT_TOOLS = ["list_websites", "get_full_seo_review", "get_site_data", "get_seo_recommendations", "get_audit_issues", "get_seo_skill", "list_seo_skills", "propose_change", "list_change_proposals", "verify_change", "get_wordpress_status", "get_resolution_status", "propose_changes"];
 
 const TOPICS: [RegExp, string[]][] = [
   [/search console|gsc|impression|click|query|queries|rank|position|keyword|quick win/i, ["get_search_console_performance", "get_search_opportunities", "get_keyword_opportunities", "list_saved_keywords", "get_rank_tracker", "suggest_keyword_ideas", "save_keywords", "research_keywords", "get_keyword_metrics"]],
@@ -11,7 +11,7 @@ const TOPICS: [RegExp, string[]][] = [
   [/audit|crawl|scan/i, ["get_audit_pages", "get_audit_status", "run_site_audit"]],
   [/backlink|link building|referring|off-page|authority/i, ["get_backlink_report", "get_backlinks_overview", "get_backlinks_profile"]],
   [/competitor|serp|rival/i, ["discover_competitors", "find_serp_competitors", "get_serp_results", "get_ranked_keywords", "get_domain_overview", "get_project_context"]],
-  [/local|maps|business profile|review|gbp/i, ["get_business_profile", "get_business_reviews", "get_business_updates", "get_local_rank_grid", "search_local_businesses"]],
+  [/local|maps|business profile|gbp|google reviews|customer reviews|business reviews/i, ["get_business_profile", "get_business_reviews", "get_business_updates", "get_local_rank_grid", "search_local_businesses"]],
   [/speed|performance|core web|lcp|cls|responsive|accessib|browser|regression|javascript error|broken link|test/i, ["run_site_tests", "get_job_status"]],
   [/script|pdf|docx|excel|xlsx|spreadsheet|powerpoint|pptx|file|generate|report/i, ["run_skill_script", "get_job_status", "get_live_seo_data"]],
   [/pull request|github|code|source|implement|deploy/i, ["get_change_proposal", "record_pull_request"]],
@@ -20,7 +20,14 @@ const TOPICS: [RegExp, string[]][] = [
   [/content|rewrite|optimi|meta|title|description|heading|schema|markup|alt text|redirect/i, ["get_change_proposal", "search_site_knowledge", "get_audit_pages"]],
 ];
 
-export function routeTools(message: string, defs: Def[], max = 22): Def[] {
+/** Fixing or resolving issues: the agent needs only the recommendations, the batch proposal tool and verification. */
+export const FIX_AGENT_TOOLS = ["get_seo_recommendations", "propose_changes", "verify_change", "get_seo_skill"];
+/** When the recommendations are already in the prompt, the model only needs to propose, verify and read a skill. */
+export const FIX_PREFETCHED_TOOLS = ["propose_changes", "verify_change", "get_seo_skill"];
+export const isFixIntent = (message: string) => /\b(fix|fixes|resolve|resolving|repair|solve|propose)\b/i.test(message) || /\b(open|my|all)\s+(seo\s+)?(issues|problems|errors)\b/i.test(message);
+
+export function routeTools(message: string, defs: Def[], max = 22, options: { prefetched?: boolean } = {}): Def[] {
+  if (isFixIntent(message)) { const names = options.prefetched ? FIX_PREFETCHED_TOOLS : FIX_AGENT_TOOLS; return defs.filter((def) => names.includes(def.name)); }
   const wanted = new Set(CORE_AGENT_TOOLS);
   for (const [pattern, names] of TOPICS) if (pattern.test(message)) names.forEach((name) => wanted.add(name));
   const chosen = defs.filter((def) => wanted.has(def.name));

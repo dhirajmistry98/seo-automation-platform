@@ -853,6 +853,19 @@
         "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
       }
     },
+    "propose_changes": {
+      "annotations": {
+        "title": "Propose several website changes at once",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Records a proposal or queues work for the signed-in account only; nothing is changed on a website until the user approves it in SEO Studio.",
+        "open_world_justification": "Reads only authorized SEO Studio workspace data and does not contact an external provider.",
+        "destructive_justification": "Does not delete the account or change public website content; website changes need separate approval by the signed-in user in SEO Studio."
+      }
+    },
     "list_change_proposals": {
       "annotations": {
         "title": "List change proposals",

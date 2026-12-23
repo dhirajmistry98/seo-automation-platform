@@ -62,6 +62,7 @@ const FIELDS: Record<string, Record<string, Kind>> = {
   get_resolution_status: { openIssues: "number", wordpressConnected: "boolean", rules: "array", proposals: "object", lastRun: "object", note: "string" },
   get_wordpress_status: { pluginConnected: "boolean", canApplyChanges: "boolean", recommendedMethod: "string", syncedPublishedPosts: "number" },
   propose_change: { proposal: "object", approvalRequired: "boolean", reviewUrl: "string", note: "string" },
+  propose_changes: { recorded: "number", failed: "number", results: "array", approvalRequired: "boolean", reviewUrl: "string", note: "string" },
   list_change_proposals: { proposals: "array" },
   get_change_proposal: { proposal: "object", mayImplement: "boolean" },
   record_pull_request: { recorded: "boolean", status: "string" },

@@ -383,3 +383,104 @@ test("resolve all: status is private to the site's members and available to read
   assert.equal(out.openIssues, 3);
   assert.ok(!JSON.stringify(out).includes("ownerId"));
 });
+
+// ---- AI agent: token budget, batch proposals by URL, and the real agent loop with a scripted model ----
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { APICallError } from "@ai-sdk/provider";
+import { runAgent, maxOutputTokens, proposalCards } from "../../src/lib/agent/runner.ts";
+import { routeTools, isFixIntent } from "../../src/lib/agent/routing.ts";
+
+const FIX_MESSAGE = "Review my open SEO issues and propose fixes";
+async function seedIssues(n = 120) {
+  const s = await site();
+  const rules = ["metadata.title_missing", "metadata.description_missing", "schema.missing", "headings.h1_missing", "images.alt_missing", "custom.unknown_rule"];
+  await env.db.collection("seo_issues").insertMany(Array.from({ length: n }, (_, i) => ({ organizationId: s.organizationId, websiteDomain: "example.com", ruleId: rules[i % rules.length], title: `Issue ${rules[i % rules.length]}`, severity: ["critical", "warning", "notice"][i % 3], status: "open", pageUrl: i % 6 === 0 ? "https://example.com/hello/" : `https://example.com/page-${i}`, evidence: "Evidence text about the page that is fairly detailed and long enough to matter here", recommendation: "Fix it by doing the right thing on this page.", description: "A longer description of why this issue matters for search visibility.", lastSeenAt: new Date() })));
+}
+const usage = { inputTokens: { total: 10, noCache: 10 }, outputTokens: { total: 5, text: 5 } };
+const finish = (reason) => ({ type: "finish", finishReason: { unified: reason, raw: reason }, usage });
+const stream = (chunks) => ({ stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, ...chunks] }) });
+const toolCall = (toolName, input) => stream([{ type: "tool-call", toolCallId: `call-${toolName}`, toolName, input: JSON.stringify(input) }, finish("tool-calls")]);
+const textReply = (text) => stream([{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }, finish("stop")]);
+const runScripted = (steps, message = FIX_MESSAGE) => {
+  const events = [];
+  let call = 0;
+  const model = new MockLanguageModelV4({ doStream: async () => { const step = steps[Math.min(call, steps.length - 1)]; call += 1; return typeof step === "function" ? step() : step; } });
+  return runAgent({ db: env.db, userId: "user-1", domain: "example.com", message, history: [], languageModel: model, emit: (e) => events.push(e) }).then((out) => ({ out, events, model }));
+};
+
+test("agent budget: a fix request sends the model a small prompt, 3 tools and a small output reserve", async () => {
+  await seedIssues();
+  assert.ok(isFixIntent(FIX_MESSAGE) && isFixIntent("resolve all my issues") && !isFixIntent("compare my keywords with competitors"));
+  const names = routeTools(FIX_MESSAGE, TOOLS, 22, { prefetched: true }).map((t) => t.name);
+  assert.deepEqual(names.sort(), ["get_seo_skill", "propose_changes", "verify_change"]);
+  assert.ok(!routeTools(FIX_MESSAGE, TOOLS).some((t) => /business|local_rank/.test(t.name)), "'review' must not pull in Google Business review tools");
+  assert.equal(maxOutputTokens(), 1500);
+  const { model } = await runScripted([textReply("ok")]);
+  const sent = model.doStreamCalls[0];
+  const size = JSON.stringify(sent.prompt).length + JSON.stringify(sent.tools).length;
+  assert.ok(size < 11_000, `prompt + tools should be about 2,500 tokens, got ${size} characters`);
+  assert.equal(sent.maxOutputTokens, 1500);
+  assert.equal(sent.tools.length, 3);
+});
+
+test("agent: saved recommendations are prefetched into the prompt with postId and current value; manual items are marked", async () => {
+  await seedIssues();
+  const { model, events } = await runScripted([textReply("ok")]);
+  const system = JSON.stringify(model.doStreamCalls[0].prompt[0]);
+  assert.match(system, /metadata\.title_missing/);
+  assert.match(system, /\\"postId\\":7/);
+  assert.match(system, /\\"current\\":\\"Old title\\"/);
+  const notices = await call("get_seo_recommendations", { domain: "example.com", detail: "brief", severity: "notice" });
+  assert.equal(notices.recommendations.find((r) => r.ruleId === "custom.unknown_rule").method, "manual");
+  assert.equal(events.find((e) => e.type === "tool").name, "get_seo_recommendations", "the prefetch is shown as a tool call");
+  const brief = await call("get_seo_recommendations", { domain: "example.com", detail: "brief" });
+  assert.ok(brief.recommendations.length <= 5 && brief.recommendations.every((r) => r.examples.length <= 2));
+  assert.equal(brief.recommendations.find((r) => r.ruleId === "metadata.title_missing").method, "wordpress");
+  const full = await call("get_seo_recommendations", { domain: "example.com" });
+  assert.ok(full.recommendations[0].implementation, "external MCP clients still get the full form by default");
+  await env.db.collection("websites").updateOne({ domain: "example.com" }, { $unset: { pluginTokenEncrypted: "" } });
+  assert.equal((await call("get_seo_recommendations", { domain: "example.com", detail: "brief" })).recommendations.find((r) => r.ruleId === "metadata.title_missing").method, "code");
+});
+
+test("agent loop: model proposes fixes in one batch, the chat gets before/after cards, nothing is applied", async () => {
+  await seedIssues();
+  const wp = fakeWordPress();
+  const { out, events } = await runScripted([
+    toolCall("propose_changes", { domain: "example.com", changes: [
+      { method: "wordpress", kind: "meta_title", target: { url: "http://www.example.com/hello" }, after: "Hello: SEO audit tips", rationale: "The audit found no title tag on this page.", issueRuleId: "metadata.title_missing" },
+      { method: "wordpress", kind: "meta_description", target: { url: "https://example.com/not-synced/" }, after: "A description", rationale: "The audit found no meta description here." },
+      { method: "code", kind: "schema", target: { url: "https://example.com/" }, after: "{\"@type\":\"Organization\"}", rationale: "The audit found no structured data." },
+    ] }),
+    textReply("I recorded 2 fixes."),
+  ]);
+  assert.equal(out.answer, "I recorded 2 fixes.");
+  const cards = events.find((e) => e.type === "proposals").items;
+  assert.equal(cards.length, 2, "the page that is not in the WordPress sync is reported as an error, not recorded");
+  const title = cards.find((c) => c.kind === "meta_title");
+  assert.deepEqual([title.before, title.after, title.url, title.status, title.method], ["Old title", "Hello: SEO audit tips", "https://example.com/hello/", "proposed", "wordpress"]);
+  assert.equal(wp.calls.length, 0, "the agent never changes the site");
+  assert.deepEqual(events.map((e) => e.type).filter((t) => ["start", "proposals", "text", "done"].includes(t)), ["start", "proposals", "text", "done"]);
+  const result = events.find((e) => e.type === "result" && e.name === "propose_changes");
+  assert.match(result.summary, /"recorded":2/);
+  assert.equal((await proposalCards(env.db, "intruder", cards.map((c) => c.proposalId))).length, 0, "cards are private to their owner");
+});
+
+test("agent loop: a provider rate limit (429) is retried instead of failing the request", async () => {
+  await seedIssues(12);
+  const limited = () => { throw new APICallError({ message: "Rate limit reached for model", url: "https://api.groq.com", requestBodyValues: {}, statusCode: 429, responseHeaders: { "retry-after": "1" }, isRetryable: true }); };
+  const { out, model } = await runScripted([limited, textReply("Here is the result.")]);
+  assert.equal(out.answer, "Here is the result.");
+  assert.equal(model.doStreamCalls.length, 2);
+});
+
+test("agent: batch proposals are checked, limited, private and need the write scope", async () => {
+  await assert.rejects(call("propose_changes", { domain: "example.com", changes: [] }), /1-10/);
+  await assert.rejects(call("propose_changes", { domain: "example.com", changes: [{ method: "code", kind: "meta_title", after: "x", rationale: "long enough reason" }] }, "intruder"), /not found|permission/i);
+  await assert.rejects(call("propose_changes", { domain: "example.com", changes: [{ method: "code", kind: "meta_title", after: "x", rationale: "long enough reason" }] }, "user-1", ["seo:read"]), /write scope/);
+  const out = await call("propose_changes", { domain: "example.com", changes: Array.from({ length: 14 }, (_, i) => ({ method: "code", kind: "meta_title", target: { url: `https://example.com/p${i}` }, after: `Title ${i}`, rationale: "The audit found no title on this page." })) });
+  assert.equal(out.recorded, 10, "at most 10 per call");
+  assert.equal(out.approvalRequired, true);
+  const bad = await call("propose_changes", { domain: "example.com", changes: [{ method: "code", kind: "nope", rationale: "long enough reason" }, { method: "code", kind: "meta_title", after: "ok", rationale: "long enough reason" }] });
+  assert.deepEqual([bad.recorded, bad.failed], [1, 1]);
+  assert.match(bad.results[0].error, /Unsupported/);
+});

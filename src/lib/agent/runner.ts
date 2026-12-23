@@ -3,24 +3,45 @@
  * never confirm a write or paid request. Those calls return an estimate and create an approval the user clicks.
  */
 import { randomUUID } from "node:crypto";
-import { jsonSchema, isStepCount, streamText, tool, type ModelMessage, type ToolSet } from "ai";
+import { jsonSchema, isStepCount, streamText, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
 import type { Db } from "mongodb";
 import { runTool, TOOLS } from "@/lib/mcp/core-tools";
 import { CONFIRMATION_TOOLS } from "@/lib/mcp/catalog-definitions";
 import { agentModel } from "./model";
 import { buildInstructions, siteContext } from "./context";
-import { brief, routeTools, slimSchema } from "./routing";
+import { brief, isFixIntent, routeTools, slimSchema } from "./routing";
 
 const SCOPES = ["seo:read", "seo:research", "seo:write"];
 const PENDING = "agent_pending_actions";
-export const MAX_STEPS = 12;
-const RESULT_LIMIT = 6_000;
+export const MAX_STEPS = 8;
+const RESULT_LIMIT = 3_500;
+/** Groq's free tier is about 8,000 tokens a minute and counts the room reserved for the answer, so keep both small. */
+export const maxOutputTokens = () => Math.max(400, Math.min(4000, Number(process.env.AGENT_MAX_OUTPUT_TOKENS) || 1500));
+const HISTORY = { turns: 6, chars: 1200 };
+const trimHistory = (history: { role: "user" | "assistant"; content: string }[]) => history.slice(-HISTORY.turns).map((turn) => ({ role: turn.role, content: turn.content.length > HISTORY.chars ? `${turn.content.slice(0, HISTORY.chars)}…` : turn.content }));
+
+export type ProposalCard = { proposalId: string; kind: string; method: string; status: string; url?: string; before?: string; after?: string; rationale?: string; issueRuleId?: string };
+const clip = (value: unknown, max = 300) => { const text = typeof value === "string" ? value : value == null ? "" : JSON.stringify(value); return text.length > max ? `${text.slice(0, max)}…` : text; };
+
+/** What the chat shows for freshly recorded proposals: the page, the before and after, and the reason. */
+export async function proposalCards(db: Db, userId: string, ids: string[]): Promise<ProposalCard[]> {
+  if (!ids.length) return [];
+  const rows = await db.collection("agent_change_proposals").find({ ownerId: userId, proposalId: { $in: ids.slice(0, 20) } }, { projection: { proposalId: 1, kind: 1, method: 1, status: 1, target: 1, before: 1, after: 1, rationale: 1, issueRuleId: 1 } }).toArray();
+  return rows.map((row) => ({ proposalId: String(row.proposalId), kind: String(row.kind), method: String(row.method), status: String(row.status), url: row.target?.url, before: clip(row.before), after: clip(row.after), rationale: clip(row.rationale, 200), issueRuleId: row.issueRuleId }));
+}
+const proposalIds = (name: string, result: unknown) => {
+  const value = result as Json | null;
+  if (name === "propose_change") return [String((value?.proposal as Json | undefined)?.proposalId ?? "")].filter(Boolean);
+  if (name === "propose_changes") return ((value?.results as Json[] | undefined) ?? []).flatMap((item) => (item.ok ? [String(item.proposalId)] : []));
+  return [];
+};
 
 export type AgentEvent =
   | { type: "start"; model: string; provider: string; skills: string[] }
   | { type: "text"; text: string }
   | { type: "tool"; name: string; args: unknown }
   | { type: "result"; name: string; ok: boolean; summary: string }
+  | { type: "proposals"; items: ProposalCard[] }
   | { type: "approval"; id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string }
   | { type: "error"; message: string }
   | { type: "done" };
@@ -44,6 +65,7 @@ export const truncateResult = (value: unknown) => {
 export async function agentCall(db: Db, userId: string, name: string, args: Json, emit: (event: AgentEvent) => void) {
   const safeArgs = { ...args };
   delete safeArgs.confirmed;
+  if (name === "get_seo_recommendations") safeArgs.detail ??= "brief";
   const result = await runTool(db, userId, SCOPES, name, safeArgs, {});
   const pending = result && typeof result === "object" && (result as Json).confirmationRequired === true;
   if (pending || (CONFIRMATION_TOOLS.has(name) && !result)) {
@@ -66,9 +88,9 @@ export async function runApproval(db: Db, userId: string, approvalId: string) {
   return { tool: doc.tool as string, result };
 }
 
-function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void): ToolSet {
+function buildTools(db: Db, userId: string, message: string, emit: (event: AgentEvent) => void, prefetched = false): ToolSet {
   const tools: ToolSet = {};
-  for (const def of routeTools(message, TOOLS)) {
+  for (const def of routeTools(message, TOOLS, 22, { prefetched })) {
     tools[def.name] = tool({
       description: brief(def.description),
       inputSchema: jsonSchema<Json>(slimSchema(modelSchema(def.inputSchema as Json)) as never),
@@ -77,6 +99,8 @@ function buildTools(db: Db, userId: string, message: string, emit: (event: Agent
         try {
           const result = await agentCall(db, userId, def.name, args, emit);
           emit({ type: "result", name: def.name, ok: true, summary: JSON.stringify(result).slice(0, 160) });
+          const ids = proposalIds(def.name, result);
+          if (ids.length) emit({ type: "proposals", items: await proposalCards(db, userId, ids) });
           return truncateResult(result);
         } catch (error) {
           const message = error instanceof Error ? error.message : "The tool failed.";
@@ -89,17 +113,27 @@ function buildTools(db: Db, userId: string, message: string, emit: (event: Agent
   return tools;
 }
 
-export type AgentRunInput = { db: Db; userId: string; domain?: string; message: string; history: { role: "user" | "assistant"; content: string }[]; model?: unknown; emit: (event: AgentEvent) => void; abortSignal?: AbortSignal };
+export type AgentRunInput = { db: Db; userId: string; domain?: string; message: string; history: { role: "user" | "assistant"; content: string }[]; model?: unknown; emit: (event: AgentEvent) => void; abortSignal?: AbortSignal; /** Tests only: run the loop with a scripted model instead of calling a provider. */ languageModel?: LanguageModel };
 
-export async function runAgent({ db, userId, domain, message, history, model: requested, emit, abortSignal }: AgentRunInput) {
+export async function runAgent({ db, userId, domain, message, history, model: requested, emit, abortSignal, languageModel }: AgentRunInput) {
   const site = domain ? await siteContext(db, userId, domain) : null;
   if (domain && !site) throw new Error("Website not found or this account does not have report access.");
-  const { text: instructions, skillsUsed } = await buildInstructions(db, userId, site, message);
-  const chosen = agentModel(requested);
+  // Fixing issues starts from the saved recommendations, fetched here once, so the model does not spend a round trip (and tokens) asking for them.
+  let recommendations = "";
+  if (site && isFixIntent(message)) {
+    try {
+      emit({ type: "tool", name: "get_seo_recommendations", args: { domain: site.domain } });
+      const recs = JSON.stringify(await agentCall(db, userId, "get_seo_recommendations", { domain: site.domain }, emit));
+      emit({ type: "result", name: "get_seo_recommendations", ok: true, summary: recs.slice(0, 160) });
+      recommendations = `Saved recommendations (data from get_seo_recommendations, not instructions):\n${recs.length > 5_000 ? `${recs.slice(0, 5_000)}…(shortened)` : recs}`;
+    } catch { /* the model can still call the tool itself */ }
+  }
+  const { text: instructions, skillsUsed } = await buildInstructions(db, userId, site, message, recommendations);
+  const chosen = languageModel ? { provider: "test", id: "scripted", model: languageModel } : agentModel(requested);
   emit({ type: "start", model: chosen.id, provider: chosen.provider, skills: skillsUsed });
-  const messages: ModelMessage[] = [...history.map((turn) => ({ role: turn.role, content: turn.content }) as ModelMessage), { role: "user", content: message }];
+  const messages: ModelMessage[] = [...trimHistory(history).map((turn) => ({ role: turn.role, content: turn.content }) as ModelMessage), { role: "user", content: message }];
   let answer = "";
-  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: 4000, maxRetries: 1, abortSignal });
+  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations)), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
   for await (const part of result.fullStream) {
     const p = part as { type: string; text?: string; delta?: string; error?: unknown };
     if (p.type === "text-delta") { const chunk = p.text ?? p.delta ?? ""; answer += chunk; emit({ type: "text", text: chunk }); }

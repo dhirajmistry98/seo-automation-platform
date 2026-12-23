@@ -234,3 +234,72 @@ test("resolve all: progress panel, selective bulk approve, WordPress-not-connect
   assert.match(await panel.locator(".ag-result").innerText(), /Resolved \d+ issue/);
   await shot("6-resolution-done");
 });
+
+const chatStream = (items) => [{ type: "start", skills: ["technical-seo"] }, { type: "tool", name: "propose_changes" }, { type: "proposals", items }, { type: "text", text: "I recorded **3 fixes**." }, { type: "done" }].map((e) => JSON.stringify(e)).join("\n") + "\n";
+async function freshChat() {
+  await page.goto(`${ORIGIN}/dashboard/agent`, { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Message").waitFor({ timeout: 60_000 });
+  const clear = page.getByRole("button", { name: "New chat" });
+  if (await clear.count()) await clear.click();
+}
+
+test("chat: fix cards show before/after and one click applies live, verifies the page and offers a re-audit (resolution API mocked)", async () => {
+  await freshChat();
+  const card = (id, kind, method, before, after) => ({ proposalId: id, kind, method, status: "proposed", url: `https://example.com/${id}/`, before, after, rationale: "The audit found this missing.", issueRuleId: "metadata.title_missing" });
+  const calls = [];
+  await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: chatStream([card("a", "meta_title", "wordpress", "Old title", "A better title"), card("b", "meta_description", "wordpress", "", "A clear description"), card("c", "schema", "code", "", "{\"@type\":\"Organization\"}")]) }));
+  await page.route("**/api/agent/resolution", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = JSON.parse(route.request().postData());
+    calls.push(body);
+    const json = body.action === "approve" ? { results: body.ids.map((id) => ({ id, ok: true })) }
+      : body.action === "apply" ? { results: body.ids.map((id) => ({ id, ok: true, verified: id === "a" })) }
+      : { jobId: "j", started: true };
+    await route.fulfill({ status: body.action === "reaudit" ? 202 : 200, contentType: "application/json", body: JSON.stringify(json) });
+  });
+  await page.getByLabel("Message").fill("Review my open SEO issues and propose fixes");
+  await page.getByRole("button", { name: "Send" }).click();
+  const batch = page.locator(".ag-batch");
+  await batch.getByText("3 fixes ready for your approval").waitFor({ timeout: 30_000 });
+  await batch.getByText("Old title").waitFor();
+  await batch.getByText("A better title").waitFor();
+  assert.equal(await page.locator(".ag-md strong", { hasText: "3 fixes" }).count(), 1);
+  await batch.getByRole("button", { name: "Apply all live (2)" }).waitFor();
+  await batch.getByRole("button", { name: "Approve code fixes (1)" }).waitFor();
+  await shot("8-chat-fixes");
+  await batch.getByRole("button", { name: "Apply all live (2)" }).click();
+  await batch.getByText("Live and verified").waitFor();
+  await batch.getByText(/does not show it yet/).waitFor();
+  assert.deepEqual(calls.map((c) => [c.action, c.ids]), [["approve", ["a", "b"]], ["apply", ["a", "b"]]]);
+  await batch.getByRole("button", { name: "Approve", exact: true }).click();
+  await batch.getByText(/Your coding agent can now implement it/).waitFor();
+  await batch.getByRole("button", { name: "Re-audit to confirm" }).click();
+  await batch.getByText(/Re-audit started/).waitFor();
+  assert.equal(calls.at(-1).action, "reaudit");
+  await shot("9-chat-applied");
+  await page.unroute("**/api/agent/chat");
+  await page.unroute("**/api/agent/resolution");
+});
+
+test("chat: applying a fix the site cannot take shows the real error and marks the change failed (real backend)", async () => {
+  const site = await env.db.collection("websites").findOne({ domain: "example.com" });
+  const scope = { organizationId: site.organizationId, websiteDomain: "example.com" };
+  await env.db.collection("wordpress_content").updateOne({ ...scope, wordpressPostId: 7 }, { $set: { url: "https://example.com/hello/" } });
+  await env.db.collection("websites").updateOne({ _id: site._id }, { $set: { pluginTokenEncrypted: "not-a-real-token", url: "https://example.com/" } });
+  await env.db.collection("agent_change_proposals").insertOne({ ...scope, ownerId: USER, proposalId: "wp-fail", method: "wordpress", kind: "meta_title", target: { url: "https://example.com/hello/", postId: 7 }, before: "Old title", after: "New title", rationale: "The audit found a weak title.", status: "proposed", history: [], createdAt: new Date(), updatedAt: new Date() });
+  try {
+    await freshChat();
+    await page.route("**/api/agent/chat", (route) => route.fulfill({ status: 200, contentType: "application/x-ndjson", body: chatStream([{ proposalId: "wp-fail", kind: "meta_title", method: "wordpress", status: "proposed", url: "https://example.com/hello/", before: "Old title", after: "New title", rationale: "The audit found a weak title." }]) }));
+    await page.getByLabel("Message").fill("fix my title");
+    await page.getByRole("button", { name: "Send" }).click();
+    const batch = page.locator(".ag-batch");
+    await batch.getByRole("button", { name: "Apply live", exact: true }).click();
+    await batch.getByText("Needs attention").waitFor({ timeout: 30_000 });
+    await batch.getByRole("alert").waitFor();
+    assert.equal((await env.db.collection("agent_change_proposals").findOne({ proposalId: "wp-fail" })).status, "failed");
+    assert.equal(await batch.getByRole("button", { name: "Re-audit to confirm" }).count(), 0, "nothing was applied, so there is nothing to confirm");
+  } finally {
+    await page.unroute("**/api/agent/chat");
+    await env.db.collection("websites").updateOne({ _id: site._id }, { $unset: { pluginTokenEncrypted: "" } });
+  }
+});

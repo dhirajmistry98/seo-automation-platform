@@ -11,7 +11,7 @@ import { fileBytes } from "@/lib/skills/bundle";
 import { guideFor } from "./guides";
 import { SITE_TEST_SUITES, type SiteTestSuite } from "./tool-defs";
 import { enqueueJob, ensureJobIndexes, getJob, siteTestPayload, skillScriptPayload, workerConfigured } from "./jobs";
-import { createProposal, getProposal, getProposalDoc, listProposals, recordPullRequest, recordVerification, type Site } from "./proposals";
+import { createProposal, getProposal, getProposalDoc, listProposals, pageKey, postsByUrl, recordPullRequest, recordVerification, type Site } from "./proposals";
 import { verifyLivePage, hostMatches } from "./verify";
 import { wordpressReady } from "./wordpress";
 import { resolutionStatus } from "./resolution";
@@ -92,7 +92,29 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
       groups.set(issue.ruleId, group);
     }
     const wordpress = wordpressReady(site);
-    const items = [...groups.values()].sort((a, b) => order[a.severity] - order[b.severity] || b.urls.length - a.urls.length).slice(0, limit).map((group) => {
+    const sorted = [...groups.values()].sort((a, b) => order[a.severity] - order[b.severity] || b.urls.length - a.urls.length).slice(0, args.detail === "brief" ? Math.min(limit, 5) : limit);
+    if (args.detail === "brief") {
+      // Compact form for the in-app agent: what is wrong, where, the postId and current value of example pages, and what to do.
+      if (!issues.length) return { domain: site.domain, available: false, note: "No open issues are saved. Start a re-audit from SEO Studio, or the site has no open issues.", recommendedMethod: wordpress ? "wordpress" : "code" };
+      const metaKey: Record<string, string> = { meta_title: "title", meta_description: "description", canonical: "canonical", robots: "robots" };
+      // Look at up to 12 pages per group and show the ones that exist in the WordPress sync first: those can be fixed live.
+      const posts = wordpress ? await postsByUrl(db, site, sorted.flatMap((group) => group.urls.slice(0, 12))) : new Map();
+      const compact = sorted.map((group) => {
+        const guide = guideFor(group.ruleId);
+        const postLevel = Boolean(guide.kind && (guide.kind in metaKey || ["schema", "content", "heading", "internal_link", "alt_text"].includes(guide.kind)));
+        const ranked = [...group.urls.slice(0, 12)].sort((a, b) => Number(posts.has(pageKey(b))) - Number(posts.has(pageKey(a))));
+        const examples = ranked.slice(0, 2).map((url) => {
+          const post = posts.get(pageKey(url));
+          const evidence = group.evidence.find((item) => item.url === url)?.detail.slice(0, 90);
+          const current = post && guide.kind && metaKey[guide.kind] ? { current: String((post.meta as Record<string, unknown> | undefined)?.[metaKey[guide.kind]] ?? "").slice(0, 160) } : {};
+          return { url, ...(post ? { postId: post.wordpressPostId, postTitle: String(post.title ?? "").slice(0, 80), ...current } : {}), ...(evidence ? { evidence } : {}) };
+        });
+        const method = !guide.kind ? "manual" : wordpress && (!postLevel || examples.some((item) => "postId" in item)) ? "wordpress" : "code";
+        return { ruleId: group.ruleId, title: group.title, severity: group.severity, pages: group.urls.length, kind: guide.kind ?? null, method, fix: (wordpress ? guide.wordpress : guide.code).slice(0, 120), examples };
+      });
+      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact };
+    }
+    const items = sorted.map((group) => {
       const guide = guideFor(group.ruleId);
       return { ruleId: group.ruleId, title: group.title, severity: group.severity, affectedPages: group.urls.length, exampleUrls: group.urls.slice(0, 10), evidence: group.evidence, recommendation: group.recommendation ?? null, suggestedChangeKind: guide.kind ?? null, implementation: { wordpress: guide.wordpress, code: guide.code }, verifyWith: `verify_change with the page url after the fix (expects ${group.ruleId} to disappear)` };
     });
@@ -111,6 +133,21 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
     if (!limit.allowed) throw new Error(`Proposal limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
     const proposal = await createProposal(db, site, userId, ctx.origin ? "mcp" : "agent", args);
     return { proposal: { proposalId: proposal.proposalId, status: proposal.status, kind: proposal.kind, method: proposal.method }, approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing has been changed. The user must approve this in SEO Studio." };
+  }
+  if (name === "propose_changes") {
+    const site = await siteFor(ctx, args, "content.edit");
+    const changes = Array.isArray(args.changes) ? args.changes.slice(0, 10) : [];
+    if (!changes.length) throw new Error("Pass 1-10 changes.");
+    const limit = await consumeRateLimit(db, "agent-propose", userId, 60, 60 * 60_000);
+    if (!limit.allowed) throw new Error(`Proposal limit reached. Try again in ${limit.retryAfterSeconds} seconds.`);
+    const results: Record<string, unknown>[] = [];
+    for (const change of changes) {
+      try {
+        const proposal = await createProposal(db, site, userId, ctx.origin ? "mcp" : "agent", { ...(change as Record<string, unknown>) });
+        results.push({ ok: true, proposalId: proposal.proposalId, kind: proposal.kind, method: proposal.method, url: (proposal.target as { url?: string } | undefined)?.url });
+      } catch (error) { results.push({ ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "Could not record this change." }); }
+    }
+    return { recorded: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results, approvalRequired: true, reviewUrl: ctx.origin ? `${ctx.origin}/dashboard/agent?tab=changes&domain=${encodeURIComponent(site.domain)}` : undefined, note: "Nothing is applied. The user approves each change in SEO Studio." };
   }
   if (name === "list_change_proposals") {
     const site = await siteFor(ctx, args, "reports.read");

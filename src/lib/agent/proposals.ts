@@ -43,6 +43,28 @@ function cleanEdits(value: unknown): Edit[] {
   });
 }
 
+/** Lower-cased host without www plus the path without a trailing slash: the same page however the link was written. */
+export function pageKey(url: string) {
+  try { const u = new URL(url); return `${u.hostname.toLowerCase().replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "") || "/"}`; } catch { return ""; }
+}
+
+/** Synced published WordPress posts for these page URLs, keyed by pageKey, so a fix can be aimed at a page without a post id. */
+export async function postsByUrl(db: Db, site: Site, urls: string[]) {
+  const candidates = new Set<string>();
+  for (const raw of urls) {
+    try {
+      const u = new URL(raw); const path = u.pathname.replace(/\/+$/, "");
+      const bare = u.hostname.replace(/^www\./, "");
+      for (const protocol of ["https:", "http:"]) for (const host of [u.hostname, bare, `www.${bare}`]) for (const tail of [path, `${path}/`]) candidates.add(`${protocol}//${host}${tail}`);
+    } catch { /* not a URL */ }
+  }
+  const out = new Map<string, Document>();
+  if (!candidates.size) return out;
+  const rows = await db.collection("wordpress_content").find({ ...scope(site), status: "publish", url: { $in: [...candidates].slice(0, 1500) } }, { projection: { wordpressPostId: 1, url: 1, title: 1, meta: 1, postType: 1 } }).limit(200).toArray();
+  for (const row of rows) out.set(pageKey(String(row.url)), row);
+  return out;
+}
+
 export async function createProposal(db: Db, site: Site, userId: string, source: "agent" | "mcp", raw: Record<string, unknown>) {
   const kind = raw.kind;
   if (!isChangeKind(kind)) throw new Error("Unsupported change kind.");
@@ -63,7 +85,8 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
     if (!wordpressReady(site)) throw new Error("This website has no connected WordPress plugin. Use method code, or connect the plugin first.");
     const needsPost = kind in META_FIELD || EDIT_KINDS.includes(kind);
     if (needsPost) {
-      if (!target.postId) throw new Error("Pass target.postId from the synced WordPress content.");
+      if (!target.postId && target.url) { const found = (await postsByUrl(db, site, [target.url])).get(pageKey(target.url)); if (found) { target.postId = Number(found.wordpressPostId); target.url = String(found.url); } }
+      if (!target.postId) throw new Error("This page is not in the synced WordPress content. Pass target.postId, or use method code.");
       const post = await db.collection("wordpress_content").findOne({ ...scope(site), wordpressPostId: target.postId, status: "publish" });
       if (!post) throw new Error("Choose a published post from the latest WordPress sync.");
       target.url ||= typeof post.url === "string" ? post.url : undefined;

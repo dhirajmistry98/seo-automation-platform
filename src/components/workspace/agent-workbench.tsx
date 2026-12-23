@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Search, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench } from "lucide-react";
+import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Layers, ListChecks, MessageSquare, Search, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, User, Wand2, Wrench, Zap } from "lucide-react";
 
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
-type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean };
+type Card = { proposalId: string; kind: string; method: string; status: string; url?: string; before?: string; after?: string; rationale?: string; issueRuleId?: string; state?: "working" | "approved" | "applied" | "verified" | "error"; message?: string };
+type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean; proposals?: Card[] };
 type Skill = { name: string; description: string; origin: "builtin" | "user"; enabled: boolean; license?: string; scripts: string[] };
 type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
 type RuleRow = { ruleId: string; title: string; severity: string; pages: number };
@@ -81,6 +82,37 @@ function loadChat(key: string): Msg[] {
   } catch { return []; }
 }
 
+const CARD_TONE: Record<string, string> = { verified: "is-ok", applied: "is-ok", approved: "is-accent", error: "is-bad" };
+const CARD_LABEL: Record<string, string> = { verified: "Live and verified", applied: "Applied", approved: "Approved", error: "Needs attention", working: "Working…" };
+const pathOf = (url?: string) => { try { const u = new URL(url ?? ""); return `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`; } catch { return url ?? "site-wide"; } };
+
+/** The fixes the agent just recorded. One click applies them to the live WordPress site and checks the page; code fixes are approved for the coding agent. */
+function ProposalBatch({ cards, busy, note, onApply, onApprove, onReaudit, onOpenChanges }: { cards: Card[]; busy: boolean; note: string; onApply: (ids: string[]) => void; onApprove: (ids: string[]) => void; onReaudit: () => void; onOpenChanges: () => void }) {
+  const idle = (card: Card) => !card.state || card.state === "error";
+  const wp = cards.filter((card) => card.method === "wordpress" && idle(card) && card.status === "proposed");
+  const code = cards.filter((card) => card.method !== "wordpress" && idle(card) && card.status === "proposed");
+  const done = cards.filter((card) => card.state === "verified" || card.state === "applied").length;
+  return <div className="ag-batch ag-stack">
+    <div className="ag-batch-head"><strong>{cards.length} fix{cards.length === 1 ? "" : "es"} ready for your approval</strong>
+      <div className="ag-row">
+        {wp.length > 0 && <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply(wp.map((card) => card.proposalId))}><Zap size={14} aria-hidden="true" />Apply all live ({wp.length})</button>}
+        {code.length > 0 && <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => onApprove(code.map((card) => card.proposalId))}>Approve code fixes ({code.length})</button>}
+        <button type="button" className="ag-btn is-small" onClick={onOpenChanges}>Review in Changes</button>
+      </div></div>
+    {cards.map((card) => <div key={card.proposalId} className="ag-fix">
+      <div className="ag-fix-top"><span className="ag-chip">{card.kind}</span><span className="ag-fix-url">{pathOf(card.url)}</span>
+        {card.state ? <span className={`ag-chip ${CARD_TONE[card.state] ?? ""}`}>{CARD_LABEL[card.state]}</span> : <span className="ag-chip is-accent">{card.method === "wordpress" ? "WordPress · live" : "Code change"}</span>}</div>
+      <div className="ag-fix-diff">{card.before ? <div><small>Before</small><span>{card.before}</span></div> : null}<div><small>After</small><span>{card.after}</span></div></div>
+      {card.rationale && <p className="ag-muted" style={{ margin: 0 }}>{card.rationale}</p>}
+      {card.message && <p className={card.state === "error" ? "ag-alert is-error" : "ag-note"} role={card.state === "error" ? "alert" : undefined} style={{ margin: 0 }}>{card.message}</p>}
+      {idle(card) && card.status === "proposed" && <div className="ag-actions" style={{ marginTop: 0 }}>{card.method === "wordpress"
+        ? <button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => onApply([card.proposalId])}><Zap size={14} aria-hidden="true" />Apply live</button>
+        : <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => onApprove([card.proposalId])}>Approve</button>}</div>}
+    </div>)}
+    {done > 0 && <div className="ag-actions" style={{ marginTop: 0 }}><button type="button" className="ag-btn is-small" onClick={onReaudit}><RefreshCw size={14} aria-hidden="true" />Re-audit to confirm</button>{note && <span className="ag-muted">{note}</span>}</div>}
+  </div>;
+}
+
 function Chat({ scope, domain, config, openChanges }: { scope: string; domain: string; config: Config | null; openChanges: () => void }) {
   const storeKey = `seo-agent-chat:${scope}:${domain}`;
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -123,12 +155,42 @@ function Chat({ scope, domain, config, openChanges }: { scope: string; domain: s
           if (ev.type === "start") update((m) => ({ ...m, skills: ev.skills }));
           else if (ev.type === "text") update((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), ev.name] }));
+          else if (ev.type === "proposals") update((m) => ({ ...m, proposals: [...(m.proposals ?? []), ...(ev.items as Card[]).filter((item) => !m.proposals?.some((have) => have.proposalId === item.proposalId))] }));
           else if (ev.type === "approval") update((m) => ({ ...m, approvals: [...(m.approvals ?? []), { ...ev, state: "pending" }] }));
           else if (ev.type === "error") update((m) => ({ ...m, failed: true, content: `${m.content}\n${ev.message}`.trim() }));
         }
       }
     } catch { update((m) => ({ ...m, failed: true, content: m.content || "The connection was interrupted." })); }
     finally { setBusy(false); }
+  }
+  const patchCards = (mi: number, ids: string[], patch: Partial<Card>) => setMessages((all) => all.map((m, i) => (i === mi ? { ...m, proposals: m.proposals?.map((card) => (ids.includes(card.proposalId) ? { ...card, ...patch } : card)) } : m)));
+  /** One click from the user: approve, apply to WordPress, then check the live page. Nothing here is available to the model. */
+  async function applyLive(mi: number, ids: string[]) {
+    if (!ids.length) return;
+    patchCards(mi, ids, { state: "working", message: undefined });
+    const approved = await post("/api/agent/resolution", { domain, action: "approve", ids }).then((r) => r.json()).catch(() => ({ error: "The connection was interrupted." }));
+    if (approved.error) { patchCards(mi, ids, { state: "error", message: approved.error }); return; }
+    const okIds: string[] = [];
+    for (const r of approved.results as { id: string; ok: boolean; error?: string }[]) { if (r.ok) okIds.push(r.id); else patchCards(mi, [r.id], { state: "error", message: r.error }); }
+    if (!okIds.length) return;
+    const applied = await post("/api/agent/resolution", { domain, action: "apply", ids: okIds }).then((r) => r.json()).catch(() => ({ error: "The connection was interrupted." }));
+    if (applied.error) { patchCards(mi, okIds, { state: "approved", message: applied.error }); return; }
+    for (const r of applied.results as { id: string; ok: boolean; verified?: boolean; error?: string }[]) {
+      if (!r.ok) patchCards(mi, [r.id], { state: "error", message: r.error });
+      else patchCards(mi, [r.id], r.verified ? { state: "verified", message: "Applied and confirmed on the live page." } : { state: "applied", message: "Applied. The live page does not show it yet (a cache may need clearing). Re-audit to confirm." });
+    }
+  }
+  async function approveOnly(mi: number, ids: string[]) {
+    patchCards(mi, ids, { state: "working", message: undefined });
+    const out = await post("/api/agent/resolution", { domain, action: "approve", ids }).then((r) => r.json()).catch(() => ({ error: "The connection was interrupted." }));
+    if (out.error) { patchCards(mi, ids, { state: "error", message: out.error }); return; }
+    for (const r of out.results as { id: string; ok: boolean; error?: string }[]) patchCards(mi, [r.id], r.ok ? { state: "approved", message: "Approved. Your coding agent can now implement it." } : { state: "error", message: r.error });
+  }
+  const [reaudit, setReaudit] = useState("");
+  async function startReaudit() {
+    setReaudit("Starting…");
+    const res = await post("/api/agent/resolution", { domain, action: "reaudit" }); const d = await res.json().catch(() => ({}));
+    setReaudit(res.ok ? "Re-audit started. Follow the result in the Changes tab." : d.error ?? "Could not start the re-audit.");
   }
   async function approve(mi: number, id: string) {
     const set = (patch: Partial<Approval>) => setMessages((all) => all.map((m, i) => i === mi ? { ...m, approvals: m.approvals?.map((a) => a.id === id ? { ...a, ...patch } : a) } : m));
@@ -156,6 +218,7 @@ function Chat({ scope, domain, config, openChanges }: { scope: string; domain: s
             {m.tools?.includes("propose_change") && <button type="button" className="ag-btn is-primary is-small" onClick={openChanges}><GitPullRequest size={14} aria-hidden="true" />Review changes</button>}
             {FOLLOW_UPS.map(({ icon: Icon, label, prompt }) => <button key={label} type="button" className="ag-btn is-small" disabled={!domain} onClick={() => void send(prompt)}><Icon size={14} aria-hidden="true" />{label}</button>)}
           </div>}
+          {m.proposals?.length ? <ProposalBatch cards={m.proposals} busy={busy} note={reaudit} onApply={(ids) => void applyLive(i, ids)} onApprove={(ids) => void approveOnly(i, ids)} onReaudit={() => void startReaudit()} onOpenChanges={openChanges} /> : null}
           {m.approvals?.map((a) => <div key={a.id} className="workspace-card ag-card ag-approval">
             <strong>Approval needed: {a.tool}</strong>
             <pre className="ag-pre">{show(a.args)}</pre>

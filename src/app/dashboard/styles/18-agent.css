@@ -114,6 +114,16 @@ textarea.ag-input { resize:vertical; line-height:1.55; }
 .ag-results summary { cursor:pointer; font-size:13px; }
 .ag-results ul { margin:8px 0 0; padding-left:20px; color:var(--ag-muted); font-size:12.5px; line-height:1.7; }
 
+/* proposals in the chat */
+.ag-batch { border:1px solid var(--ag-line); border-radius:12px; background:var(--ag-surface); padding:12px; }
+.ag-batch-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; font-size:13px; }
+.ag-fix { display:grid; gap:7px; border:1px solid var(--ag-line); border-radius:10px; background:var(--ag-soft); padding:10px 12px; }
+.ag-fix-top { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ag-fix-url { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-weight:600; }
+.ag-fix-diff { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; font-size:12.5px; line-height:1.5; }
+.ag-fix-diff small { display:block; color:var(--ag-muted); font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; }
+.ag-fix-diff span { overflow-wrap:anywhere; }
+
 /* resolution */
 .ag-resolution > header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .ag-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; }

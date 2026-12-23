@@ -23,6 +23,12 @@ AI client or in-app agent → tools → saved project data → `get_seo_recommen
 4. **Re-audit:** **Re-audit now** records the open issues, runs a fresh crawl, and compares. An issue is **resolved only when the new audit no longer finds it** (on pages the crawl re-scanned). The panel shows resolved / still open / newly found.
 `get_resolution_status` (agent and MCP) returns the same progress. Approve, apply and re-audit exist only as signed-in, same-origin dashboard routes (`/api/agent/resolution`).
 
+## Token budget (Groq free tier is about 8,000 tokens a minute)
+A fix request ("review my open issues and propose fixes") costs about 2,300 tokens per model call: a short system prompt, the saved recommendations (fetched once by the server, not by the model), 3 tools, and a 1,500-token output reserve. The model makes one `propose_changes` call for up to 10 fixes instead of one call per fix. Rate-limit (429) responses are retried with the provider's back-off (up to 4 times) before an error is shown. History sent to the model is the last 6 turns, shortened. If you still hit the limit, use a paid Groq tier or choose another model in the dropdown.
+
+## Live fixes from the chat
+After the agent records fixes, the chat shows each one with its page, before/after and reason. **Apply live** (or **Apply all live**) approves, sends the change to the WordPress plugin, and re-checks the live page; the card says "Live and verified" only if the page shows it. **Re-audit to confirm** then confirms the issue is gone. Sites without the WordPress plugin get **Approve** for code changes: SEO Studio cannot edit your source code, so your coding agent makes that change.
+
 ## Security model
 - Agents and MCP clients can only **propose**. Approve, reject, apply and roll back exist only as signed-in, same-origin dashboard routes (`/api/agent/proposals/[id]`).
 - The model never sees `confirmed`; paid/write catalog tools return an estimate and create a single-use approval the user clicks (`/api/agent/approvals/[id]`).
@@ -36,6 +42,7 @@ AI client or in-app agent → tools → saved project data → `get_seo_recommen
 |---|---|---|
 | `GROQ_API_KEY` | app | Agent model provider (required for the agent) |
 | `GROQ_MODEL` | app | Optional default model. Built-in choices: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` |
+| `AGENT_MAX_OUTPUT_TOKENS` | app | Optional cap on the answer length per model call (default 1500). Groq counts it against the per-minute token limit |
 | `WORKER_SECRET` | app + worker | 32+ char shared secret |
 | `APP_URL` | worker | Origin of the deployed app |
 | `SKILL_SANDBOX` | worker | `docker` (default) or `local-dev` (**no isolation**, development only) |

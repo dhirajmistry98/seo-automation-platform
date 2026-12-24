@@ -116,6 +116,8 @@ export async function DELETE(request: Request) {
     userDelete,
     db.collection("user_mfa").deleteOne({ userId: session.user.id }),
     db.collection("google_oauth_states").deleteMany({ userId: session.user.id }),
+    db.collection("github_app_states").deleteMany({ userId: session.user.id }),
+    db.collection("github_app_pending").deleteMany({ userId: session.user.id }),
     db.collection("google_connections").deleteMany({ createdBy: session.user.id }),
     // Records kept per person rather than per workspace.
     ...["website_redirects", "keyword_targets", "ai_documents", "ai_config", "ai_usage"].map((name) => db.collection(name).deleteMany({ userId: session.user.id })),

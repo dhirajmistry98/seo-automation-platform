@@ -144,3 +144,42 @@ Dashboard → AI agent → Skills → one-click buttons for **All Anthropic skil
 - A code change without GitHub is checked against the live page when it is proposed: the page must load, and the text to replace must appear on it exactly once. Invented text is refused. The preview shows the real before and after.
 - A page can have only one waiting (proposed, approved or pull request open) fix for the same title, description, canonical, robots or schema value. Reject the old one, or finish it, before proposing another. Approved and failed fixes have a Reject button.
 - When nothing is connected, "resolve my issues" gives the exact new values and the platform's steps, and points to the Connections tab. Typing "approved" with nothing waiting gets a plain status reply, with no model call.
+
+## Connect GitHub (GitHub App)
+
+The Connections tab offers **Connect GitHub**. It installs the SEO Studio GitHub App, then you pick one repository per website. The access-token form stays as a fallback ("Use an access token instead"), and it is the only option while the app variables below are unset.
+
+Create the app at GitHub > Settings > Developer settings > GitHub Apps > New GitHub App (use `https://seostudio.vercel.app` below; use your own production origin if it differs):
+
+| Setting | Value |
+|---|---|
+| Callback URL | `https://seostudio.vercel.app/api/agent/github/app/callback` |
+| Setup URL | the same URL, and tick "Redirect on update" |
+| Request user authorization (OAuth) during installation | ON (required: it is how SEO Studio confirms you can access the installation) |
+| Expire user authorization tokens | ON |
+| Webhook URL | `https://seostudio.vercel.app/api/webhooks/github` |
+| Webhook secret | a long random string (also set as `GITHUB_APP_WEBHOOK_SECRET`) |
+| Repository permissions | Contents: Read and write. Pull requests: Read and write. Metadata: Read-only. Nothing else. |
+| Subscribe to events | Installation, Installation repositories (these are the only events used) |
+| Where can it be installed | Any account (or Only this account, for a private beta) |
+
+Environment variables (server only, for example in Vercel; never `NEXT_PUBLIC_`):
+
+| Variable | Where it comes from |
+|---|---|
+| `GITHUB_APP_ID` | App ID on the app's settings page |
+| `GITHUB_APP_SLUG` | The app's URL name: `github.com/apps/<slug>` |
+| `GITHUB_APP_CLIENT_ID` | Client ID on the app's settings page |
+| `GITHUB_APP_CLIENT_SECRET` | Generate a client secret on the settings page |
+| `GITHUB_APP_PRIVATE_KEY` | Generate a private key (.pem). Paste it with `\n` for line breaks, or base64 |
+| `GITHUB_APP_WEBHOOK_SECRET` | The webhook secret above |
+
+Already required: `AUTH_SECRET` (signs the state) and `NEXT_PUBLIC_APP_URL`. `WORDPRESS_TOKEN_ENCRYPTION_KEY` is still used by the token fallback.
+
+How it stays safe:
+- The install flow carries a signed, single-use state tied to the signed-in user and website; it expires after 10 minutes.
+- The `installation_id` in the callback URL is not trusted. GitHub user authorization (`code`) is exchanged and the installation must appear in that user's own installations before anything is saved. The user token is used once and dropped.
+- Only the installation ID is stored. Installation tokens are created per request on the server, limited to the one selected repository and to Contents (write), Pull requests (write) and Metadata (read), and are held in memory only. A token GitHub rejects is replaced once.
+- SEO Studio only creates a `seo-studio/...` branch and opens a pull request. Any other write (the default branch, merging, deleting other branches) is blocked in code.
+- Webhooks are verified (HMAC SHA-256 on the raw body). Uninstalling or suspending the app, or removing the repository from it, marks the website's GitHub connection as disconnected. Unsuspending restores it.
+- **Disconnect** removes the saved connection. To remove the app's access completely, uninstall the app on GitHub.

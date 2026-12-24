@@ -426,7 +426,7 @@ test("connections: the agent asks for access, GitHub is connected from the page,
   // real backend: signed in, same origin, the token is never echoed back, and bad input is refused before any network call
   const headers = { origin: ORIGIN, "content-type": "application/json" };
   const state = await (await page.request.get(`${ORIGIN}/api/agent/github?domain=example.com`)).json();
-  assert.deepEqual(state, { github: { connected: false }, wordpress: { connected: false, waiting: false }, platform: null, detected: null });
+  assert.deepEqual(state, { github: { connected: false }, githubApp: { available: false, pending: null }, wordpress: { connected: false, waiting: false }, platform: null, detected: null });
   assert.equal((await page.request.post(`${ORIGIN}/api/agent/github`, { data: { domain: "example.com", repo: "a/b", token: "x".repeat(30) } })).status(), 403, "needs the same origin");
   const bad = await page.request.post(`${ORIGIN}/api/agent/github`, { headers, data: { domain: "example.com", repo: "not a repo", token: "ghp_" + "x".repeat(30) } });
   assert.equal(bad.status(), 400);
@@ -458,10 +458,10 @@ test("connections: the agent asks for access, GitHub is connected from the page,
   });
   await page.getByLabel("Repository").fill("acme/site");
   await page.getByLabel("Access token").fill("ghp_bad" + "x".repeat(30));
-  await page.getByRole("button", { name: "Connect GitHub" }).click();
+  await page.getByRole("button", { name: "Connect with token" }).click();
   await page.getByRole("alert").filter({ hasText: "GitHub rejected the access token" }).waitFor();
   await page.getByLabel("Access token").fill("ghp_good" + "x".repeat(30));
-  await page.getByRole("button", { name: "Connect GitHub" }).click();
+  await page.getByRole("button", { name: "Connect with token" }).click();
   await page.getByText("Connected to acme/site.").waitFor();
   assert.equal(await page.getByLabel("Access token").count(), 0, "the form (and the token in it) is gone once connected");
   await shot("11-connections");

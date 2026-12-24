@@ -491,7 +491,7 @@ function Tests({ domain, config }: { domain: string; config: Config | null }) {
 
 
 
-type ConnState = { github: { connected: boolean; repo?: string; branch?: string; login?: string | null }; wordpress: { connected: boolean; waiting?: boolean }; platform?: string | null; detected?: { id: string; label: string; confidence: string } | null } | null;
+type ConnState = { github: { connected: boolean; repo?: string; branch?: string; login?: string | null; via?: string; reason?: string }; githubApp?: { available: boolean; pending: { account: string } | null }; wordpress: { connected: boolean; waiting?: boolean }; platform?: string | null; detected?: { id: string; label: string; confidence: string } | null } | null;
 const GUIDE_KINDS: [string, string][] = [["meta_title", "Page title and description"], ["alt_text", "Image alt text"], ["redirect", "Redirects"], ["schema", "Structured data"], ["robots_txt", "robots.txt"], ["sitemap", "Sitemap"]];
 
 /** What the website is built with. It decides how fixes reach the site, and the agent is taught the matching steps. */
@@ -622,8 +622,31 @@ function Connections({ domain }: { domain: string }) {
   const [state, setState] = useState<ConnState>(null);
   const [repo, setRepo] = useState(""); const [token, setToken] = useState(""); const [branch, setBranch] = useState("");
   const [busy, setBusy] = useState(false); const [note, setNote] = useState(""); const [error, setError] = useState("");
+  const [repos, setRepos] = useState<{ repo: string; branch: string }[] | null>(null); const [pick, setPick] = useState(""); const [showToken, setShowToken] = useState(false);
+  const loadRepos = useCallback(() => { fetch(`/api/agent/github/app/repos?domain=${encodeURIComponent(domain)}`).then(async (r) => { const d = await r.json().catch(() => ({})); if (r.ok) { setRepos(d.repos ?? []); setPick(d.repos?.[0]?.repo ?? ""); } else setError(d.error ?? "Repositories could not be listed."); }).catch(() => undefined); }, [domain]);
   const load = useCallback(() => { if (domain) fetch(`/api/agent/github?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then(setState).catch(() => undefined); }, [domain]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search); const result = p.get("github");
+    if (!result) return;
+    const messages: Record<string, string> = { denied: "GitHub access was not granted, so nothing was connected.", not_authorized: "Your GitHub account cannot access that installation, so it was not connected.", invalid_state: "That connection request expired or was started in another sign-in. Choose Connect GitHub again.", session_required: "You were signed out. Sign in and choose Connect GitHub again.", failed: "GitHub could not be connected. Please try again.", not_configured: "Connect GitHub is not set up on this server yet. Use an access token instead." };
+    if (messages[result]) queueMicrotask(() => setError(messages[result])); else if (result === "choose") loadRepos();
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [loadRepos]);
+  useEffect(() => { if (state?.githubApp?.pending && repos === null) loadRepos(); }, [state, repos, loadRepos]);
+  async function startApp() {
+    setBusy(true); setError("");
+    const res = await post("/api/agent/github/app/start", { domain }); const d = await res.json().catch(() => ({}));
+    if (res.ok && typeof d.url === "string" && d.url.startsWith("https://github.com/")) { window.location.assign(d.url); return; }
+    setBusy(false); setError(d.error ?? "GitHub could not be started.");
+  }
+  async function saveRepo() {
+    setBusy(true); setError("");
+    const res = await post("/api/agent/github/app/select", { domain, repo: pick }); const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setError(d.error ?? "The repository could not be saved."); return; }
+    setRepos(null); setNote(`Connected to ${d.github.repo}.`); load();
+  }
   async function connect(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNote("");
     const res = await post("/api/agent/github", { domain, repo, token, branch: branch || undefined }); const d = await res.json().catch(() => ({}));
@@ -653,15 +676,23 @@ function Connections({ domain }: { domain: string }) {
       <header><h3>GitHub (any code site)</h3><span className={`ag-chip ${state?.github.connected ? "is-ok" : ""}`}>{state ? (state.github.connected ? "Connected" : "Not connected") : "Checking…"}</span></header>
       <p className="ag-muted" style={{ margin: 0 }}>For Next.js, React, static and any other code. The agent finds the right file, proposes an exact edit with a before and after, and after your approval opens a pull request. It never pushes to your main branch: the change goes live only when you merge.</p>
       {state?.github.connected ? <div className="ag-stack" style={{ gap: 8 }}>
-        <div><strong>{state.github.repo}</strong> <span className="ag-muted">branch {state.github.branch}{state.github.login ? ` · connected as ${state.github.login}` : ""}</span></div>
+        <div><strong>{state.github.repo}</strong> <span className="ag-muted">branch {state.github.branch}{state.github.login ? ` · connected as ${state.github.login}` : ""}{state.github.via === "app" ? " · GitHub App" : " · access token"}</span></div>
         <div className="ag-actions"><button type="button" className="ag-btn is-small" disabled={busy} onClick={() => void disconnect()}>Disconnect</button></div>
-      </div> : <form className="ag-stack" style={{ gap: 8 }} onSubmit={connect}>
+      </div> : <>
+      {state && !state.github.connected && state.github.reason && <p className="ag-alert is-error" role="alert" style={{ margin: 0 }}>{state.github.reason}</p>}
+      {state?.githubApp?.available && (repos ? <div className="ag-stack" style={{ gap: 8 }}>
+        <label className="ag-field">Choose the repository for this website<select className="ag-input" value={pick} onChange={(e) => setPick(e.target.value)}>{repos.map((r) => <option key={r.repo} value={r.repo}>{r.repo}</option>)}</select></label>
+        {!repos.length && <p className="ag-muted" style={{ margin: 0 }}>The app can see no repositories. Add one to the SEO Studio app on GitHub, then connect again.</p>}
+        <div className="ag-actions"><button type="button" className="ag-btn is-primary" disabled={busy || !pick} onClick={() => void saveRepo()}>{busy ? "Saving…" : "Use this repository"}</button></div>
+      </div> : <div className="ag-actions"><button type="button" className="ag-btn is-primary" disabled={busy} onClick={() => void startApp()}><GitPullRequest size={14} aria-hidden="true" />{busy ? "Opening GitHub…" : "Connect GitHub"}</button><span className="ag-muted">Installs the SEO Studio app on GitHub. It can only read code, create its own branch and open pull requests, never merge.</span></div>)}
+      {state?.githubApp?.available && !showToken && <div className="ag-actions"><button type="button" className="ag-btn is-small" onClick={() => setShowToken(true)}>Use an access token instead</button></div>}
+      {(!state?.githubApp?.available || showToken) && <form className="ag-stack" style={{ gap: 8 }} onSubmit={connect}>
         <label className="ag-field">Repository<input className="ag-input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name, for example acme/website" required maxLength={200} /></label>
         <label className="ag-field">Access token<input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" required maxLength={255} /></label>
         <label className="ag-field">Branch (optional)<input className="ag-input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Default branch" maxLength={100} /></label>
         <details className="ag-more"><summary>How to create the token</summary><ol className="ag-muted" style={{ margin: "6px 0 0", paddingLeft: 18 }}><li>On GitHub open Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens &gt; Generate new token.</li><li>Under Repository access choose Only select repositories and pick this site&apos;s repository.</li><li>Set <strong>Contents</strong> and <strong>Pull requests</strong> to Read and write. Nothing else is needed.</li><li>Paste the token here. It is checked, stored encrypted and never shown again; you can disconnect at any time.</li></ol></details>
-        <div className="ag-actions"><button className="ag-btn is-primary" disabled={busy || !repo || !token}>{busy ? "Checking…" : "Connect GitHub"}</button></div>
-      </form>}
+        <div className="ag-actions"><button className="ag-btn is-primary" disabled={busy || !repo || !token}>{busy ? "Checking…" : "Connect with token"}</button></div>
+      </form>}</>}
     </div>
     {note && <p role="status" className="ag-note">{note}</p>}
     {error && <p role="alert" className="ag-alert is-error">{error}</p>}

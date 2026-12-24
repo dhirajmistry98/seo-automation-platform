@@ -5,22 +5,17 @@
  */
 import type { Db } from "mongodb";
 import { decryptWordPressToken, encryptWordPressToken } from "@/lib/integrations/wordpress";
-import { readTextLimited } from "@/lib/security/request";
+import { GithubError, request, setGithubTransport } from "./github-http";
+import { installationToken, invalidateInstallationToken } from "./github-app";
+
+export { GithubError, setGithubTransport };
 
 const COLLECTION = "github_connections";
-const API = "https://api.github.com";
 export const MAX_FILE_BYTES = 200_000;
 
-export class GithubError extends Error {}
 
 type SiteRef = { organizationId?: unknown; domain: string };
-export type GithubConnection = { repo: string; branch: string; tokenEncrypted: string; login?: string | null; connectedAt?: Date };
-
-type Transport = (method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<unknown>;
-// Held on globalThis so a test and the app code see one value even when they load this file through different module systems.
-const holder = globalThis as typeof globalThis & { __seoStudioGithubTransport?: Transport | null };
-/** Test seam: lets tests stand in for GitHub. Never set in production code. */
-export const setGithubTransport = (fn: Transport | null) => { holder.__seoStudioGithubTransport = fn; };
+export type GithubConnection = { repo: string; branch: string; tokenEncrypted?: string; authType?: "token" | "app"; installationId?: number; status?: string; disconnectedReason?: string; login?: string | null; connectedAt?: Date };
 
 const scope = (site: SiteRef) => ({ organizationId: site.organizationId, websiteDomain: site.domain });
 
@@ -40,37 +35,52 @@ export function parseRepo(input: unknown) {
   return raw;
 }
 
-async function request(token: string, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<unknown> {
-  if (holder.__seoStudioGithubTransport) return holder.__seoStudioGithubTransport(method, path, body);
-  if (!path.startsWith("/")) throw new GithubError("Bad GitHub request.");
-  let response: Response;
-  try {
-    response = await fetch(`${API}${path}`, {
-      method, redirect: "manual", signal: AbortSignal.timeout(20_000),
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "SEO-Studio", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  } catch { throw new GithubError("GitHub could not be reached. Please try again in a moment."); }
-  const text = await readTextLimited(response, 2_000_000).catch(() => "");
-  let data: Record<string, unknown> = {};
-  try { data = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
-  if (response.status === 401) throw new GithubError("GitHub rejected the access token. Reconnect GitHub with a new token.");
-  if (response.status === 403 || response.status === 404) throw new GithubError(typeof data.message === "string" && /rate limit/i.test(data.message) ? "GitHub rate limit reached. Try again in a few minutes." : "GitHub could not find this repository or file, or the token does not have access to it.");
-  if (response.status >= 300) throw new GithubError(typeof data.message === "string" ? `GitHub: ${data.message.slice(0, 200)}` : `GitHub returned an error (${response.status}).`);
-  return data;
-}
-
+/** The saved connection, or null when there is none or it was disconnected (app removed or suspended, repository removed). */
 export async function getConnection(db: Db, site: SiteRef): Promise<GithubConnection | null> {
-  return (await db.collection(COLLECTION).findOne(scope(site))) as unknown as GithubConnection | null;
+  const conn = (await db.collection(COLLECTION).findOne(scope(site))) as unknown as GithubConnection | null;
+  return conn && conn.status !== "disconnected" ? conn : null;
 }
 
 /** What the browser and the agent may know: never the token. */
 export async function githubStatus(db: Db, site: SiteRef) {
-  const conn = await getConnection(db, site);
-  return conn ? { connected: true as const, repo: conn.repo, branch: conn.branch, login: conn.login ?? null, connectedAt: conn.connectedAt ?? null } : { connected: false as const };
+  const raw = (await db.collection(COLLECTION).findOne(scope(site))) as unknown as GithubConnection | null;
+  if (raw && raw.status === "disconnected") return { connected: false as const, reason: raw.disconnectedReason ?? "GitHub access was removed. Connect GitHub again." };
+  const conn = raw;
+  return conn ? { connected: true as const, repo: conn.repo, branch: conn.branch, login: conn.login ?? null, connectedAt: conn.connectedAt ?? null, via: conn.authType === "app" ? "app" as const : "token" as const } : { connected: false as const };
 }
 
-export async function ghRequest(conn: GithubConnection, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown) {
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+/**
+ * SEO Studio only ever writes to a new seo-studio/ branch and opens pull requests. It never pushes to the default branch,
+ * never merges, and never touches anything else, whatever the connection type or the caller asks for.
+ */
+export function assertSafeWrite(method: Method, path: string, body?: unknown) {
+  if (method === "GET") return;
+  const b = (body ?? {}) as Record<string, unknown>;
+  const mine = (value: unknown, prefix = "") => typeof value === "string" && value.startsWith(`${prefix}seo-studio/`);
+  const ok =
+    (method === "POST" && /^\/repos\/[^/]+\/[^/]+\/git\/refs$/.test(path) && mine(b.ref, "refs/heads/")) ||
+    (method === "PUT" && /^\/repos\/[^/]+\/[^/]+\/contents\/[^?]+$/.test(path) && mine(b.branch)) ||
+    (method === "POST" && /^\/repos\/[^/]+\/[^/]+\/pulls$/.test(path) && mine(b.head)) ||
+    (method === "DELETE" && /^\/repos\/[^/]+\/[^/]+\/git\/refs\/heads\/seo-studio\//.test(path));
+  if (!ok) throw new GithubError("SEO Studio may only create its own branch and open a pull request. This request was blocked.");
+}
+
+export async function ghRequest(conn: GithubConnection, method: Method, path: string, body?: unknown) {
+  assertSafeWrite(method, path, body);
+  if (conn.authType === "app" && conn.installationId) {
+    const repo = conn.repo.split("/")[1];
+    for (let attempt = 0; ; attempt++) {
+      const token = await installationToken(conn.installationId, repo);
+      try { return await request(token, method, path, body); } catch (error) {
+        // An installation token that expired or was revoked: mint a fresh one and retry once.
+        if (attempt === 0 && error instanceof GithubError && error.status === 401) { invalidateInstallationToken(conn.installationId, repo); continue; }
+        throw error;
+      }
+    }
+  }
+  if (!conn.tokenEncrypted) throw new GithubError("GitHub is not connected for this website. Connect GitHub again.");
   return request(decryptWordPressToken(conn.tokenEncrypted), method, path, body);
 }
 
@@ -91,7 +101,7 @@ export async function connectGithub(db: Db, site: SiteRef, userId: string, input
   await request(token, "GET", `/repos/${repo}/branches/${encodeURIComponent(branch)}`);
   const who = await request(token, "GET", "/user").catch(() => ({})) as { login?: string };
   const now = new Date();
-  await db.collection(COLLECTION).updateOne(scope(site), { $set: { ...scope(site), ownerId: userId, repo: info.full_name || repo, branch, login: who.login ?? null, tokenEncrypted: encryptWordPressToken(token), connectedBy: userId, connectedAt: now } }, { upsert: true });
+  await db.collection(COLLECTION).updateOne(scope(site), { $set: { ...scope(site), ownerId: userId, repo: info.full_name || repo, branch, login: who.login ?? null, tokenEncrypted: encryptWordPressToken(token), authType: "token", status: "connected", connectedBy: userId, connectedAt: now }, $unset: { installationId: "", disconnectedReason: "" } }, { upsert: true });
   await db.collection("audit_logs").insertOne({ ownerId: userId, userId, actorId: userId, organizationId: site.organizationId, websiteDomain: site.domain, action: "integration.github.connected", repo, createdAt: now });
   return { repo: info.full_name || repo, branch, login: who.login ?? null };
 }

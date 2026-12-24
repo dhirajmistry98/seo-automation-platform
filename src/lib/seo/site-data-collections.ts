@@ -10,5 +10,5 @@ export const EXTRA_SITE_COLLECTIONS = [
   "google_business_profile_directory_cache",
   "technical_tool_reports",
   "seo_search_history", "seo_search_breakdowns", "seo_page_vitals",
-  "agent_change_proposals", "agent_jobs", "github_connections", "seo_snippet_overrides",
+  "agent_change_proposals", "agent_jobs", "github_connections", "github_app_pending", "seo_snippet_overrides",
 ];

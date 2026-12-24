@@ -42,7 +42,7 @@ test.before(async () => {
   server.stderr.on("data", (d) => { logs += d; });
   await waitForServer();
   const token = await encode({ token: { sub: USER, jti: "e2e-session-1", email: "e2e@example.com", name: "E2E" }, secret: SECRET, salt: "authjs.session-token", maxAge: 3600 });
-  browser = await chromium.launch();
+  browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" })); // falls back to the installed Chrome when the Playwright browser is not downloaded
   context = await browser.newContext();
   await context.addCookies([{ name: "authjs.session-token", value: token, url: ORIGIN, httpOnly: true, sameSite: "Lax" }]);
   // Next compiles routes on first use in dev mode, and a late compile can reload the page under a running test: compile everything first.
@@ -241,7 +241,7 @@ test("resolve all: progress panel, selective bulk approve, WordPress-not-connect
   assert.ok(await panel.getByRole("button", { name: /Apply approved/ }).isDisabled(), "no WordPress: nothing to apply from SEO Studio");
   await panel.getByText(/Nothing is connected for applying fixes/).waitFor();
   // untick one fix, approve only the other
-  await page.getByLabel("Select schema change").uncheck();
+  await page.getByLabel("Select Structured data change").uncheck();
   await panel.getByRole("button", { name: "Approve selected (1)" }).click();
   await panel.getByText("Approved 1 of 1.").waitFor();
   assert.equal((await env.db.collection("agent_change_proposals").findOne({ proposalId: "p-title" })).status, "approved");
@@ -426,7 +426,7 @@ test("connections: the agent asks for access, GitHub is connected from the page,
   // real backend: signed in, same origin, the token is never echoed back, and bad input is refused before any network call
   const headers = { origin: ORIGIN, "content-type": "application/json" };
   const state = await (await page.request.get(`${ORIGIN}/api/agent/github?domain=example.com`)).json();
-  assert.deepEqual(state, { github: { connected: false }, wordpress: { connected: false } });
+  assert.deepEqual(state, { github: { connected: false }, wordpress: { connected: false, waiting: false }, platform: null, detected: null });
   assert.equal((await page.request.post(`${ORIGIN}/api/agent/github`, { data: { domain: "example.com", repo: "a/b", token: "x".repeat(30) } })).status(), 403, "needs the same origin");
   const bad = await page.request.post(`${ORIGIN}/api/agent/github`, { headers, data: { domain: "example.com", repo: "not a repo", token: "ghp_" + "x".repeat(30) } });
   assert.equal(bad.status(), 400);

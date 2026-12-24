@@ -24,3 +24,11 @@ export function agentModel(requested?: unknown) {
   console.warn("AI agent unavailable: no model provider is configured (set GROQ_API_KEY).");
   throw new Error("The AI agent is temporarily unavailable. Please try again later.");
 }
+
+/**
+ * Model tiers: a fast, cheap model for high-volume steps (many titles and descriptions) and the heavier model for
+ * planning and for edits that must match real content or code exactly. Chat uses the dropdown; automation uses this.
+ */
+export const MODEL_TIERS = { bulk: "openai/gpt-oss-20b", heavy: "openai/gpt-oss-120b" } as const;
+export type ModelTier = keyof typeof MODEL_TIERS;
+export const tierFor = (work: { bodyEdits?: boolean; code?: boolean }): ModelTier => (work.bodyEdits || work.code ? "heavy" : "bulk");

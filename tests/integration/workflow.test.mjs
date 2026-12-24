@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { startDb, seedSite } from "./harness.mjs";
 import { runTool, TOOLS } from "../../src/lib/mcp/core-tools.ts";
-import { applyProposal, approveProposal, applyEdits, getProposalDoc, rejectProposal, rollbackProposal, recordVerification } from "../../src/lib/agent/proposals.ts";
+import { applyProposal, approveProposal, applyEdits, getProposalDoc, rejectProposal, rollbackProposal, recordVerification, proposalIO } from "../../src/lib/agent/proposals.ts";
 import { setWordPressTransport } from "../../src/lib/agent/wordpress.ts";
 import { claimJob, completeJob, getJob, getJobFile, workerAuthorized } from "../../src/lib/agent/jobs.ts";
 import { evaluate, verifyLivePage } from "../../src/lib/agent/verify.ts";
@@ -423,6 +423,41 @@ test("agent budget: a fix request sends the model a small prompt, 3-5 tools and 
   assert.equal(sent.tools.length, 5, "3 fix tools + the 2 WordPress read tools, because the saved issues include a heading fix on a connected WordPress site");
 });
 
+test("auto-fix: proposes, applies and verifies safe fixes by itself, and holds back changes that could remove the site from Google", async () => {
+  const wp = fakeWordPress();
+  await seedIssues();
+  const { runAutoFix, isSafeToAutoApply } = await import("../../src/lib/agent/autofix.ts");
+  assert.equal(isSafeToAutoApply({ kind: "robots_txt", after: "User-agent: *\nDisallow: /" }, "example.com").ok, false);
+  assert.equal(isSafeToAutoApply({ kind: "redirect", after: { source: "/a", target: "https://evil.example.net/" } }, "example.com").ok, false);
+  assert.equal(isSafeToAutoApply({ kind: "redirect", after: { source: "/a", target: "https://www.example.com/b" } }, "example.com").ok, true);
+  assert.equal(isSafeToAutoApply({ kind: "meta_title", after: "A good title" }, "example.com").ok, true);
+  const steps = [
+    toolCall("propose_changes", { domain: "example.com", changes: [
+      { method: "wordpress", kind: "meta_title", target: { url: "https://example.com/hello/" }, after: "Hello from Example Co | SEO help", rationale: "The page has no title tag, which is critical.", issueRuleId: "metadata.title_missing" },
+      { method: "wordpress", kind: "robots_txt", after: "User-agent: *\nDisallow: /", rationale: "Pretend the model suggested blocking everything.", issueRuleId: "technical.robots_missing" },
+    ] }),
+    textReply("Done."),
+  ];
+  let call = 0;
+  const languageModel = new MockLanguageModelV4({ doStream: async () => steps[Math.min(call++, steps.length - 1)] });
+  const s = await site();
+  await env.db.collection("websites").updateOne({ _id: s._id }, { $set: { autoFix: { enabled: true } } });
+  const run = await runAutoFix(env.db, { ...s, ownerId: "user-1" }, { languageModel, check: async (_d, url) => ({ ok: true, passed: true, url, checks: [] }) });
+  assert.equal(run.proposed, 2);
+  assert.equal(run.applied, 1, "only the safe change is applied");
+  assert.equal(run.verified, 1, "and it is re-checked on the live page");
+  assert.equal(wp.meta.title, "Hello from Example Co | SEO help", "WordPress really received the new title");
+  assert.equal(wp.robots, "", "the robots.txt that blocks the whole site was not sent");
+  assert.match(run.heldForPerson[0].reason, /blocks the whole site/);
+  const held = await env.db.collection("agent_change_proposals").findOne({ kind: "robots_txt" });
+  assert.equal(held.status, "proposed", "the held change waits for a person in Changes");
+  const done = await env.db.collection("agent_change_proposals").findOne({ kind: "meta_title" });
+  assert.equal(done.status, "verified");
+  assert.ok(["openai/gpt-oss-20b", "openai/gpt-oss-120b"].includes(run.model));
+  const idle = await runAutoFix(env.db, { ...s, ownerId: "user-1", wordpressReady: false, pluginTokenEncrypted: undefined, verifiedAt: undefined, url: undefined, snippetInstalledAt: undefined }, { languageModel });
+  assert.match(idle.note, /Connect WordPress or GitHub/, "without a connection nothing is attempted");
+});
+
 test("agent: rejected fixes are reported with their reason, and WordPress read tools are offered only when body edits are needed", async () => {
   const { rejectedChanges } = await import("../../src/lib/agent/runner.ts");
   const out = rejectedChanges("propose_changes", { results: [{ ok: true, proposalId: "a" }, { ok: false, error: "This page is not in the synced WordPress content." }] }, { changes: [{ target: { url: "https://example.com/a" } }, { target: { url: "https://example.com/b" } }] });
@@ -481,7 +516,7 @@ test("agent: saved recommendations are prefetched into the prompt with postId an
   const full = await call("get_seo_recommendations", { domain: "example.com" });
   assert.ok(full.recommendations[0].implementation, "external MCP clients still get the full form by default");
   await env.db.collection("websites").updateOne({ domain: "example.com" }, { $unset: { pluginTokenEncrypted: "" } });
-  assert.equal((await call("get_seo_recommendations", { domain: "example.com", detail: "brief" })).recommendations.find((r) => r.ruleId === "metadata.title_missing").method, "code");
+  assert.equal((await call("get_seo_recommendations", { domain: "example.com", detail: "brief" })).recommendations.find((r) => r.ruleId === "metadata.title_missing").method, "guide");
 });
 
 test("agent loop: model proposes fixes in one batch, the chat gets before/after cards, nothing is applied", async () => {
@@ -578,4 +613,26 @@ test("platforms: a builder site gets exact values and click steps, not change pr
   assert.match(title.fix, /Online Store/);
   assert.ok(!routeTools(FIX_MESSAGE, TOOLS, 22, { prefetched: true, guide: true }).some((t) => t.name === "propose_changes"), "the model cannot record proposals for a site SEO Studio cannot edit");
   await env.db.collection("websites").updateOne({ domain: "example.com" }, { $set: { pluginTokenEncrypted: before.pluginTokenEncrypted }, $unset: { platform: "" } });
+});
+
+test("proposals: code edits must match the live page, show a real before and after, and a second pending fix for the same field is refused", async () => {
+  const original = proposalIO.fetchPage;
+  proposalIO.fetchPage = async (url) => { if (url.includes("missing")) throw new Error("404"); return "<html><body><h1>Real heading text</h1></body></html>"; };
+  const tryCall = (name, args) => call(name, args).catch((error) => ({ error: error.message }));
+  try {
+    const base = { domain: "example.com", method: "code", kind: "heading", rationale: "The page needs a clearer main heading." };
+    const invented = await tryCall("propose_change", { ...base, target: { url: "https://example.com/a/" }, edits: [{ find: "<h1>Invented heading</h1>", replace: "<h1>New</h1>" }] });
+    assert.match(JSON.stringify(invented), /not on that page/);
+    const gone = await tryCall("propose_change", { ...base, target: { url: "https://example.com/missing/" }, edits: [{ find: "Real heading text", replace: "New" }] });
+    assert.match(JSON.stringify(gone), /Could not open/);
+    const ok = await tryCall("propose_change", { ...base, target: { url: "https://example.com/a/" }, edits: [{ find: "Real heading text", replace: "A better heading" }] });
+    const doc = await env.db.collection("agent_change_proposals").findOne({ proposalId: ok.proposalId ?? ok.proposal?.proposalId });
+    assert.ok(doc, JSON.stringify(ok));
+    assert.equal(doc.before, "Real heading text");
+    assert.equal(doc.after, "A better heading");
+    const first = await tryCall("propose_change", { domain: "example.com", method: "code", kind: "meta_title", target: { url: "https://example.com/dup/" }, after: "First title for the page", rationale: "The title is missing from this page." });
+    assert.ok(first.proposalId ?? first.proposal);
+    const second = await tryCall("propose_change", { domain: "example.com", method: "code", kind: "meta_title", target: { url: "https://example.com/dup/" }, after: "Second title for the page", rationale: "The title is missing from this page." });
+    assert.match(JSON.stringify(second), /already has a meta title fix/);
+  } finally { proposalIO.fetchPage = original; }
 });

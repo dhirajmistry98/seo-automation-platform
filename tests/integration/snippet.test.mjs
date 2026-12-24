@@ -139,3 +139,25 @@ test("script: the connection order is WordPress, then GitHub, then the script, t
   assert.equal(applyModeFor(null, { wordpress: false, github: false, script: false }), "unknown");
   assert.equal(scriptTag("https://seostudio.vercel.app/", "a".repeat(32)), `<script src="https://seostudio.vercel.app/api/public/snippet/${"a".repeat(32)}" async></script>`);
 });
+
+test("script: values the model wraps in HTML or double-escapes are cleaned, so a title never goes live as markup", async () => {
+  const { normalizeValue } = await import("../../src/lib/agent/proposals.ts");
+  assert.equal(normalizeValue("meta_title", "<title>Example Co | Pricing</title>"), "Example Co | Pricing");
+  assert.equal(normalizeValue("meta_description", "<meta name=\"description\" content=\"A clear summary.\">"), "A clear summary.");
+  assert.equal(normalizeValue("canonical", "<link rel=\"canonical\" href=\"https://example.com/p\">"), "https://example.com/p");
+  assert.equal(normalizeValue("schema", "<script type=\"application/ld+json\">{\"@type\":\"Organization\"}</script>"), "{\"@type\":\"Organization\"}");
+  assert.equal(normalizeValue("schema", { "@type": "Organization" }), "{\"@type\":\"Organization\"}", "an object becomes JSON text");
+  assert.equal(JSON.parse(normalizeValue("schema", "{\\\"@type\\\":\\\"Organization\\\"}"))["@type"], "Organization", "double-escaped quotes are repaired");
+  assert.equal(normalizeValue("meta_title", "Plain title"), "Plain title");
+  await install();
+  const wrapped = await call("propose_changes", change({ after: "<title>Pricing | Example Co</title>" }));
+  assert.equal(wrapped.recorded, 1);
+  const s = await site();
+  assert.equal((await getProposalDoc(env.db, s, wrapped.results[0].proposalId)).after, "Pricing | Example Co");
+  const markup = await call("propose_changes", change({ after: "Hello <b>world</b>" }));
+  assert.match(markup.results[0].error, /plain text/);
+  const edits = await call("propose_changes", { domain: "example.com", changes: [{ method: "script", kind: "meta_title", target: { url: "https://example.com/p" }, edits: [{ find: "<head>", replace: "<title>x</title>" }], rationale: "The audit found no title here." }] });
+  assert.match(edits.results[0].error, /not edits/);
+  const bad = await call("propose_changes", change({ kind: "canonical", after: "not a url" }));
+  assert.match(bad.results[0].error, /full URL/);
+});

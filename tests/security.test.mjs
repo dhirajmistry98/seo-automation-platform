@@ -373,3 +373,12 @@ test("research device input is normalised", () => {
   assert.equal(normalizeSearchDevice("mobile"), "mobile");
   assert.equal(normalizeSearchDevice("tablet"), "desktop");
 });
+
+test("CMS detection does not mistake a page that merely mentions WordPress for a WordPress site", () => {
+  const next = auditHtml("https://site.test/", "https://site.test/", 200,
+    "<html><head><title>Site home page with a useful title</title><script src=\"/_next/static/chunks/main.js\"></script></head><body><h1>Home</h1><p>Our guide compares WordPress, Joomla and Magento for blogs.</p></body></html>", new Headers());
+  assert.equal(next.cmsDetection?.name, "Next.js");
+  const wp = auditHtml("https://site.test/", "https://site.test/", 200,
+    "<html><head><title>Site home page with a useful title</title><link rel=\"stylesheet\" href=\"/wp-content/themes/a/style.css\"></head><body><h1>Home</h1></body></html>", new Headers());
+  assert.equal(wp.cmsDetection?.name, "WordPress");
+});

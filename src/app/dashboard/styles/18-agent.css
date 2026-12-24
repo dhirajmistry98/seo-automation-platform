@@ -173,3 +173,14 @@ html:has(.workspace-shell[data-ws-theme="dark"]), body:has(.workspace-shell[data
 /* The "could not be recorded" panel reads top to bottom: title, reasons, then the button. */
 .ag-alert.ag-stack { display:grid; align-items:start; }
 .ag-alert.ag-stack ul { display:grid; gap:6px; }
+
+/* QA fixes: wide replies stay inside the chat, wrapping cards, readable muted text, room for the floating assistant button. */
+.ag-thread, .ag-msg, .ag-msg-body, .ag-bubble { min-width: 0; }
+.ag-bubble.ag-md { overflow-x: auto; }
+.ag-md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.ag-md th, .ag-md td { padding: 4px 8px; vertical-align: top; }
+.ag-md code { overflow-wrap: anywhere; }
+.ag-caps .ag-btn { white-space: normal; text-align: left; max-width: 100%; }
+.ag-caps > *, .ag-caps li { min-width: 0; overflow-wrap: anywhere; }
+.workspace-shell[data-ws-theme="dark"] .ag-muted, .workspace-shell[data-ws-theme="dark"] .ag-composer-row small, .workspace-shell[data-ws-theme="dark"] .ag-md th { color: #c4bcb3; }
+.ag { padding-bottom: 72px; }

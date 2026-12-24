@@ -52,6 +52,24 @@ Connections > **SEO Studio script** gives the user one line, `<script src="https
 - **Checking:** a script change is *verified* only when the page carries the script line **and** the page as the script renders it shows the change. The crawler and re-audit apply the same changes to each fetched page (`renderHtml`), so "resolved" means resolved for visitors and Google.
 - **Limit to tell users:** the script runs in the browser. Google renders JavaScript and reads these changes, but some other crawlers (certain AI and social-preview bots) read only the raw HTML. WordPress and GitHub remain the most reliable paths and always take priority: order is WordPress plugin, GitHub, script, then the platform guide.
 
+## Auto-fix (no human, no coding agent)
+Dashboard > AI agent > Connections > **Auto-fix**. The site owner (permission `integrations.manage`) turns it on per website after ticking a consent box; it needs WordPress, GitHub or the script connection. Then, with no further clicks:
+1. The scheduler calls `/api/cron/auto-fix` every 15 minutes (`.github/workflows/scheduler.yml`). Each call claims one website and fixes **one batch of up to 10 pages**; it comes back in 5 minutes while work remains, or in 6 hours when quiet. The owner can also press **Fix the next batch now**.
+2. `runAutoFix` (`src/lib/agent/autofix.ts`) reads the saved recommendations (no model call if nothing is fixable), runs the same agent as the chat, and the agent reads WordPress posts or repository files before proposing exact edits.
+3. Each proposal passes `isSafeToAutoApply`: noindex/nofollow, a robots.txt that blocks everything, turning the sitemap off, and redirects that leave the site or point to themselves are **held for a person** in Changes. Everything else is approved, applied and re-checked on the live page with the dashboard's own approve/apply/verify code, so it is recorded, shown under Changes, and WordPress changes can be rolled back.
+4. Code sites get a **pull request**. Auto-fix never merges and never writes to the default branch: the change is live only when the owner merges.
+5. Every run is stored in `agent_autofix_runs` and the last one is shown on the card.
+
+## Teaching the agent (prompt and context layer)
+| Layer | Where | What it does |
+|---|---|---|
+| Role and rules | `RULES` in `src/lib/agent/context.ts` | Fixed for everyone: use only tool data, propose before applying, read the post or file before editing, format of the reply. |
+| Site playbook | Connections > **Teach the agent** (`website.agentPlaybook`, 1,500 characters, `/api/agent/playbook`) | The owner's context, voice, always/never rules and example titles and descriptions. Injected on every chat and every Auto-fix run for that website. It cannot skip approval or the safety check. |
+| Task constraints | The run message plus tool schemas | "Resolve all issues", max 10 fixes per call, exact `find`/`replace` text. |
+| Skills (SOPs) | `skills/seo/*/SKILL.md`, imported skills | Repeatable procedures. The best matching skill is loaded into the prompt for the request. |
+| Model tiers | `MODEL_TIERS` and `tierFor` in `model.ts` | Auto-fix uses the fast `gpt-oss-20b` for high-volume titles and descriptions, and `gpt-oss-120b` when edits must match real post content or code. Chat uses the dropdown. |
+| Workspace | Organization > website | The playbook, connections, proposals and runs all belong to the website inside the organization workspace. |
+
 ## Live fixes from the chat
 After the agent records fixes, the chat shows each one with its page, before/after and reason. **Apply live** (or **Apply all live**) approves, sends the change to the WordPress plugin, and re-checks the live page; the card says "Live and verified" only if the page shows it. **Re-audit to confirm** then confirms the issue is gone. Sites without the WordPress plugin get **Approve** for code changes: SEO Studio cannot edit your source code, so your coding agent makes that change.
 
@@ -72,7 +90,7 @@ GitHub flow: the agent calls `find_repo_files` (path words, or exact text such a
 - Without a connection, code proposals still work as before: the user approves them and their own coding agent implements them with the MCP connection.
 
 ## Security model
-- Agents and MCP clients can only **propose**. Approve, reject, apply and roll back exist only as signed-in, same-origin dashboard routes (`/api/agent/proposals/[id]`).
+- The in-app chat agent and MCP clients can only **propose**. Auto-fix is the one exception: server-side, per website, only after the owner's recorded consent, and only through the same approve/apply/verify code and safety check. Approve, reject, apply and roll back exist only as signed-in, same-origin dashboard routes (`/api/agent/proposals/[id]`).
 - The model never sees `confirmed`; paid/write catalog tools return an estimate and create a single-use approval the user clicks (`/api/agent/approvals/[id]`).
 - All data access goes through `findAccessibleWebsite` with role permissions; MCP scopes `seo:read|research|write` gate tools.
 - Imported skills: github.com only, size/zip-bomb/zip-slip limits, permissive licence required (Apache-2.0, MIT, BSD, ISC, CC0). Scripts never run in the Vercel app; they run in the worker.
@@ -120,3 +138,9 @@ Dashboard → AI agent → Skills → one-click buttons for **All Anthropic skil
 - The WordPress plugin PHP passes the repository's syntax and permission tests but was not run inside a live WordPress.
 - Skills are per user (no organisation-wide sharing yet). Imported skills that need Python libraries rely on the skill-runner image.
 - Code changes are made by the user's own coding agent; SEO Studio does not store GitHub credentials or open PRs itself.
+
+## Safety checks on proposed changes
+
+- A code change without GitHub is checked against the live page when it is proposed: the page must load, and the text to replace must appear on it exactly once. Invented text is refused. The preview shows the real before and after.
+- A page can have only one waiting (proposed, approved or pull request open) fix for the same title, description, canonical, robots or schema value. Reject the old one, or finish it, before proposing another. Approved and failed fixes have a Reject button.
+- When nothing is connected, "resolve my issues" gives the exact new values and the platform's steps, and points to the Connections tab. Typing "approved" with nothing waiting gets a plain status reply, with no model call.

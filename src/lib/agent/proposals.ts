@@ -10,6 +10,16 @@ import { transitionFilter, agentChangeProposal as machine } from "@/lib/state-ma
 import { wpRequest, wordpressReady, WordPressError, type WpSite } from "./wordpress";
 import { getConnection, ghRequest, readRepoFile, GithubError } from "./github";
 import { pathKey, revertOverride, scriptCan, setOverride } from "./snippet";
+import { fetchPublicHtml } from "@/lib/seo/crawler";
+
+/** Network seam so tests can supply a page without a real website. */
+const io = globalThis as unknown as { __proposalIO?: { fetchPage: (url: string, domain: string) => Promise<string> } };
+export const proposalIO = (io.__proposalIO ??= { fetchPage: (url: string, domain: string) => fetchPublicHtml(url, domain).then((r) => r.html) });
+
+const SINGLE_VALUE_KINDS = ["meta_title", "meta_description", "canonical", "robots", "schema"];
+const ACTIVE_STATUSES = ["proposed", "approved", "pr_open"];
+const plain = (html: string) => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const countOf = (haystack: string, needle: string) => { let n = 0, i = 0; while (needle && (i = haystack.indexOf(needle, i)) >= 0) { n++; i += needle.length; } return n; };
 
 export type Site = Document & WpSite & { organizationId?: unknown; ownerId?: string };
 export type Edit = { find: string; replace: string };
@@ -73,6 +83,25 @@ export async function postsByUrl(db: Db, site: Site, urls: string[]) {
   return out;
 }
 
+/**
+ * Models often wrap a value in the HTML it will end up in (<title>…</title>, <meta …>, <script type="application/ld+json">…</script>)
+ * or double-escape JSON quotes. Take out what they meant, so a title never goes live as "<title>Hello</title>".
+ */
+export function normalizeValue(kind: ChangeKind, value: unknown): unknown {
+  if (kind === "schema" && value && typeof value === "object") return JSON.stringify(value);
+  if (typeof value !== "string") return value;
+  let text = value.trim();
+  const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"))?.slice(1).find((part) => part !== undefined);
+  if (kind === "meta_title") text = text.match(/^<title\b[^>]*>([\s\S]*?)<\/title\s*>$/i)?.[1]?.trim() ?? text;
+  else if (kind === "meta_description") { const tag = text.match(/^<meta\b[^>]*>$/i)?.[0]; text = (tag && attr(tag, "content")) || text; }
+  else if (kind === "canonical") { const tag = text.match(/^<link\b[^>]*>$/i)?.[0]; text = (tag && attr(tag, "href")) || text; }
+  else if (kind === "schema") {
+    text = text.match(/^<script\b[^>]*>([\s\S]*?)<\/script\s*>$/i)?.[1]?.trim() ?? text;
+    try { JSON.parse(text); } catch { const fixed = text.replace(/\\"/g, '"').replace(/\\n/g, "\n"); try { JSON.parse(fixed); text = fixed; } catch { /* reported by the caller */ } }
+  }
+  return text;
+}
+
 export async function createProposal(db: Db, site: Site, userId: string, source: "agent" | "mcp", raw: Record<string, unknown>) {
   const kind = raw.kind;
   if (!isChangeKind(kind)) throw new Error("Unsupported change kind.");
@@ -83,6 +112,7 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
   const targetRaw = (raw.target && typeof raw.target === "object" ? raw.target : {}) as Record<string, unknown>;
   const target = { url: typeof targetRaw.url === "string" ? targetRaw.url.slice(0, 2048) : undefined, postId: Number.isSafeInteger(targetRaw.postId) ? Number(targetRaw.postId) : undefined, file: typeof targetRaw.file === "string" ? targetRaw.file.slice(0, 300) : undefined };
   let after = raw.after;
+  if (kind === "schema" || kind === "meta_title" || kind === "meta_description" || kind === "canonical") after = normalizeValue(kind as ChangeKind, after);
   if (typeof after === "string" && after.length > LIMITS.value) throw new Error("The new value is too long.");
   let before: unknown = null;
   let edits: Edit[] | undefined;
@@ -103,8 +133,10 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
       if (typeof a?.src !== "string" || typeof a?.alt !== "string" || !a.src.trim() || !a.alt.trim()) throw new Error("For image alt text pass after: { src, alt }, where src is part of the image address.");
       after = { src: a.src.trim().slice(0, 500), alt: a.alt.trim().slice(0, 500) };
     } else {
-      if (typeof after !== "string" || !after.trim()) throw new Error("after must be the new text for this change.");
-      if (kind === "schema") { try { JSON.parse(after); } catch { throw new Error("Schema must be valid JSON."); } }
+      if (typeof after !== "string" || !after.trim()) throw new Error(raw.edits ? "For method script pass after (the new value as plain text), not edits. Edits are for code changes." : "after must be the new text for this change.");
+      if (kind === "schema") { try { JSON.parse(after); } catch { throw new Error("Schema must be valid JSON: pass the JSON-LD object as after, without a script tag."); } }
+      if ((kind === "meta_title" || kind === "meta_description" || kind === "robots") && /<\/?[a-z!]/i.test(after)) throw new Error("This value must be plain text, without HTML tags.");
+      if (kind === "canonical" && !/^https?:\/\/\S+$/i.test(after.trim())) throw new Error("The canonical must be a full URL starting with https://.");
       if (kind === "meta_title" && after.length > 300) throw new Error("The title is too long.");
       if (kind === "meta_description" && after.length > 600) throw new Error("The description is too long.");
       after = after.trim();
@@ -162,7 +194,27 @@ export async function createProposal(db: Db, site: Site, userId: string, source:
       if (github && (target.file || raw.edits)) throw new Error("To change code through GitHub, pass both target.file (from find_repo_files) and edits copied exactly from read_repo_file.");
       if (after === undefined && !raw.edits) throw new Error("Pass the intended new value in after.");
       if (raw.edits) edits = cleanEdits(raw.edits);
+      if (edits?.length) {
+        // No repository to check against: the text to replace must really be on the live page, exactly once.
+        if (!target.url) throw new Error("Pass target.url, the live page this edit is for.");
+        let html: string;
+        try { html = await proposalIO.fetchPage(target.url, site.domain); } catch { throw new Error(`Could not open ${target.url} live (it must return a normal page). Use a page URL from the audit, and do not invent text.`); }
+        const text = plain(html);
+        for (const edit of edits) {
+          const find = edit.find.trim();
+          const hits = Math.max(countOf(html, edit.find), countOf(text, plain(find)));
+          if (hits !== 1) throw new Error(hits ? `The text "${find.slice(0, 80)}" appears ${hits} times on that page. Use a longer, unique piece of text.` : `The text "${find.slice(0, 80)}" is not on that page. Use only text that appears on the page (the audit data shows it).`);
+        }
+        before = edits.map((edit) => edit.find).join("\n…\n").slice(0, LIMITS.value);
+        after = edits.map((edit) => edit.replace).join("\n…\n").slice(0, LIMITS.value);
+      }
     }
+  }
+
+  if (SINGLE_VALUE_KINDS.includes(kind)) {
+    // One page, one value: a second pending fix for the same thing would conflict with the first.
+    const clash = await db.collection(COLLECTION).findOne({ ...scope(site), kind, status: { $in: ACTIVE_STATUSES }, ...(target.url ? { "target.url": target.url } : target.postId ? { "target.postId": target.postId } : { "target.file": target.file ?? "__none__" }) }, { projection: { proposalId: 1, status: 1 } });
+    if (clash) throw new Error(`This page already has a ${String(kind).replace("_", " ")} fix (${clash.status}). Reject or finish that one first instead of adding a second.`);
   }
 
   const now = new Date();

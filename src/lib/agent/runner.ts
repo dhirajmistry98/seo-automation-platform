@@ -153,6 +153,13 @@ export async function runAgent({ db, userId, domain, message, history, model: re
       emit({ type: "done" });
       return { answer: text, skills: [] as string[], model: "none" };
     }
+    const counts = await db.collection("agent_change_proposals").aggregate([{ $match: { ownerId: userId, websiteDomain: site.domain, status: { $in: ["approved", "applied", "pr_open"] } } }, { $group: { _id: "$status", n: { $sum: 1 } } }]).toArray();
+    const n = (status: string) => Number(counts.find((row) => row._id === status)?.n ?? 0);
+    const text = `Nothing is waiting for your approval right now. ${n("approved") ? `${n("approved")} fix${n("approved") === 1 ? " is" : "es are"} already approved: open the Changes tab to apply ${n("approved") === 1 ? "it" : "them"}. ` : ""}${n("pr_open") ? `${n("pr_open")} pull request${n("pr_open") === 1 ? " is" : "s are"} open on GitHub waiting for you to merge. ` : ""}${n("applied") ? `${n("applied")} fix${n("applied") === 1 ? " is" : "es are"} already live. ` : ""}To get new fixes, ask me to resolve your open SEO issues. Approving is always done with the buttons in the Changes tab, never by typing.`;
+    emit({ type: "start", model: "none", provider: "none", skills: [] });
+    emit({ type: "text", text });
+    emit({ type: "done" });
+    return { answer: text, skills: [] as string[], model: "none" };
   }
   // Fixing issues starts from the saved recommendations, fetched here once, so the model does not spend a round trip (and tokens) asking for them.
   let recommendations = "";
@@ -169,7 +176,7 @@ export async function runAgent({ db, userId, domain, message, history, model: re
   emit({ type: "start", model: chosen.id, provider: chosen.provider, skills: skillsUsed });
   const messages: ModelMessage[] = [...trimHistory(history).map((turn) => ({ role: turn.role, content: turn.content }) as ModelMessage), { role: "user", content: message }];
   let answer = "";
-  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site), site?.integrations.wordpress === "connected" && (!recommendations || /"kind":"(heading|content|internal_link|alt_text)"/.test(recommendations)), site?.applyMode === "guide"), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
+  const result = streamText({ model: chosen.model, instructions, messages, tools: buildTools(db, userId, message, emit, Boolean(recommendations), site?.integrations.github !== "not connected" && Boolean(site), site?.integrations.wordpress === "connected" && (!recommendations || /"kind":"(heading|content|internal_link|alt_text)"/.test(recommendations)), (site?.applyMode as string | undefined) === "guide"), stopWhen: isStepCount(MAX_STEPS), temperature: 0.2, maxOutputTokens: maxOutputTokens(), maxRetries: 4, abortSignal });
   for await (const part of result.fullStream) {
     const p = part as { type: string; text?: string; delta?: string; error?: unknown };
     if (p.type === "text-delta") { const chunk = p.text ?? p.delta ?? ""; answer += chunk; emit({ type: "text", text: chunk }); }

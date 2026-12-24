@@ -87,23 +87,24 @@ function detectCms(html: string, headers: Headers): CmsDetection | null {
   const generatorValue = (generator?.[1] ?? generator?.[2] ?? generator?.[3] ?? headers.get("x-generator") ?? "").trim();
   const evidence = (pattern: RegExp, fallback: string) => normalized.match(pattern)?.[0] || fallback;
   const matches: Array<[RegExp, string, string]> = [
-    [/wordpress|wp-content|wp-includes|wp-json/, "WordPress", "WordPress generator or wp-content/wp-includes markers"],
+    [/\/wp-content\/|\/wp-includes\/|\/wp-json\b|<meta[^>]+generator[^>]+wordpress/, "WordPress", "WordPress generator or wp-content/wp-includes markers"],
     [/cdn\.shopify\.com|shopifyanalytics|shopify\.theme/, "Shopify", "Shopify storefront assets or runtime markers"],
     [/wixstatic\.com|wix\.com\/wix-data|wix-viewer-model/, "Wix", "Wix runtime or static assets"],
     [/squarespace\.com|static1\.squarespace|squarespace-cdn/, "Squarespace", "Squarespace runtime or static assets"],
     [/drupalsettings|drupal\.js|\/sites\/default\/files\//, "Drupal", "Drupal settings or default public file path"],
-    [/joomla|\/media\/system\/js\//, "Joomla", "Joomla generator or system assets"],
+    [/\/media\/system\/js\/|<meta[^>]+generator[^>]+joomla/, "Joomla", "Joomla generator or system assets"],
     [/data-wf-page|webflow\.io|website-files\.com/, "Webflow", "Webflow page or hosted asset markers"],
-    [/magento|mage\/cookies|data-mage-init/, "Magento", "Magento runtime markers"],
-    [/bigcommerce|cdn11\.bigcommerce\.com|stencil-utils/, "BigCommerce", "BigCommerce storefront markers"],
+    [/mage\/cookies|data-mage-init|<meta[^>]+generator[^>]+magento/, "Magento", "Magento runtime markers"],
+    [/cdn11\.bigcommerce\.com|stencil-utils/, "BigCommerce", "BigCommerce storefront markers"],
   ];
   if (generatorValue) {
-    const direct = matches.find(([pattern]) => pattern.test(generatorValue.toLowerCase()));
+    const direct = matches.find(([pattern, name]) => generatorValue.toLowerCase().includes(name.toLowerCase()) || pattern.test(generatorValue.toLowerCase()));
     if (direct) return { name: direct[1], confidence: "high", evidence: `Generator: ${generatorValue.slice(0, 120)}` };
   }
   for (const [pattern, name, marker] of matches) {
     if (pattern.test(normalized)) return { name, confidence: "likely", evidence: evidence(pattern, marker) };
   }
+  if (/\/_next\/static\//.test(normalized)) return { name: "Next.js", confidence: "likely", evidence: "Next.js static assets (/_next/static/)" };
   if (headers.has("x-powered-by") && /next\.js/i.test(headers.get("x-powered-by") || "")) return { name: "Next.js", confidence: "likely", evidence: `X-Powered-By: ${headers.get("x-powered-by")}` };
   return null;
 }

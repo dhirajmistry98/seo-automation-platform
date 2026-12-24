@@ -81,6 +81,10 @@ const TOOL_LABEL: Record<string, string> = { get_seo_recommendations: "Read your
 const KIND_LABEL: Record<string, string> = { meta_title: "Page title", meta_description: "Meta description", canonical: "Canonical link", robots: "Robots rule", schema: "Structured data", alt_text: "Image alt text", redirect: "Redirect", content: "Page content", heading: "Heading", internal_link: "Internal link", robots_txt: "robots.txt", sitemap: "Sitemap" };
 
 /** Models often put <br> in table cells, which Markdown cannot express: keep a table row on one line and use a newline elsewhere. */
+/** Rule ids and tool names are internal: show a readable phrase instead, wherever the model still lets one through. */
+const humanize = (text: string) => text
+  .replace(/`?\b(?:metadata|technical|internal|headings|hreflang|content|schema|images|links|external)\.([a-z0-9_]+)\b`?/g, (_m, name: string) => name.replace(/_/g, " "))
+  .replace(/`?\b(?:get|list|read|find|propose|record|verify|run)_[a-z_]+\b`?/g, (m) => (/propose/.test(m) ? "a fix proposal" : /verify/.test(m) ? "a live check" : /recommend/.test(m) ? "the saved recommendations" : "a data check"));
 const stripEmoji = (text: string) => text.replace(/(?![©®™])[\p{Extended_Pictographic}\u{FE0F}\u{200D}]+ ?/gu, "");
 const cleanBreaks = (text: string) => text.split("\n").map((line) => line.replace(/<br\s*\/?>/gi, line.trimStart().startsWith("|") ? " · " : "\n")).join("\n");
 
@@ -89,7 +93,7 @@ function Markdown({ children }: { children: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
     a: ({ href, children: label }) => (href && /^https?:\/\//i.test(href) ? <a href={href} target="_blank" rel="noreferrer noopener">{label}</a> : <span>{label}</span>),
     table: ({ children: rows }) => <div className="ag-table-wrap"><table>{rows}</table></div>,
-  }}>{cleanBreaks(stripEmoji(children))}</ReactMarkdown>;
+  }}>{cleanBreaks(humanize(stripEmoji(children)))}</ReactMarkdown>;
 }
 
 const RULES_SHOWN = 6;
@@ -281,7 +285,7 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
       <div ref={end} />
     </div>
     <form className="ag-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      <textarea aria-label="Message" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={2} maxLength={4000} placeholder="Ask about your website…" />
+      <textarea aria-label="Message" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={2} maxLength={4000} placeholder="Ask about your website…" />{input.length > 3500 && <span className="ag-muted" role="status" style={{ fontSize: 12 }}>{input.length} / 4000 characters. Longer messages are not accepted.</span>}
       <div className="ag-composer-row">
         {config ? <label className="ag-model"><Cpu size={14} aria-hidden="true" /><select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}><option value="">Default ({config.defaultModel})</option>{config.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label> : <span />}
         <div className="ag-row" style={{ alignItems: "center" }}>{messages.length > 0 && <button type="button" className="ag-btn is-small" disabled={busy} onClick={() => setMessages([])}>New chat</button>}<small>Enter to send · Shift+Enter for a new line</small><button className="ag-btn is-primary" disabled={busy || !input.trim() || !domain}>{busy ? "Working…" : <>Send<ArrowUp size={15} aria-hidden="true" /></>}</button></div>
@@ -428,7 +432,7 @@ function Changes({ domain }: { domain: string }) {
     {items.map((p) => <div key={p.proposalId} className="workspace-card ag-card ag-change ag-stack">
       <header>{p.status === "proposed" && <input type="checkbox" className="ag-check" aria-label={`Select ${KIND_LABEL[p.kind] ?? "this"} change`} checked={!skipped.includes(p.proposalId)} onChange={() => toggleSelected(p.proposalId)} />}<h3>{KIND_LABEL[p.kind] ?? "Change"}</h3><span className={`ag-chip ${tone(p.status)}`}>{FIX_LABEL[p.status] ?? p.status}</span><span className="ag-chip">{p.method === "wordpress" ? "WordPress" : p.method === "script" ? "Script" : "Code"}</span>{p.verification ? <span className={`ag-chip ${p.verification.passed ? "is-ok" : "is-bad"}`}>{p.verification.passed ? "verified" : "check failed"}</span> : null}
         <button type="button" className="ag-btn is-small" onClick={() => view(p.proposalId)} style={{ marginLeft: "auto" }}>Preview</button></header>
-      <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>{p.rationale}</div>{p.failure && <div role="alert" className="ag-alert is-error">{p.failure}</div>}{p.pullRequestUrl && <a href={p.pullRequestUrl} target="_blank" rel="noreferrer" className="ag-chip is-accent" style={{ justifySelf: "start" }}>Pull request</a>}
+      {p.target?.url ? <div className="ag-muted"><code>{pathOf(p.target.url)}</code></div> : null}<div style={{ fontSize: 13.5, lineHeight: 1.6 }}>{p.rationale}</div>{p.failure && <div role="alert" className="ag-alert is-error">{p.failure}</div>}{p.pullRequestUrl && <a href={p.pullRequestUrl} target="_blank" rel="noreferrer" className="ag-chip is-accent" style={{ justifySelf: "start" }}>Pull request</a>}
       <div className="ag-actions">
         {p.status === "proposed" && <><button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "approve")}>Approve</button><button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "reject")}>Reject</button></>}
         {p.status === "approved" && (p.method === "wordpress" || p.method === "script") && <button type="button" className="ag-btn is-primary is-small" onClick={() => act(p.proposalId, "apply")}>{p.method === "script" ? "Apply with the script" : "Apply to WordPress"}</button>}
@@ -437,9 +441,10 @@ function Changes({ domain }: { domain: string }) {
         {p.status === "pr_open" && <span className="ag-muted">Pull request open. Merge it to publish; this page updates after the merge.</span>}
         {["applied", "verified"].includes(p.status) && (p.method === "wordpress" || p.method === "script") && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "rollback")}>Roll back</button>}
         {p.status === "failed" && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "approve")}>Approve again</button>}
+        {["approved", "failed"].includes(p.status) && <button type="button" className="ag-btn is-small" onClick={() => act(p.proposalId, "reject")}>Reject</button>}
       </div>
     </div>)}
-    {open && <div className="workspace-card ag-card">
+    {open && <div className="workspace-card ag-card" ref={(node) => { node?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }}>
       <h3>Preview: {KIND_LABEL[open.kind] ?? "Change"}</h3>{open.target?.url && <div className="ag-muted">{open.target.url}</div>}
       <div className="ag-compare">
         <div><h4>Before</h4><pre className="ag-pre">{show(open.before ?? "(not captured)")}</pre></div>
@@ -554,6 +559,65 @@ function ScriptCard({ domain, platformId, onChanged }: { domain: string; platfor
 }
 
 /** Where the user gives the agent access: WordPress for live edits, GitHub for pull requests. Tokens are only ever sent, never shown again. */
+type AutoFixState = { enabled: boolean; connections: { wordpress: boolean; github: boolean; script: boolean; canApply: boolean }; lastRun?: { note: string; applied: number; verified: number; pullRequests: number; model: string; finishedAt: string; heldForPerson: { url?: string; reason: string }[] } | null } | null;
+
+/** Turns on automatic fixing for this website: the agent proposes, applies and verifies fixes after each audit. */
+function AutoFixCard({ domain }: { domain: string }) {
+  const [state, setState] = useState<AutoFixState>(null);
+  const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  const load = useCallback(() => { if (domain) fetch(`/api/agent/autofix?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then(setState).catch(() => undefined); }, [domain]);
+  useEffect(() => { load(); }, [load]);
+  async function act(action: "enable" | "disable" | "run") {
+    setBusy(true); setErr(""); setMsg("");
+    const res = await post("/api/agent/autofix", { domain, action, acknowledged: agree }); const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setErr(d.error ?? "That did not work."); return; }
+    setMsg(action === "run" ? "Started. Results appear here in a minute or two." : action === "enable" ? "Auto-fix is on." : "Auto-fix is off.");
+    if (action !== "run") setState(d); else setTimeout(load, 20_000);
+  }
+  const last = state?.lastRun;
+  return <div className="workspace-card ag-card ag-stack">
+    <header><h3>Auto-fix</h3><span className={`ag-chip ${state?.enabled ? "is-ok" : ""}`}>{state ? (state.enabled ? "On" : "Off") : "Checking…"}</span></header>
+    <p className="ag-muted" style={{ margin: 0 }}>After each audit the agent reads your saved issues and your site (WordPress content or GitHub code), writes the fixes, applies them, and re-checks every live page. 10 pages per run, repeated until done. WordPress changes can be rolled back from Changes. Code changes open a pull request: nothing is merged for you. Changes that could remove pages from Google (noindex, a robots.txt that blocks everything, redirects off your site) always wait for you.</p>
+    {!state?.enabled && <>
+      {!state?.connections.canApply && <p className="ag-note" style={{ margin: 0 }}>Connect WordPress or GitHub below first, so there is a way to apply fixes.</p>}
+      <label className="ag-row" style={{ gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I allow SEO Studio to change this website automatically, and I understand the changes are listed under Changes.</span></label>
+      <div className="ag-actions"><button type="button" className="ag-btn is-primary" disabled={busy || !agree || !state?.connections.canApply} onClick={() => void act("enable")}>Turn on Auto-fix</button></div></>}
+    {state?.enabled && <div className="ag-actions"><button type="button" className="ag-btn is-primary is-small" disabled={busy} onClick={() => void act("run")}>Fix the next batch now</button><button type="button" className="ag-btn is-small" disabled={busy} onClick={() => void act("disable")}>Turn off</button></div>}
+    {last && <div className="ag-note" style={{ margin: 0 }}><strong>Last run:</strong> {last.note} <span className="ag-muted">Model {last.model}.</span>{last.heldForPerson?.length ? <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{last.heldForPerson.slice(0, 4).map((item, n) => <li key={n}>{item.url ? <code>{pathOf(item.url)}</code> : null} {item.reason}</li>)}</ul> : null}</div>}
+    {msg && <p role="status" className="ag-note" style={{ margin: 0 }}>{msg}</p>}
+    {err && <p role="alert" className="ag-alert is-error" style={{ margin: 0 }}>{err}</p>}
+  </div>;
+}
+
+const PLAYBOOK_TEMPLATE = `Business and audience: (who you serve, in one line)
+Voice: (for example plain, friendly, no hype)
+Always: (for example keep the brand name at the end of titles: "… | Acme")
+Never: (for example never change pricing pages or legal pages)
+Example title I like: Plumber in Leeds | 24-hour callout | Acme
+Example description I like: Burst pipe or blocked drain? Our Leeds plumbers arrive within the hour. Call now for a fixed quote.`;
+
+/** The owner's instructions: the agent follows them on every request for this website, in chat and in Auto-fix. */
+function PlaybookCard({ domain }: { domain: string }) {
+  const [text, setText] = useState(""); const [saved, setSaved] = useState(""); const [max, setMax] = useState(1500); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  useEffect(() => { if (domain) fetch(`/api/agent/playbook?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { setText(d.playbook ?? ""); setSaved(d.playbook ?? ""); setMax(d.max ?? 1500); } }).catch(() => undefined); }, [domain]);
+  async function save() {
+    setBusy(true); setErr(""); setMsg("");
+    const res = await post("/api/agent/playbook", { domain, playbook: text }); const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setErr(d.error ?? "Could not save."); return; }
+    setSaved(d.playbook); setMsg("Saved. The agent uses this from the next request.");
+  }
+  return <div className="workspace-card ag-card ag-stack">
+    <header><h3>Teach the agent</h3><span className="ag-chip">{text.length}/{max}</span></header>
+    <p className="ag-muted" style={{ margin: 0 }}>Write your rules once: who your customers are, your voice, what to always and never do, and one or two examples of a title and description you like. The agent reads this before every chat and every Auto-fix run for this website. It cannot be used to skip approval or the safety limits.</p>
+    <textarea className="ag-input" rows={8} maxLength={max} value={text} onChange={(e) => setText(e.target.value)} placeholder={PLAYBOOK_TEMPLATE} />
+    <div className="ag-actions"><button type="button" className="ag-btn is-primary is-small" disabled={busy || text === saved} onClick={() => void save()}>Save</button>{!text && <button type="button" className="ag-btn is-small" onClick={() => setText(PLAYBOOK_TEMPLATE)}>Start from a template</button>}</div>
+    {msg && <p role="status" className="ag-note" style={{ margin: 0 }}>{msg}</p>}
+    {err && <p role="alert" className="ag-alert is-error" style={{ margin: 0 }}>{err}</p>}
+  </div>;
+}
+
 function Connections({ domain }: { domain: string }) {
   const [state, setState] = useState<ConnState>(null);
   const [repo, setRepo] = useState(""); const [token, setToken] = useState(""); const [branch, setBranch] = useState("");
@@ -574,7 +638,9 @@ function Connections({ domain }: { domain: string }) {
     if (res.ok) { setNote("GitHub disconnected."); load(); } else setError("Could not disconnect.");
   }
   return <div className="ag-stack" style={{ gap: 14 }}>
-    <p className="ag-lead">Give the agent access once, and it can apply approved fixes itself. You still approve every change, and nothing is published without you.</p>
+    <p className="ag-lead">Give the agent access once, and it can read your site and apply fixes itself. Approve each change yourself, or turn on Auto-fix below and let it work through your issues.</p>
+    <AutoFixCard domain={domain} />
+    <PlaybookCard domain={domain} />
     <PlatformPicker domain={domain} state={state} onSaved={load} />
     <ScriptCard domain={domain} platformId={state?.platform} onChanged={load} />
     <div className="workspace-card ag-card ag-stack">

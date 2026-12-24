@@ -1,0 +1,43 @@
+name: Agent health
+
+# Runs the real AI agent against a seeded test database on a schedule, so a model, provider or prompt change that
+# breaks the agent is caught within a week instead of by a user. Needs the repository secret GROQ_API_KEY; without it the
+# live tests skip themselves and the job passes.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-health
+  cancel-in-progress: false
+
+jobs:
+  live-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AUTH_SECRET: ci-only-secret-not-for-deployment
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Note when the key is missing
+        if: env.GROQ_API_KEY == ''
+        run: echo "::notice::GROQ_API_KEY is not set, so the live agent tests will be skipped."
+
+      - name: Run the live agent scenarios
+        run: npx tsx --import ./tests/support/register-integration.mjs --test --test-force-exit tests/integration/agent-live.test.mjs tests/integration/agent-live-scenarios.test.mjs

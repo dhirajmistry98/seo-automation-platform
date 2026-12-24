@@ -64,6 +64,7 @@ jobs:
           }
           run_job /api/cron/scheduled-audits 10        # queues due weekly/monthly audits
           run_job /api/cron/crawl-jobs 6               # runs queued crawls (user crawls also start instantly)
+          run_job /api/cron/auto-fix 3                 # Auto-fix: next batch of fixes for sites that opted in
           run_job /api/cron/scheduled-pagespeed 10
           run_job /api/cron/scheduled-rank-tracking 10
           run_job /api/cron/search-history 20          # saves new Search Console days, once a day per site

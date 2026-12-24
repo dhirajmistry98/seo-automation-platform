@@ -12,6 +12,9 @@
     "build:plugins": "node scripts/build-plugins.mjs",
     "test:integration": "tsx --import ./tests/support/register-integration.mjs --test --test-force-exit tests/integration/*.test.mjs",
     "skills:build": "node scripts/build-builtin-skills.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:agent-live": "node --env-file=.env --import tsx --test tests/integration/agent-live.test.mjs tests/integration/agent-live-scenarios.test.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:routes && npm run test:integration",
     "test:e2e": "tsx --import ./tests/support/register-integration.mjs --test --test-force-exit --test-concurrency=1 tests/e2e/*.test.mjs"
   },
   "dependencies": {

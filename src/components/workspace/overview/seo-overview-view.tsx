@@ -36,7 +36,7 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
   return <article className="sx-card"><header><div><h3>{title}</h3>{hint && <small>{hint}</small>}</div>{action && <Link href={action.href}>{action.label}</Link>}</header>{children}</article>;
 }
 
-export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: string; o: SiteOverview & { positions: ReturnType<typeof positionSummary> }; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>>; canConnect: boolean }) {
+export function SeoOverviewView({ domain, o, trendData, canConnect, aiConnected = false }: { domain: string; o: SiteOverview & { positions: ReturnType<typeof positionSummary> }; trendData?: Awaited<ReturnType<typeof loadOverviewTrends>>; canConnect: boolean; aiConnected?: boolean }) {
   const s = o.scores, search = o.search, history = o.trends.search;
   const latestSearchDate = defaultReportRange(28, 3).endDate;
   const searchNeedsRefresh = !search || !history.length || isOld(search.fetchedAt) || !search.endDate || search.endDate < latestSearchDate;
@@ -69,7 +69,7 @@ export function SeoOverviewView({ domain, o, trendData, canConnect }: { domain: 
   const metricsOf = (device: "mobile" | "desktop") => Object.entries(o.speed.metrics?.[device] ?? {});
   const mcpUrl = `${(process.env.NEXT_PUBLIC_APP_URL ?? "https://seostudio.vercel.app").replace(/\/$/, "")}/api/mcp`;
   return <div className="sx">
-    <McpBanner url={mcpUrl} />
+    {aiConnected ? null : <McpBanner url={mcpUrl} />}
     {searchNeedsRefresh && <SearchConsoleAutoSync domain={domain} refreshing={Boolean(search)} refreshKey={latestSearchDate} canConnect={canConnect} />}
     <section className="sx-kpis" aria-label="Key metrics">
       <div className="sx-kpi"><span>Organic traffic</span><Link className="sx-big sx-big-link" href={searchHref}><b>{search ? fmt(search.clicks, 0) : "—"}</b>{signed(clicksTrend(history))}</Link>{clicksTrend(history) ? <small className="sx-trend-note">Change: last 14 days against the 14 before</small> : null}{search ? <><Row name="Organic keywords" value={search.keywords >= 250 ? "250+" : fmt(search.keywords, 0)} href={searchHref} /><MiniArea values={history.map((row) => row.clicks)} label="Clicks over time" /><p className="sx-hint">{updated(search.fetchedAt)}</p></> : <p className="sx-hint">Connect Search Console</p>}</div>

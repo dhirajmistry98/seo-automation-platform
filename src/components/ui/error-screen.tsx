@@ -20,7 +20,7 @@ export function ErrorScreen({ error, retry, homeHref, homeLabel }: ErrorScreenPr
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
         <button type="button" className="button-primary" onClick={() => retry()}>Try again</button>
         {/* A full page load clears whatever state caused the error. */}
-        <a className="button-secondary" style={{ border: "1px solid currentColor" }} href={homeHref}>{homeLabel}</a>
+        <a className="button-secondary error-home" href={homeHref}>{homeLabel}</a>
       </div>
     </main>
   );

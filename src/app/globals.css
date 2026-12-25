@@ -357,6 +357,9 @@ html,body { background:var(--brand-navy); color:var(--brand-cream); }
 .button-primary:hover { transform:translateY(-1px); border-color:var(--brand-coral); background:var(--brand-coral); box-shadow:none; }
 .button-secondary { border-color:var(--brand-navy); background:transparent; color:var(--brand-cream); }
 .button-secondary:hover { border-color:var(--brand-cream); background:var(--brand-navy); }
+/* The error screen follows the page theme, so this button takes the page's text colour instead of the dark-background one. */
+.button-secondary.error-home, .button-secondary.error-home:hover { border-color:currentColor; color:inherit; }
+.button-secondary.error-home:hover { background:color-mix(in srgb, currentColor 10%, transparent); }
 .button-light { border-radius:5px; color:var(--brand-navy); }
 .button-dark-outline { border-radius:5px; }
 .site-header-cta { min-height:38px; padding:0 16px !important; font-size:12px !important; }

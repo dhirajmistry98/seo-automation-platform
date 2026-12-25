@@ -14,3 +14,6 @@ coverage/
 
 # Reference copy of OpenSEO, not part of this app
 /open-seo/
+
+# private keys
+*.pem

@@ -2,6 +2,8 @@
  * The agent loop. It calls the same tools as external MCP clients (runTool), with one difference: the model can
  * never confirm a write or paid request. Those calls return an estimate and create an approval the user clicks.
  */
+import { findAccessibleWebsite } from "@/lib/organizations";
+import { platformById, platformForCms } from "./platforms";
 import { randomUUID } from "node:crypto";
 import { jsonSchema, isStepCount, streamText, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
 import type { Db } from "mongodb";
@@ -47,6 +49,20 @@ export function rejectedChanges(name: string, result: unknown, args: Json) {
 /** "approved", "yes apply it": approval is a button, not a chat message, so these never go to the model. */
 export const isApprovalIntent = (message: string) => /^\s*(i\s+)?(approved?|approve all|yes|yep|ok(ay)?|apply( it| them| all)?|go ahead|do it|confirm(ed)?)\W*$/i.test(message);
 
+export type ConnectMethod = "wordpress" | "github" | "script";
+/** "Show me the values, I will apply them myself" skips the connection question. */
+export const wantsManualSteps = (message: string) => /\b(myself|by hand|manually|values and steps)\b/i.test(message);
+
+/** Which connection fits this website: the platform the owner picked, else the one the latest audit recognised. */
+export async function connectionAdvice(db: Db, userId: string, domain: string) {
+  const { website } = await findAccessibleWebsite(db, userId, domain, "reports.read");
+  if (!website) return { platform: null, recommended: null };
+  const audit = await db.collection("seo_audits").findOne({ organizationId: website.organizationId, websiteDomain: domain, status: "completed" }, { sort: { completedAt: -1 }, projection: { detectedCms: 1 } });
+  const platform = platformById((website as { platform?: unknown }).platform) ?? platformForCms((audit?.detectedCms as { name?: string } | undefined)?.name);
+  const recommended: ConnectMethod | null = !platform ? null : platform.apply === "plugin" ? "wordpress" : platform.apply === "github" ? "github" : "script";
+  return { platform: platform?.label ?? null, recommended };
+}
+
 export type AgentEvent =
   | { type: "start"; model: string; provider: string; skills: string[] }
   | { type: "text"; text: string }
@@ -54,6 +70,7 @@ export type AgentEvent =
   | { type: "result"; name: string; ok: boolean; summary: string }
   | { type: "proposals"; items: ProposalCard[] }
   | { type: "rejected"; items: { url?: string; error: string }[] }
+  | { type: "connect"; platform: string | null; recommended: ConnectMethod | null }
   | { type: "approval"; id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string }
   | { type: "error"; message: string }
   | { type: "done" };
@@ -161,6 +178,16 @@ export async function runAgent({ db, userId, domain, message, history, model: re
     const text = `Nothing is waiting for your approval right now. ${n("approved") ? `${n("approved")} fix${n("approved") === 1 ? " is" : "es are"} already approved: open the Changes tab to apply ${n("approved") === 1 ? "it" : "them"}. ` : ""}${n("pr_open") ? `${n("pr_open")} pull request${n("pr_open") === 1 ? " is" : "s are"} open on GitHub waiting for you to merge. ` : ""}${n("applied") ? `${n("applied")} fix${n("applied") === 1 ? " is" : "es are"} already live. ` : ""}To get new fixes, ask me to resolve your open SEO issues. Approving is always done with the buttons in the Changes tab, never by typing.`;
     emit({ type: "start", model: "none", provider: "none", skills: [] });
     emit({ type: "text", text });
+    emit({ type: "done" });
+    return { answer: text, skills: [] as string[], model: "none" };
+  }
+  // Nothing can apply a fix yet: ask how to connect this website first, instead of writing fixes that go nowhere.
+  if (site && (site.applyMode as string | undefined) === "guide" && isFixIntent(message) && !wantsManualSteps(message)) {
+    const advice = await connectionAdvice(db, userId, site.domain);
+    const text = `To fix these for you, SEO Studio needs a way to change ${site.domain}. ${advice.platform ? `It looks like a **${advice.platform}** site. ` : ""}Choose how to connect below, then press **Resolve all issues** again. Nothing changes without your approval.`;
+    emit({ type: "start", model: "none", provider: "none", skills: [] });
+    emit({ type: "text", text });
+    emit({ type: "connect", ...advice });
     emit({ type: "done" });
     return { answer: text, skills: [] as string[], model: "none" };
   }

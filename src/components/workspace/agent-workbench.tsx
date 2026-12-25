@@ -9,7 +9,7 @@ import { ArrowUp, Bot, Cpu, FileSearch, FlaskConical, GitPullRequest, Globe, Lay
 type Site = { domain: string; name: string };
 type Approval = { id: string; tool: string; args: unknown; estimatedCostUsd?: number; note?: string; state?: "pending" | "running" | "done" | "error"; message?: string };
 type Card = { proposalId: string; kind: string; method: string; status: string; url?: string; before?: string; after?: string; rationale?: string; issueRuleId?: string; state?: "working" | "approved" | "applied" | "verified" | "pr" | "error"; message?: string; link?: string };
-type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean; proposals?: Card[]; rejected?: { url?: string; error: string }[] };
+type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; approvals?: Approval[]; skills?: string[]; failed?: boolean; proposals?: Card[]; connect?: { platform: string | null; recommended: string | null }; rejected?: { url?: string; error: string }[] };
 type Skill = { name: string; description: string; origin: "builtin" | "user"; enabled: boolean; license?: string; scripts: string[] };
 type Proposal = { proposalId: string; kind: string; method: string; status: string; issueRuleId?: string; rationale: string; target?: { url?: string; postId?: number }; before?: unknown; after?: unknown; instructions?: string; codeVia?: string; pullRequestUrl?: string; failure?: string; verification?: { passed: boolean } };
 type RuleRow = { ruleId: string; title: string; severity: string; pages: number };
@@ -156,6 +156,36 @@ function ProposalBatch({ cards, busy, note, githubConnected, onConnect, onApply,
   </div>;
 }
 
+const CONNECT_CHOICES = [
+  { id: "github", title: "Code on GitHub", who: "Next.js, React, static HTML or any other code", how: "The agent edits your files on a new branch and opens a pull request. It goes live when you merge.", button: "Connect GitHub" },
+  { id: "wordpress", title: "WordPress", who: "WordPress and WooCommerce sites", how: "Install the SEO Studio plugin. Approved fixes are applied to your pages and can be rolled back.", button: "Set up WordPress" },
+  { id: "script", title: "SEO Studio script", who: "Shopify, Wix, Webflow, Squarespace or any other site", how: "Paste one line into your site. Titles, descriptions, schema and image alt text are applied through it.", button: "Get the script" },
+];
+
+/** Shown when a fix is asked for and nothing can apply it yet: the option that fits this website comes first. */
+function ConnectChoices({ domain, recommended, busy, onConnect, onManual }: { domain: string; recommended: string | null; busy: boolean; onConnect: () => void; onManual: () => void }) {
+  const [opening, setOpening] = useState(false);
+  async function connect(id: string) {
+    if (id === "github") {
+      setOpening(true);
+      // With the GitHub App set up this goes straight to GitHub; otherwise the Connections tab offers the access token.
+      const res = await post("/api/agent/github/app/start", { domain }).catch(() => null); const data = res?.ok ? await res.json().catch(() => ({})) : {};
+      if (typeof data.url === "string" && data.url.startsWith("https://github.com/")) { window.location.assign(data.url); return; }
+      setOpening(false);
+    }
+    onConnect();
+  }
+  const choices = [...CONNECT_CHOICES].sort((a, b) => Number(b.id === recommended) - Number(a.id === recommended));
+  return <div className="ag-connect">
+    {choices.map((choice) => <div key={choice.id} className={`workspace-card ag-card ag-stack${choice.id === recommended ? " is-recommended" : ""}`}>
+      <header><h3>{choice.title}</h3>{choice.id === recommended && <span className="ag-chip is-accent">Recommended for your site</span>}</header>
+      <p className="ag-muted" style={{ margin: 0 }}>{choice.who}. {choice.how}</p>
+      <div className="ag-actions"><button type="button" className={`ag-btn is-small${choice.id === recommended ? " is-primary" : ""}`} disabled={opening} onClick={() => void connect(choice.id)}>{choice.button}</button></div>
+    </div>)}
+    <button type="button" className="ag-btn is-small" style={{ justifySelf: "start" }} disabled={busy} onClick={onManual}>No connection: just show me the fixes to apply myself</button>
+  </div>;
+}
+
 function Chat({ scope, domain, config, openChanges, openConnections, initialPrompt = "" }: { scope: string; domain: string; config: Config | null; openChanges: () => void; openConnections: () => void; initialPrompt?: string }) {
   const [githubConnected, setGithubConnected] = useState(false);
   useEffect(() => { if (domain) fetch(`/api/agent/github?domain=${encodeURIComponent(domain)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setGithubConnected(Boolean(d?.github?.connected))).catch(() => undefined); }, [domain]);
@@ -201,6 +231,7 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
           else if (ev.type === "text") update((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "tool") update((m) => ({ ...m, tools: [...(m.tools ?? []), ev.name] }));
           else if (ev.type === "proposals") update((m) => ({ ...m, proposals: [...(m.proposals ?? []), ...(ev.items as Card[]).filter((item) => !m.proposals?.some((have) => have.proposalId === item.proposalId))] }));
+          else if (ev.type === "connect") update((m) => ({ ...m, connect: { platform: ev.platform as string | null, recommended: ev.recommended as string | null } }));
           else if (ev.type === "rejected") update((m) => ({ ...m, rejected: [...(m.rejected ?? []), ...(ev.items as { url?: string; error: string }[])] }));
           else if (ev.type === "approval") update((m) => ({ ...m, approvals: [...(m.approvals ?? []), { ...ev, state: "pending" }] }));
           else if (ev.type === "error") update((m) => ({ ...m, failed: true, content: `${m.content}\n${ev.message}`.trim() }));
@@ -267,6 +298,7 @@ function Chat({ scope, domain, config, openChanges, openConnections, initialProm
             {FOLLOW_UPS.map(({ icon: Icon, label, prompt }) => <button key={label} type="button" className="ag-btn is-small" disabled={!domain} onClick={() => void send(prompt)}><Icon size={14} aria-hidden="true" />{label}</button>)}
           </div>}
           {m.proposals?.length ? <ProposalBatch cards={m.proposals} busy={busy} note={reaudit} githubConnected={githubConnected} onConnect={openConnections} onApply={(ids) => void applyLive(i, ids)} onApprove={(ids) => void approveOnly(i, ids)} onReaudit={() => void startReaudit()} onOpenChanges={openChanges} /> : null}
+          {m.connect ? <ConnectChoices domain={domain} recommended={m.connect.recommended} busy={busy} onConnect={openConnections} onManual={() => void send("Resolve all my open SEO issues. I will apply them myself: give me the values and steps.")} /> : null}
           {m.rejected?.length ? <div className="ag-alert is-error ag-stack" role="alert"><strong>{m.rejected.length} fix{m.rejected.length === 1 ? "" : "es"} could not be recorded</strong>
             <ul style={{ margin: 0, paddingLeft: 18 }}>{m.rejected.slice(0, 6).map((item, n) => <li key={n}>{item.url ? <code>{pathOf(item.url)}</code> : null} {item.error}</li>)}</ul>
             {m.rejected.some((item) => /connect|synced|plugin|GitHub/i.test(item.error)) && <div className="ag-actions" style={{ marginTop: 0 }}><button type="button" className="ag-btn is-primary is-small" onClick={openConnections}><Plug size={14} aria-hidden="true" />Open Connections</button></div>}

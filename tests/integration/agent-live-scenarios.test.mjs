@@ -54,7 +54,7 @@ test("script installed: fixes use method script, the only method that works on t
 test("Shopify with nothing connected: no proposals, exact values and the platform's steps instead", { skip: !live, timeout: 240_000 }, async () => {
   await seedSite(env.db, { wordpress: false });
   await env.db.collection("websites").updateOne({ domain: "example.com" }, { $set: { platform: "shopify" } });
-  const { out, events, proposals, tools } = await ask("Resolve all my open SEO issues");
+  const { out, events, proposals, tools } = await ask("Resolve all my open SEO issues. I will apply them myself: give me the values and steps.");
   clean(events, out);
   assert.equal(proposals.length, 0, "SEO Studio cannot edit this site, so nothing may be proposed");
   assert.equal(tools.includes("propose_changes"), false);

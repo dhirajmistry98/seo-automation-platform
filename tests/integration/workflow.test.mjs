@@ -636,3 +636,19 @@ test("proposals: code edits must match the live page, show a real before and aft
     assert.match(JSON.stringify(second), /already has a meta title fix/);
   } finally { proposalIO.fetchPage = original; }
 });
+
+test("agent: resolving issues with nothing connected asks how to connect, recommending what fits the website, without a model call", async () => {
+  await env.db.collection("websites").updateOne({ domain: "example.com" }, { $unset: { pluginTokenEncrypted: "", pluginConnectedAt: "" }, $set: { platform: "shopify" } });
+  const ask = async (platform) => {
+    if (platform !== undefined) await env.db.collection("websites").updateOne({ domain: "example.com" }, { $set: { platform } });
+    const events = [];
+    const out = await runAgent({ db: env.db, userId: "user-1", domain: "example.com", message: "Resolve all my open SEO issues", history: [], emit: (event) => events.push(event) });
+    return { out, connect: events.find((event) => event.type === "connect") };
+  };
+  const shopify = await ask();
+  assert.equal(shopify.out.model, "none");
+  assert.deepEqual({ platform: shopify.connect.platform, recommended: shopify.connect.recommended }, { platform: "Shopify", recommended: "script" });
+  assert.equal((await ask("wordpress")).connect.recommended, "wordpress");
+  assert.equal((await ask("nextjs")).connect.recommended, "github");
+  assert.equal(await env.db.collection("agent_change_proposals").countDocuments(), 0);
+});

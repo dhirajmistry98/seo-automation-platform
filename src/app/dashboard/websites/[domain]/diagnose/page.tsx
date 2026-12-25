@@ -57,7 +57,7 @@ export default async function DiagnosePage({ params }: { params: Promise<{ domai
       .find({ organizationId: website.organizationId, websiteDomain: domain })
       .sort({ retrievedAt: -1 })
       .limit(10)
-      .project({ score: 1, strategy: 1, url: 1, retrievedAt: 1 })
+      .project({ categories: 1, strategy: 1, url: 1, retrievedAt: 1 })
       .toArray(),
     db.collection("seo_issues")
       .find({
@@ -137,14 +137,18 @@ export default async function DiagnosePage({ params }: { params: Promise<{ domai
   }
 
   // GSC impression drops week-over-week
-  for (let i = 1; i < gscWeeks.length; i++) {
-    const prev = gscWeeks[i - 1].impressions;
-    const curr = gscWeeks[i].impressions;
+  // Search Console lags about three days, so a week counts only once all seven of its days can be in.
+  const lastFinalDay = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+  const fullWeek = (start: string) => start >= startDate && new Date(Date.parse(`${start}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10) <= lastFinalDay;
+  const fullWeeks = gscWeeks.filter((week) => fullWeek(week.weekStart));
+  for (let i = 1; i < fullWeeks.length; i++) {
+    const prev = fullWeeks[i - 1].impressions;
+    const curr = fullWeeks[i].impressions;
     if (prev > 50 && curr < prev * 0.75) {
       const pct = Math.round((1 - curr / prev) * 100);
       findings.push({
         kind: "drop",
-        title: `Traffic dropped ${pct}% week of ${gscWeeks[i].weekStart}`,
+        title: `Search impressions dropped ${pct}% week of ${fullWeeks[i].weekStart}`,
         detail: `Impressions fell from ${prev.toLocaleString()} to ${curr.toLocaleString()} compared to the prior week.`,
       });
     }
@@ -247,7 +251,8 @@ export default async function DiagnosePage({ params }: { params: Promise<{ domai
                   <h3>PageSpeed history</h3>
                   <div className="diagnose-timeline">
                     {pagespeedResults.map((result) => {
-                      const score = Math.round(Number(result.score ?? 0) * 100);
+                      const saved = (result.categories as { performance?: unknown } | undefined)?.performance;
+                      const score = typeof saved === "number" ? saved : 0;
                       return (
                         <div key={String(result._id)} className="diagnose-row">
                           <span className="diagnose-date">{fmtDate(result.retrievedAt)} · {String(result.strategy ?? "")}</span>
@@ -256,7 +261,7 @@ export default async function DiagnosePage({ params }: { params: Promise<{ domai
                               <div className={`diagnose-score-fill ${scoreClass(score)}`} style={{ width: `${score}%` }} />
                             </div>
                           </div>
-                          <span className="diagnose-score-num">{score}</span>
+                          <span className="diagnose-score-num">{typeof saved === "number" ? score : "—"}</span>
                         </div>
                       );
                     })}

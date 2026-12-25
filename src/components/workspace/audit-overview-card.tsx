@@ -1,3 +1,4 @@
+import { LocalTime, LocalTimeOption } from "./local-time";
 import Link from "next/link";
 import { LineChart, RingScore } from "@/components/workspace/charts";
 import type { loadAuditOverview } from "@/lib/seo/audit-overview-data";
@@ -8,7 +9,6 @@ import { PagesToImprove } from "@/components/workspace/pages-to-improve";
 type Data = NonNullable<Awaited<ReturnType<typeof loadAuditOverview>>>;
 
 const tone = (value: number | null) => (value === null ? "none" : value >= 80 ? "good" : value >= 50 ? "ok" : "bad");
-const when = (value: Date | null) => (value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(value) : "—");
 function Delta({ value }: { value: number | null }) {
   if (value === null || value === 0) return <small className="aud-delta">{value === 0 ? "no change" : "no earlier result to compare"}</small>;
   return <small className={`aud-delta ${value < 0 ? "is-better" : "is-worse"}`}>{value > 0 ? "+" : ""}{value} since last crawl</small>;
@@ -70,11 +70,11 @@ export function AuditOverviewCard({ domain, data, severity }: { domain: string; 
       <a href="#audit-overview">Overview</a><a href="#audit-issues">Issues</a><a href="#audit-crawled-pages">Crawled Pages</a><a href="#audit-statistics">Statistics</a><a href="#audit-compare">Compare Crawls</a><a href="#audit-progress">Progress</a>
     </nav>
     <header className="aud-head"><div><p className="workspace-eyebrow"><span /> SITE AUDIT</p><h2>{domain}</h2></div>
-      <p>Saved crawl from {when(data.completedAt)} · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}. <a href="#audit-progress">Run audit again to check the live site.</a></p></header>
+      <p>Saved crawl from <LocalTime value={data.completedAt ? new Date(data.completedAt).toISOString() : null} /> · {data.pageCount} page{data.pageCount === 1 ? "" : "s"} crawled{data.pagesSampled < data.pageCount ? ` (showing the first ${data.pagesSampled})` : ""}. <a href="#audit-progress">Run audit again to check the live site.</a></p></header>
 
     {data.audits.length > 1 && <form className="gin-filters" method="get">
       <input type="hidden" name="site" value={domain} />
-      <label>Crawl date<select name="audit" defaultValue={data.auditId} key={data.auditId}>{data.audits.map((item) => <option key={item.auditId} value={item.auditId}>{when(item.completedAt)}</option>)}</select></label>
+      <label>Crawl date<select name="audit" defaultValue={data.auditId} key={data.auditId}>{data.audits.map((item) => <LocalTimeOption key={item.auditId} value={item.auditId} time={item.completedAt ? new Date(item.completedAt).toISOString() : null} />)}</select></label>
       <button type="submit">Show</button>
     </form>}
 
@@ -83,6 +83,7 @@ export function AuditOverviewCard({ domain, data, severity }: { domain: string; 
         <h3>Site health</h3>
         <div className={`aud-gauge tone-${tone(data.score)}`} style={{ "--p": data.score } as React.CSSProperties} role="img" aria-label={`Site health ${data.score} out of 100`}><div><strong>{data.score}%</strong></div></div>
         {data.cleanPages !== null && <small>{data.cleanPages} of {data.pageCount} pages have no errors or warnings</small>}
+        <small>Totals count every occurrence. The open issues list groups repeats on a page into one entry.</small>
         <small>{data.previousScore === null ? "No earlier result to compare" : `${data.score - data.previousScore >= 0 ? "+" : ""}${data.score - data.previousScore} since last crawl`}</small>
       </article>
       <div className="aud-tiles">
@@ -160,7 +161,7 @@ export function AuditOverviewCard({ domain, data, severity }: { domain: string; 
     <article className="aud-card aud-compare" id="audit-compare">
       <h3>Compare Crawls</h3>
       {deltas ? <>
-        <p className="aud-sub">Latest crawl: {when(data.completedAt)} · Previous crawl: {when(data.previousCompletedAt)}</p>
+        <p className="aud-sub">Latest crawl: <LocalTime value={data.completedAt ? new Date(data.completedAt).toISOString() : null} /> · Previous crawl: <LocalTime value={data.previousCompletedAt ? new Date(data.previousCompletedAt).toISOString() : null} /></p>
         <div className="aud-table-wrap"><table className="aud-table"><thead><tr><th>Metric</th><th>Previous</th><th>Latest</th><th>Change</th></tr></thead><tbody>
           {compareRows.map((row) => {
             const improved = row.change !== null && (row.higherIsBetter ? row.change >= 0 : row.change <= 0);
@@ -173,7 +174,7 @@ export function AuditOverviewCard({ domain, data, severity }: { domain: string; 
 
     <article className="aud-card gin" id="audit-pages-to-improve">
       <h3>Pages to improve</h3>
-      <p className="aud-sub">Crawled {when(data.completedAt)}. Select a page to see each issue and how to fix it.</p>
+      <p className="aud-sub">Crawled <LocalTime value={data.completedAt ? new Date(data.completedAt).toISOString() : null} />. Select a page to see each issue and how to fix it.</p>
       <PagesToImprove domain={domain} auditId={data.auditId} pages={data.pagesToImprove} />
     </article>
 

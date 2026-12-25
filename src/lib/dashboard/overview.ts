@@ -14,7 +14,7 @@ export type StoredAiRun = MentionRun & { createdAt: Date | string };
 export function metric(value: number) { return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(value); }
 export function reportTime(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? "Time unavailable" : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return Number.isNaN(date.getTime()) ? "Time unavailable" : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC", timeZoneName: "short" }).format(date);
 }
 export function reportDateTime(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);

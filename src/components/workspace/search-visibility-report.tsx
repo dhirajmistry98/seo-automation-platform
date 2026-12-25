@@ -24,7 +24,7 @@ function fixPrompt(report: VisibilitySnapshot) {
   return `Improve my GEO, AEO and LLMO readiness (GEO ${report.scores.geo}, AEO ${report.scores.aeo}, LLMO ${report.scores.llmo}). Weakest signals: ${weak.join("; ")}. Propose specific fixes for me to approve.`.slice(0, 580);
 }
 
-export function SearchVisibilityReportCard({ domain, initialReports, hasCrawl, canRun }: { domain: string; initialReports: VisibilitySnapshot[]; hasCrawl: boolean; canRun: boolean }) {
+export function SearchVisibilityReportCard({ domain, initialReports, hasCrawl, latestAuditId, canRun }: { domain: string; initialReports: VisibilitySnapshot[]; hasCrawl: boolean; latestAuditId: string | null; canRun: boolean }) {
   const [reports, setReports] = useState(initialReports);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -55,6 +55,7 @@ export function SearchVisibilityReportCard({ domain, initialReports, hasCrawl, c
       <div className="workspace-section-heading"><div><p className="workspace-eyebrow">FIRST-PARTY CRAWL SIGNALS</p><h2 id="visibility-report-title">Search experience readiness</h2><p>Scores summarize page-level signals from your most recent crawl. They are not search rankings or measurements of AI citations.</p></div>
         {canRun && <button type="button" className="visibility-run-button" onClick={analyze} disabled={busy || !hasCrawl}>{busy ? <LoaderCircle size={15} className="research-spinner" /> : <RefreshCw size={15} />}{busy ? "Analyzing…" : latest ? "Analyze latest crawl" : "Run analysis"}</button>}
       </div>
+      {latest && latestAuditId && latest.sourceAuditId !== latestAuditId ? <p className="visibility-stale" role="status"><strong>These scores are from an older crawl ({latest.pageCount} pages).</strong> Run the analysis again to use your latest audit.</p> : null}
       {!hasCrawl ? <div className="visibility-empty"><ScanSearch size={19} /><div><strong>Run a website crawl first</strong><p>GEO, AEO and LLMO signals are calculated from pages you have verified and crawled. No example data is shown.</p><Link href="/dashboard/tools">Open SEO tools</Link></div></div> : latest ? <>
         <div className="visibility-score-grid">
           {dimensions.map(({ key, label, title, description }) => {

@@ -3,6 +3,7 @@
  * and Business Profile posts. Each call uses the website's own connected Google account.
  * The caller must check that the user may read this website before calling.
  */
+import { sortByTraffic } from "@/lib/seo/top-queries";
 import type { Db } from "mongodb";
 import { getGoogleAccessToken } from "@/lib/integrations/google";
 import { defaultReportRange, isValidReportDate, previousReportRange, reportRangeIsValid } from "@/lib/integrations/google-reports";
@@ -44,14 +45,17 @@ export async function searchConsolePerformance(db: Db, site: LiveSite, args: Rec
     ...(["DESKTOP", "MOBILE", "TABLET"].includes(text(args.device, 10).toUpperCase()) ? [{ dimension: "device", operator: "equals", expression: text(args.device, 10).toUpperCase() }] : []),
   ];
   const rowLimit = limitOf(args.limit, 100, 1000);
+  const sortBy = args.sortBy === "impressions" ? "impressions" : "clicks";
   const endpoint = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
   const query = (period: Period, dims: string[], limit: number) => google<{ rows?: SearchRow[] }>(endpoint, token, { ...period, dataState: "final", rowLimit: limit, ...(dims.length ? { dimensions: dims } : {}), ...(filters.length ? { dimensionFilterGroups: [{ filters }] } : {}) }).then((data) => data.rows ?? []);
-  const [now, before, rows] = await Promise.all([query(range, [], 1), query(previous, [], 1), query(range, dimensions, rowLimit)]);
+  const [now, before, rows] = await Promise.all([query(range, [], 1), query(previous, [], 1), query(range, dimensions, 1000)]);
+  // Rank before cutting, so "top N" is right. A date series stays in date order.
+  const ranked = (dimensions[0] === "date" ? rows : sortByTraffic(rows, sortBy)).slice(0, rowLimit);
   const totals = (row?: SearchRow) => (row ? { clicks: row.clicks ?? 0, impressions: row.impressions ?? 0, ctrPercent: round((row.ctr ?? 0) * 100, 2), position: round(row.position ?? 0) } : null);
   return {
     domain: site.domain, source: "Google Search Console", property, period: range, previousPeriod: previous, dimensions, filters,
-    totals: totals(now[0]), previousTotals: totals(before[0]), rowCount: rows.length,
-    rows: rows.map((row) => ({ ...Object.fromEntries(dimensions.map((name, index) => [name, row.keys?.[index] ?? ""])), clicks: row.clicks ?? 0, impressions: row.impressions ?? 0, ctrPercent: round((row.ctr ?? 0) * 100, 2), position: round(row.position ?? 0) })),
+    totals: totals(now[0]), previousTotals: totals(before[0]), rowCount: ranked.length, sortedBy: dimensions[0] === "date" ? "date" : sortBy,
+    rows: ranked.map((row) => ({ ...Object.fromEntries(dimensions.map((name, index) => [name, row.keys?.[index] ?? ""])), clicks: row.clicks ?? 0, impressions: row.impressions ?? 0, ctrPercent: round((row.ctr ?? 0) * 100, 2), position: round(row.position ?? 0) })),
     note: "Search Console data is delayed by about three days and hides some rare queries for privacy.",
   };
 }

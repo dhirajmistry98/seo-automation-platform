@@ -15,7 +15,7 @@ import { createProposal, getProposal, getProposalDoc, listProposals, pageKey, po
 import { verifyLivePage, hostMatches } from "./verify";
 import { verifyScriptPage } from "./verify-script";
 import { wordpressReady, wpRequest } from "./wordpress";
-import { applyModeFor, platformById, platformSteps } from "./platforms";
+import { applyModeFor, platformById, platformForCms, platformSteps } from "./platforms";
 import { scriptCan } from "./snippet";
 import { excerpt, findRepoFiles, getConnection, readRepoFile, GithubError } from "./github";
 import { resolutionStatus } from "./resolution";
@@ -123,10 +123,12 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
       // Look at up to 40 open pages per group and show the ones that exist in the WordPress sync first: those can be fixed live.
       const posts = wordpress ? await postsByUrl(db, site, sorted.flatMap((group) => (todo.get(group.ruleId) ?? []).slice(0, 40))) : new Map();
       // A site SEO Studio cannot edit (Shopify, Wix, Squarespace...): the agent gives the new values and this platform's click path instead of proposing changes.
-      const platform = platformById((site as { platform?: unknown }).platform);
+      // The platform the user picked, else the one the latest audit recognised, so the steps fit the actual site.
+      const lastAudit = (site as { platform?: unknown }).platform ? null : await db.collection("seo_audits").findOne({ organizationId: site.organizationId, websiteDomain: site.domain, status: "completed" }, { sort: { completedAt: -1 }, projection: { detectedCms: 1 } });
+      const platform = platformById((site as { platform?: unknown }).platform) ?? platformForCms((lastAudit?.detectedCms as { name?: string } | undefined)?.name);
       const mode = applyModeFor(platform, { wordpress, github: Boolean(await getConnection(db, site)), script: Boolean(site.snippetInstalledAt) });
       const guideMode = mode === "guide" || mode === "unknown", scriptMode = mode === "script";
-      let budget = 10; // propose_changes takes at most 10 fixes, so never hand the model more pages than it can record.
+      let budget = guideMode ? 5 : 10; // guide replies spell out every value, so fewer pages keep the answer whole. propose_changes takes at most 10 fixes, so never hand the model more pages than it can record.
       const compact = sorted.map((group) => {
         const guide = guideFor(group.ruleId);
         const postLevel = Boolean(guide.kind && (guide.kind in metaKey || ["schema", "content", "heading", "internal_link", "alt_text"].includes(guide.kind)));
@@ -143,7 +145,7 @@ export async function runAgentTool(ctx: ToolContext, name: string, args: Record<
         return { ruleId: group.ruleId, title: group.title, severity: group.severity, pages: group.urls.length, stillToDo: pending.length, kind: guide.kind ?? null, method, fix: (guideMode || (scriptMode && !scriptCan(guide.kind)) ? platformSteps(platform, guide.kind) : wordpress || scriptMode ? guide.wordpress : guide.code).slice(0, guideMode || scriptMode ? 260 : 120), examples };
       });
       const remaining = compact.reduce((sum, group) => sum + Math.max(0, group.stillToDo - group.examples.length), 0);
-      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact, ...(scriptMode ? { applyMode: "script", scriptNote: "The SEO Studio script is installed. For groups marked script, call propose_changes with method script and target.url (alt text: after {src, alt}). Groups marked guide cannot be applied by SEO Studio: give the exact new value and the steps in fix." } : {}), ...(guideMode ? { applyMode: "guide", platform: platform?.label ?? "your platform", guideNote: "SEO Studio cannot edit this site. Do not call propose_changes. For each page give the exact new value and the steps in fix." + (mode === "unknown" ? " Nothing is connected yet: end by saying the user can connect WordPress or GitHub, or install the SEO Studio script, in Connections to have fixes applied after approval." : "") } : {}), ...(remaining > 0 ? { moreAfterThisBatch: remaining, note: `This batch covers up to 10 pages. ${remaining} more pages still need a fix: tell the user to ask "resolve more issues" after approving this batch.` } : {}) };
+      return { domain: site.domain, totalOpenIssues: issues.length, groups: groups.size, recommendedMethod: wordpress ? "wordpress" : "code", recommendations: compact, ...(scriptMode ? { applyMode: "script", scriptNote: "The SEO Studio script is installed. For groups marked script, call propose_changes with method script and target.url (alt text: after {src, alt}). Groups marked guide cannot be applied by SEO Studio: give the exact new value and the steps in fix." } : {}), ...(guideMode ? { applyMode: "guide", platform: platform?.label ?? "your platform", guideNote: "SEO Studio cannot edit this site. Do not call propose_changes. For each page give the exact new value and the steps in fix." + (mode === "unknown" ? " Nothing is connected yet: end by saying the user can connect WordPress or GitHub, or install the SEO Studio script, in Connections to have fixes applied after approval." : "") } : {}), ...(remaining > 0 ? { moreAfterThisBatch: remaining, note: `This batch covers up to ${guideMode ? 5 : 10} pages. ${remaining} more pages still need a fix: tell the user to ask "resolve more issues" after approving this batch.` } : {}) };
     }
     const items = sorted.map((group) => {
       const guide = guideFor(group.ruleId);

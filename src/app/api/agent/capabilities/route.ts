@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     g.db.collection("seo_issues").aggregate([{ $match: { ...scope, status: "open" } }, { $group: { _id: "$ruleId", pages: { $sum: 1 }, title: { $first: "$title" } } }, { $limit: 200 }]).toArray(),
     g.db.collection("seo_keyword_lists").countDocuments(scope),
     g.db.collection("wordpress_content").countDocuments({ ...scope, status: "publish" }),
-    g.db.collection("seo_pages").countDocuments(scope),
+    g.db.collection("seo_audits").findOne({ ...scope, status: "completed" }, { sort: { completedAt: -1 }, projection: { auditId: 1 } }).then((audit) => (audit ? g.db.collection("seo_pages").countDocuments({ ...scope, auditId: audit.auditId }) : 0)),
   ]);
   const fixable = rules.filter((rule) => guideFor(String(rule._id)).kind);
   const manual = rules.filter((rule) => !guideFor(String(rule._id)).kind);

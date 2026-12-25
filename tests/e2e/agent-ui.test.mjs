@@ -217,7 +217,7 @@ test("changes and site-tests tabs render for the selected website", async () => 
   await page.getByRole("button", { name: "Site tests", exact: true }).click();
   await page.getByText(/responsive|accessibility|regression/i).first().waitFor({ timeout: 30_000 });
   // no worker here: users see a plain notice and a disabled button, never an environment variable or a docs path
-  await page.getByText("Browser tests are temporarily unavailable. Please try again later.").waitFor();
+  await page.getByText("Browser tests are not set up on this server yet, so they cannot run.").waitFor();
   assert.ok(await page.getByRole("button", { name: "Run tests" }).isDisabled());
   for (const tab of ["Agent", "Skills", "Changes", "Site tests"]) {
     await page.getByRole("button", { name: tab, exact: true }).click();

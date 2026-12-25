@@ -28,7 +28,7 @@ export async function loadSiteOverview(db: Db, site: Site) {
     safe(loadKeywordStrategy(db, site), null),
     safe(db.collection("seo_authority_scores").find(scope).sort({ calculatedAt: -1 }).limit(1).project({ score: 1, calculatedAt: 1 }).toArray(), []),
     safe(db.collection("seo_research_reports").find({ ...(scope as object), kind: "import_backlinks", targetDomain: domain } as never).sort({ fetchedAt: -1 }).limit(1).project({ provider: 1, observedDate: 1, fetchedAt: 1, result: 1 }).toArray(), []),
-    safe(db.collection("seo_search_insights_reports").find(scope).sort({ generatedAt: -1 }).limit(1).project({ report: 1, generatedAt: 1 }).toArray(), []),
+    safe(db.collection("seo_search_insights_reports").find({ ...(scope as object), filterKey: /:all:all$/ } as never).sort({ generatedAt: -1 }).limit(1).project({ report: 1, generatedAt: 1 }).toArray(), []),
   ]);
 
 

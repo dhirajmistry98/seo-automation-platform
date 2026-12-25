@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     const cmsGroups = cmsCandidates.reduce((groups, item) => groups.set(item.name, [...(groups.get(item.name) ?? []), item]), new Map<string, typeof cmsCandidates>());
     const detectedCms = [...cmsGroups.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[1][0] ?? null;
     const summary = { auditId, status: "completed", score: scoreDetails.score, cleanPages: scoreDetails.cleanPages, affectedPages: scoreDetails.affectedPages, components: scoreDetails.components, confidence: scoreDetails.confidence, confidenceNote: scoreDetails.confidenceNote, pageCount: pages.length, issueCounts, skippedByRobots, failedPages, detectedCms, startedAt, completedAt, scoreVersion: SCORE_VERSION, source: "scheduled_first_party_crawler" };
-    await db.collection("seo_audits").insertOne({ ...summary, ownerId, organizationId: site.organizationId, websiteDomain: site.domain });
+    await db.collection("seo_audits").insertOne({ ...summary, createdAt: summary.completedAt, ownerId, organizationId: site.organizationId, websiteDomain: site.domain });
     await db.collection("seo_pages").insertMany(pages.map((page) => ({ ...page, ownerId, organizationId: site.organizationId, websiteDomain: site.domain, auditId, crawledAt: completedAt })));
     const findings = pages.flatMap((page) => page.issues.map((item) => ({ ...item, ownerId, organizationId: site.organizationId, websiteDomain: site.domain, auditId, pageUrl: page.url })));
     const newlyCritical: Array<{ title: string; pageUrl: string }> = [];

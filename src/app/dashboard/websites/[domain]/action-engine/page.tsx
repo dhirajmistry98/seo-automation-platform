@@ -57,7 +57,7 @@ export default async function ActionEnginePage({ params }: { params: Promise<{ d
 
   const issues = await db.collection("seo_issues")
     .find({ organizationId: website.organizationId, websiteDomain: domain, status: "open" })
-    .project({ ruleId: 1, severity: 1, pageUrl: 1, recommendation: 1 })
+    .project({ ruleId: 1, title: 1, severity: 1, pageUrl: 1, recommendation: 1 })
     .toArray();
 
   const pageImpressions = new Map<string, number>();
@@ -117,7 +117,7 @@ export default async function ActionEnginePage({ params }: { params: Promise<{ d
     if (!groups.has(ruleId)) {
       groups.set(ruleId, {
         ruleId,
-        ruleLabel: RULE_LABELS[ruleId] ?? ruleId,
+        ruleLabel: RULE_LABELS[ruleId] ?? (typeof issue.title === "string" && issue.title ? issue.title : ruleId.split(".").pop()!.replace(/_/g, " ")),
         severity,
         count: 0,
         totalImpressions: 0,

@@ -71,7 +71,7 @@ export function MapsRankTracker({ domain, suggested }: { domain: string; suggest
   }
   const calls = size * size;
   return <section className="workspace-panel gin mrg" aria-label="Google Maps rank grid">
-    {!configured && <p role="alert" className="gin-error">Google Maps is not set up on this server. Add GOOGLE_MAPS_API_KEY with Places API (New) enabled.</p>}
+    {!configured && <p role="alert" className="gin-error">Maps rank is not available yet: Google Maps is not set up for SEO Studio. Contact support.</p>}
     <form className="gin-filters" onSubmit={find}>
       <label className="is-long">1. Find your business on Google Maps<input value={query} onChange={(event) => setQuery(event.target.value)} required minLength={3} maxLength={160} placeholder="Business name and city" /></label>
       <button type="submit" disabled={busy !== "" || !configured}>{busy === "find" ? "Searching…" : "Find business"}</button>

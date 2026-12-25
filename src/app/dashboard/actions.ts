@@ -4,7 +4,7 @@ import { parseGeoPoint } from "@/lib/seo/geo-target";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ensurePersonalOrganization, findAccessibleWebsite, getOrganizationMemberships, hasOrganizationPermission } from "@/lib/organizations";
 import { getRankTrackingKeywords, nextRankTrackingAt, parseRankTrackingDevice, parseRankTrackingFrequency, parseRankTrackingLanguageCode, parseRankTrackingLocationCode } from "@/lib/seo/rank-schedule";
@@ -183,6 +183,7 @@ export async function addWebsiteAction(formData: FormData) {
     );
     if (result.upsertedCount) await client.db().collection("audit_logs").insertOne({ ownerId: session.user.id, userId: session.user.id, actorId: session.user.id, organizationId, websiteDomain: website.domain, action: "website.created", createdAt: new Date() });
   } catch (error) {
+    unstable_rethrow(error); // redirect() works by throwing: it is not a database failure
     console.error("Website registration failed:", error);
     redirect("/dashboard/websites?site=unavailable");
   }

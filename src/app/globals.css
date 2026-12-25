@@ -2036,3 +2036,6 @@ select:disabled { cursor: default; }
 /* Phones: the line above the home title stays on one line, and the scrolled header hides the text passing under it. */
 @media (max-width: 420px) { .landing-hero-copy .landing-eyebrow { gap: 7px; padding-inline: 11px; letter-spacing: .04em; } }
 .site-header.site-header-scrolled { background: rgba(12, 10, 8, .96); }
+
+.workspace-shell[data-ws-theme="dark"] .mcp-banner, .workspace-shell[data-ws-theme="dark"] .mcp-banner-logos i { background:#24211e; border-color:#3a3631; color:#f1ede8; }
+.workspace-shell[data-ws-theme="dark"] .mcp-banner p { color:#c4bcb3; }

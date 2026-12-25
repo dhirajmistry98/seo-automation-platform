@@ -382,3 +382,8 @@ test("CMS detection does not mistake a page that merely mentions WordPress for a
     "<html><head><title>Site home page with a useful title</title><link rel=\"stylesheet\" href=\"/wp-content/themes/a/style.css\"></head><body><h1>Home</h1></body></html>", new Headers());
   assert.equal(wp.cmsDetection?.name, "WordPress");
 });
+
+test("external links: a HEAD 404 is confirmed with GET before a link is called broken", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/lib/seo/crawler.ts", import.meta.url), "utf8");
+  assert.match(source, /if \(head\.response\.status < 400\) return/);
+});

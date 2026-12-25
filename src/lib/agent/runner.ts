@@ -109,6 +109,9 @@ function buildTools(db: Db, userId: string, message: string, emit: (event: Agent
       execute: async (args) => {
         emit({ type: "tool", name: def.name, args });
         try {
+          // Models sometimes add a device or country filter nobody asked for, which silently shrinks every figure.
+          const asked = args as Record<string, unknown>;
+          if (asked.device && !/desktop|mobile|tablet|phone|device/i.test(message)) delete asked.device;
           const result = await agentCall(db, userId, def.name, args, emit);
           emit({ type: "result", name: def.name, ok: true, summary: JSON.stringify(result).slice(0, 160) });
           const ids = proposalIds(def.name, result);
@@ -182,6 +185,8 @@ export async function runAgent({ db, userId, domain, message, history, model: re
     if (p.type === "text-delta") { const chunk = p.text ?? p.delta ?? ""; answer += chunk; emit({ type: "text", text: chunk }); }
     else if (p.type === "error") throw p.error instanceof Error ? p.error : new Error("The model request failed.");
   }
+  // A reply that hit the output limit must say so, never just stop mid-sentence.
+  if ((await Promise.resolve(result.finishReason).catch(() => null)) === "length") { const note = "\n\nThis reply reached its length limit. Type **continue** for the rest."; answer += note; emit({ type: "text", text: note }); }
   emit({ type: "done" });
   return { answer, skills: skillsUsed, model: chosen.id };
 }

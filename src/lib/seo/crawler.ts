@@ -178,12 +178,13 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
         sitemapFound = true;
         const entries = [...sitemap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).filter((entry) => {
           try { return new URL(entry).origin === origin; } catch { return false; }
-        }).slice(0, cap);
+        });
+        // The crawl may be small (the SEO checker reads one page), but "is this page listed?" needs every entry.
         const nested = entries.filter((entry) => /\.xml(?:$|\?)/i.test(entry)).slice(0, 3);
-        for (const entry of entries.filter((entry) => !nested.includes(entry))) { sitemapUrls.push(entry); sitemapSeeds.push(entry); }
+        for (const [index, entry] of entries.filter((entry) => !nested.includes(entry)).slice(0, 50_000).entries()) { sitemapUrls.push(entry); if (index < cap) sitemapSeeds.push(entry); }
         for (const nestedUrl of nested) {
           const nestedMap = await safeGet(nestedUrl);
-          if (nestedMap.response.ok) for (const entry of [...nestedMap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).slice(0, cap * 4)) { sitemapUrls.push(entry); sitemapSeeds.push(entry); }
+          if (nestedMap.response.ok) for (const entry of [...nestedMap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)].map((m) => m[1].trim()).slice(0, 50_000).entries()) { sitemapUrls.push(entry[1]); if (entry[0] < cap * 4) sitemapSeeds.push(entry[1]); }
         }
       }
     } catch { /* Continue with discovered links. */ }
@@ -263,11 +264,11 @@ export async function crawlAndAudit(startUrl: string, requestedMaxPages = 25, co
   return { pages, skippedByRobots, failedPages, searchAccess };
 }
 
-/** Status of an external link: HEAD first, then GET for servers that refuse HEAD. Redirects are followed. */
-async function linkStatus(url: string) {
+/** Status of an external link: HEAD first; any error answer is confirmed with GET, because some servers (Google help) answer 404 to HEAD only. */
+export async function linkStatus(url: string) {
   try {
     const head = await safeGet(url, { method: "HEAD", timeout: 6_000 });
-    if (![405, 501].includes(head.response.status)) return { status: head.loop ? null : head.response.status, finalUrl: head.finalUrl, redirects: head.hops.length };
+    if (head.response.status < 400) return { status: head.loop ? null : head.response.status, finalUrl: head.finalUrl, redirects: head.hops.length };
     const get = await safeGet(url, { timeout: 6_000 });
     return { status: get.loop ? null : get.response.status, finalUrl: get.finalUrl, redirects: get.hops.length };
   } catch { return { status: null }; }

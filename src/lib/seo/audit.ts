@@ -410,7 +410,8 @@ export function getPageHealthScore(page: AuditedPage) {
 /** Every check that can raise an error or a warning. A test keeps these in step with the rules above. */
 export const ERROR_CHECKS = ["technical.canonical_broken", "technical.redirect_loop", "hreflang.language_invalid", "hreflang.url_invalid", "internal.broken_link", "metadata.description_duplicate", "metadata.description_missing", "metadata.title_duplicate", "metadata.title_missing", "schema.jsonld_invalid", "schema.required_missing", "technical.canonical_duplicate", "technical.canonical_invalid", "technical.http_error", "technical.mixed_content"];
 export const WARNING_CHECKS = ["content.duplicate", "content.placeholder_text", "external.broken_link", "images.broken", "metadata.description_multiple", "metadata.title_multiple", "technical.canonical_redirect", "technical.doctype_missing", "technical.html_large", "technical.meta_refresh", "technical.redirect_chain", "technical.sitemap_bad_url", "technical.sitemap_not_found", "headings.empty", "headings.h2_missing", "images.alt_missing", "internal.nofollow_link", "metadata.charset_missing", "metadata.language_missing", "metadata.viewport_missing", "technical.canonical_cross_origin", "technical.https_missing", "headings.h1_missing", "content.low_text_ratio", "metadata.title_long"];
-export const SCORE_VERSION = "seo-health-v8";
+export { SCORE_VERSION };
+import { SCORE_VERSION } from "./score-version.ts";
 
 export function getHealthScoreDetails(pages: AuditedPage[], coverage: { failedPages?: number; skippedByRobots?: number } = {}) {
   if (!pages.length) return null;

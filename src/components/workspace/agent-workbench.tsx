@@ -85,6 +85,7 @@ const KIND_LABEL: Record<string, string> = { meta_title: "Page title", meta_desc
 const humanize = (text: string) => text
   .replace(/`?\b(?:metadata|technical|internal|headings|hreflang|content|schema|images|links|external)\.([a-z0-9_]+)\b`?/g, (_m, name: string) => name.replace(/_/g, " "))
   .replace(/`?\b(?:get|list|read|find|propose|record|verify|run)_[a-z_]+\b`?/g, (m) => (/propose/.test(m) ? "a fix proposal" : /verify/.test(m) ? "a live check" : /recommend/.test(m) ? "the saved recommendations" : "a data check"));
+const plainFields = (text: string) => text.replace(/`?\blatestAudit\.([A-Za-z]+)`?/g, (_m, field: string) => `latest audit ${field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)}`).replace(/`?"([A-Za-z]+)"\s*:\s*false`?/g, "$1 is not connected");
 const stripEmoji = (text: string) => text.replace(/(?![©®™])[\p{Extended_Pictographic}\u{FE0F}\u{200D}]+ ?/gu, "");
 const cleanBreaks = (text: string) => text.split("\n").map((line) => line.replace(/<br\s*\/?>/gi, line.trimStart().startsWith("|") ? " · " : "\n")).join("\n");
 
@@ -93,7 +94,7 @@ function Markdown({ children }: { children: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{
     a: ({ href, children: label }) => (href && /^https?:\/\//i.test(href) ? <a href={href} target="_blank" rel="noreferrer noopener">{label}</a> : <span>{label}</span>),
     table: ({ children: rows }) => <div className="ag-table-wrap"><table>{rows}</table></div>,
-  }}>{cleanBreaks(humanize(stripEmoji(children)))}</ReactMarkdown>;
+  }}>{cleanBreaks(plainFields(humanize(stripEmoji(children))))}</ReactMarkdown>;
 }
 
 const RULES_SHOWN = 6;
@@ -473,7 +474,7 @@ function Tests({ domain, config }: { domain: string; config: Config | null }) {
   }
   return <div className="ag-stack" style={{ gap: 14 }}>
     <p className="ag-lead">Run automated browser tests on one page: SEO checks, responsive layout, broken links, accessibility, JavaScript errors, performance and regression against the last run.</p>
-    {config && !config.worker && <p role="alert" className="ag-alert"><TriangleAlert size={16} aria-hidden="true" />Browser tests are temporarily unavailable. Please try again later.</p>}
+    {config && !config.worker && <p role="alert" className="ag-alert"><TriangleAlert size={16} aria-hidden="true" />Browser tests are not set up on this server yet, so they cannot run.</p>}
     <div className="ag-card ag-stack">
       <input className="ag-input" aria-label="Page URL" placeholder={`https://${domain || "your-site.com"}/ (blank = home page)`} value={url} onChange={(e) => setUrl(e.target.value)} />
       <div className="ag-suites">{(config?.siteTestSuites ?? []).map((s) => <label key={s}><input type="checkbox" checked={suites.includes(s)} onChange={(e) => setSuites(e.target.checked ? [...suites, s] : suites.filter((x) => x !== s))} />{s}</label>)}</div>

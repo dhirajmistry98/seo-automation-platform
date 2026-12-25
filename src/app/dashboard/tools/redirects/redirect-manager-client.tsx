@@ -46,6 +46,8 @@ export function RedirectManagerClient({ websites }: { websites: Array<{ domain: 
 
   const addRedirect = async () => {
     if (!newSource.trim() || !newDest.trim()) return;
+    const same = (value: string) => value.trim().replace(/\/+$/, "").toLowerCase();
+    if (redirects?.some((rule) => same(rule.source) === same(newSource)) && !window.confirm(`A redirect from ${newSource.trim()} already exists. Replace it?`)) return;
     setSaving(true);
     setError("");
     try {
@@ -157,7 +159,7 @@ export function RedirectManagerClient({ websites }: { websites: Array<{ domain: 
                     <td><code>{r.destination}</code></td>
                     <td><span className={`redirect-badge redirect-${r.type}`}>{r.type}</span></td>
                     <td>{r.note ?? ""}</td>
-                    <td><button className="ai-kb-delete" onClick={() => removeRedirect(r.source)}><Trash2 size={13} /></button></td>
+                    <td><button className="ai-kb-delete" aria-label={`Delete redirect from ${r.source}`} title="Delete" onClick={() => removeRedirect(r.source)}><Trash2 size={13} /></button></td>
                   </tr>
                 ))}
               </tbody>

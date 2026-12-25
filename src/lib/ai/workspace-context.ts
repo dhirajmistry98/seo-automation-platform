@@ -1,3 +1,4 @@
+import { sortByTraffic } from "@/lib/seo/top-queries";
 import type { Db } from "mongodb";
 import { retrieveContext } from "@/lib/ai/rag";
 
@@ -19,7 +20,7 @@ export async function retrieveWorkspaceContext(db: Db, userId: string, site: Sit
     db.collection("seo_research_reports").find({ ...scope, kind: { $in: ["competitors", "keywords", "questions", "quick_wins", "rank", "import_keywords", "import_positions"] } }, { projection: { kind: 1, query: 1, provider: 1, fetchedAt: 1, result: 1, _id: 0 } }).sort({ fetchedAt: -1 }).limit(4).toArray(),
     retrieveContext(db, userId, domain, question, 3_500).catch(() => ""),
   ]);
-  const queryRows = Array.isArray(queryReport?.rows) ? queryReport.rows.slice(0, 20).map((row) => ({ keyword: Array.isArray(row.keys) ? row.keys[0] : "", clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 })) : [];
+  const queryRows = Array.isArray(queryReport?.rows) ? sortByTraffic(queryReport.rows as { clicks?: unknown; impressions?: unknown; keys?: unknown; position?: unknown; ctr?: unknown }[]).slice(0, 20).map((row) => ({ keyword: Array.isArray(row.keys) ? row.keys[0] : "", clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Number(row.position) || 0 })) : [];
   const pageRows = pages.slice(0, 20).map((page) => ({ url: page.url, title: page.title, h1: Array.isArray(page.headings) ? page.headings.find((heading) => heading.level === 1)?.text || "" : "", crawledAt: page.crawledAt }));
   const researchRows = research.slice(0, 3).map((report) => ({ kind: report.kind, query: report.query, provider: report.provider, fetchedAt: report.fetchedAt, result: Array.isArray(report.result) ? report.result.slice(0, 8) : [] }));
   const backlinkImportRows = backlinkImports.map((report) => ({ targetDomain: report.targetDomain, provider: report.provider, observedDate: report.observedDate, fetchedAt: report.fetchedAt, links: Array.isArray(report.result) ? report.result.slice(0, 10) : [] }));

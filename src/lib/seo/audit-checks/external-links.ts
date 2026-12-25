@@ -13,6 +13,10 @@ export type StatusFetcher = (url: string) => Promise<LinkStatus>;
  */
 export const isBroken = (status: number | null) => status === 404 || status === 410 || (status !== null && status >= 500 && status <= 599);
 
+const withoutLanguage = (value: string) => {
+  try { const url = new URL(value); for (const name of ["hl", "gl"]) url.searchParams.delete(name); return url.href; } catch { return value; }
+};
+
 /** Checks each distinct external link once (up to the limit) and adds a warning to every page that links to a broken one. */
 export async function addExternalLinkChecks(pages: AuditedPage[], fetchStatus: StatusFetcher, shouldStop: () => boolean = () => false) {
   const unique = [...new Set(pages.flatMap((page) => page.externalLinks))].slice(0, EXTERNAL_CHECK_LIMIT);
@@ -30,7 +34,7 @@ export async function addExternalLinkChecks(pages: AuditedPage[], fetchStatus: S
     if (broken.length) page.issues.push(withCount(broken.length, "external.broken_link", "Broken external link", "warning", `This page links to ${plural(broken.length, "page")} on other websites that no longer work.`, "Update the links to a working page or remove them.", broken.slice(0, 5).map((url) => `${url} (HTTP ${results.get(url)?.status})`).join(", ")));
     const blocked = page.externalLinks.filter((url) => [401, 403, 429, 999].includes(results.get(url)?.status ?? 0));
     if (blocked.length) page.issues.push(withCount(blocked.length, "external.blocked_link", "External links could not be verified", "notice", "The destination refused the crawler. This does not prove the link is broken.", "Open these destinations manually and confirm they still work for visitors.", blocked.slice(0, 5).map((url) => `${url} (HTTP ${results.get(url)?.status})`).join(", ")));
-    const redirected = page.externalLinks.filter((url) => (results.get(url)?.redirects ?? 0) > 0 && results.get(url)?.finalUrl && results.get(url)?.finalUrl !== url);
+    const redirected = page.externalLinks.filter((url) => (results.get(url)?.redirects ?? 0) > 0 && results.get(url)?.finalUrl && withoutLanguage(results.get(url)!.finalUrl!) !== withoutLanguage(url));
     if (redirected.length) page.issues.push(withCount(redirected.length, "external.redirect", "External links redirect", "notice", "Some outgoing links redirect before reaching their destination.", "Link directly to the final destination when it is trustworthy and relevant.", redirected.slice(0, 5).map((url) => `${url} → ${results.get(url)?.finalUrl}`).join(", ")));
   }
   return { checked: results.size, total: new Set(pages.flatMap((page) => page.externalLinks)).size };

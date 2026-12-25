@@ -1,3 +1,4 @@
+import { sortByTraffic } from "@/lib/seo/top-queries";
 import { IMPORT_LABELS, type ImportKind } from "@/lib/seo/research-import";
 import type { ClientSnapshot } from "@/lib/seo/client-report";
 type Row = Record<string, unknown>;
@@ -22,7 +23,7 @@ export function ClientReportView({ snapshot }: { snapshot: ClientSnapshot }) {
   const tasksBy = Object.fromEntries(tasks.map((row) => [String(row._id), Number(row.count)]));
   const taskTotal = Object.values(tasksBy).reduce((sum, value) => sum + value, 0);
   const latestSpeed = (strategy: string) => pageSpeed.find((row) => row.strategy === strategy) as Row | undefined;
-  const topQueries = ((gsc?.rows as Row[] | undefined) ?? []).slice(0, 15);
+  const topQueries = sortByTraffic((gsc?.rows as Row[] | undefined) ?? []).slice(0, 15);
   const brand = snapshot.name;
   const readiness = (visibility?.scores ?? {}) as Row;
   const readinessValues = [num(readiness.geo), num(readiness.aeo), num(readiness.llmo)];

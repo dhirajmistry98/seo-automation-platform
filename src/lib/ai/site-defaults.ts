@@ -1,3 +1,4 @@
+import { sortByTraffic } from "@/lib/seo/top-queries";
 import type { Db } from "mongodb";
 
 type Site = { domain?: unknown; organizationId?: unknown; primaryKeywords?: unknown; [key: string]: unknown };
@@ -48,7 +49,7 @@ export async function summaryData(db: Db, site: Site) {
   const openIssues = [...grouped.values()].sort((a, b) => (rank(a.severity) + 1 || 9) - (rank(b.severity) + 1 || 9) || b.pages - a.pages).slice(0, 15);
   const rows = Array.isArray(report?.rows) ? report.rows : [];
   const totals = rows.reduce((sum, row) => ({ clicks: sum.clicks + (Number(row.clicks) || 0), impressions: sum.impressions + (Number(row.impressions) || 0) }), { clicks: 0, impressions: 0 });
-  const topQueries = rows.slice(0, 10).map((row) => ({ keyword: Array.isArray(row.keys) ? row.keys[0] : "", clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Math.round((Number(row.position) || 0) * 10) / 10 }));
+  const topQueries = sortByTraffic(rows as { clicks?: unknown; impressions?: unknown; keys?: unknown; position?: unknown }[]).slice(0, 10).map((row) => ({ keyword: Array.isArray(row.keys) ? row.keys[0] : "", clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0, position: Math.round((Number(row.position) || 0) * 10) / 10 }));
   return {
     audit: audit ? { score: audit.score ?? null, pagesCrawled: audit.pageCount ?? null, issueCounts: audit.issueCounts ?? null, completedAt: audit.completedAt ?? null, openIssueTotal: issues.length, topOpenIssues: openIssues } : null,
     searchConsole: report ? { period: { start: report.startDate, end: report.endDate }, clicks: totals.clicks, impressions: totals.impressions, topQueries } : null,

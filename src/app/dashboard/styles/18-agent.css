@@ -184,3 +184,4 @@ html:has(.workspace-shell[data-ws-theme="dark"]), body:has(.workspace-shell[data
 .ag-caps > *, .ag-caps li { min-width: 0; overflow-wrap: anywhere; }
 .workspace-shell[data-ws-theme="dark"] .ag-muted, .workspace-shell[data-ws-theme="dark"] .ag-composer-row small, .workspace-shell[data-ws-theme="dark"] .ag-md th { color: #c4bcb3; }
 .ag { padding-bottom: 72px; }
+.visibility-stale { margin:0 0 12px; padding:10px 14px; border:1px solid #e0a458; border-radius:10px; font-size:13px; line-height:1.6; }
